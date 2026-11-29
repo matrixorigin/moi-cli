@@ -6,7 +6,7 @@
     "path": "/newmoi/connectors/structured/v1/sources",
     "input": {},
     "request": null,
-    "response": {"code":"OK","msg":"success","data":{"sources":[{"connector_id":"mysql-1","connector_name":"MySQL","source_type":"SOURCE_TYPE_MYSQL","enabled":false,"disabled_reason":"DISABLED","capability_profile_hash":"profile-1","capabilities":{"list_databases":true,"list_schemas":false,"list_tables":true,"describe_schema":true,"sample":false,"backfill_start_resolve":true,"hive_partitions":false,"mongodb_flatten":false}}]}},
+    "response": {"code":"OK","msg":"success","data":{"sources":[{"connector_id":"mysql-1","connector_name":"MySQL","source_type":"SOURCE_TYPE_MYSQL","requires_schema":false,"enabled":false,"disabled_reason":"DISABLED","capability_profile_hash":"profile-1","capabilities":{"list_databases":true,"list_schemas":false,"list_tables":true,"describe_schema":true,"sample":false,"backfill_start_resolve":true,"hive_partitions":false,"mongodb_flatten":false}}]}},
     "status": 200
   },
   {

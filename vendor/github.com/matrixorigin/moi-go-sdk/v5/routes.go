@@ -283,6 +283,8 @@ func RouteMappings() []RouteMapping {
 		{Language: "go", SDKMethod: "Client.Knowledge(workspaceID).UpdateSegmentEnabled", Method: "PATCH", Path: "/newmoi/semantic-models/:model_id/sources/:source_row_id/segments/:segment_id/enabled", Kind: "write"},
 		{Language: "go", SDKMethod: "Client.Knowledge(workspaceID).DeleteSegment", Method: "DELETE", Path: "/newmoi/semantic-models/:model_id/sources/:source_row_id/segments/:segment_id", Kind: "write"},
 		{Language: "go", SDKMethod: "Client.Knowledge(workspaceID).ReembedSegments", Method: "POST", Path: "/newmoi/semantic-models/:model_id/sources/:source_row_id/segments/re-embedding", Kind: "write"},
+		{Language: "go", SDKMethod: "Client.Knowledge(workspaceID).GetEmbeddingSettings", Method: "GET", Path: "/newmoi/semantic-models/:model_id/embedding-settings", Kind: "read"},
+		{Language: "go", SDKMethod: "Client.Knowledge(workspaceID).SubmitEmbeddingUpdate", Method: "POST", Path: "/newmoi/semantic-models/:model_id/embedding-updates", Kind: "write"},
 		{Language: "go", SDKMethod: "Client.Knowledge(workspaceID).ListSourceJobs", Method: "GET", Path: "/newmoi/semantic-models/:model_id/source-jobs", Kind: "read"},
 		{Language: "go", SDKMethod: "Client.Knowledge(workspaceID).ReconcileSourceJobs", Method: "POST", Path: "/newmoi/semantic-models/:model_id/source-jobs/reconcile", Kind: "write"},
 		{Language: "go", SDKMethod: "Client.Knowledge(workspaceID).SearchDrawings", Method: "POST", Path: "/newmoi/drawings/search", Kind: "read"},

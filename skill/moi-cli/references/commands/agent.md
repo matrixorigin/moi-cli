@@ -84,6 +84,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 - `--expected-version`: expected-version
 - `--id`: id
+- `--setup-operation-id`: Chat setup card ID
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## agent bind-channel
@@ -328,6 +329,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 - `--expected-generation`: expected-generation
 - `--id`: id
+- `--setup-operation-id`: Chat setup card ID
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## agent executor-health

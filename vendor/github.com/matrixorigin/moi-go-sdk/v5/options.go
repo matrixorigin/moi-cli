@@ -2431,10 +2431,11 @@ func WithColumnLoadOption(column, dataFrom string) CreateTableOption {
 }
 
 type tableLookupOptions struct {
-	name         *string
-	databaseID   *int
-	databaseName *string
-	includeStats *bool
+	includeExternalSource bool
+	name                  *string
+	databaseID            *int
+	databaseName          *string
+	includeStats          *bool
 }
 
 // TableLookupOption configures table lookup by name and database.
@@ -2465,6 +2466,11 @@ func WithTableLookupIncludeStats(include bool) TableLookupOption {
 	return func(o *tableLookupOptions) {
 		o.includeStats = &include
 	}
+}
+
+// WithTableLookupExternalSource requests file metadata for an external table.
+func WithTableLookupExternalSource() TableLookupOption {
+	return func(o *tableLookupOptions) { o.includeExternalSource = true }
 }
 
 type tableDataOptions struct {
@@ -2801,12 +2807,13 @@ func WithCatalogUploadExternalSourceURI(uri string) CatalogUploadOption {
 // CatalogTreeOption configures bounded navigation search or exact path lookup.
 type CatalogTreeOption func(*catalogTreeOptions)
 type catalogTreeOptions struct {
-	PageSize           *int     `json:"page_size,omitempty"`
-	PageToken          *string  `json:"page_token,omitempty"`
-	Search             *string  `json:"search,omitempty"`
-	ResourceTypes      []string `json:"resource_types,omitempty"`
-	ResourceID         *int64   `json:"resource_id,omitempty"`
-	IncludeTableLeaves *bool    `json:"include_table_leaves,omitempty"`
+	IncludeRelationType bool     `json:"include_relation_type"`
+	PageSize            *int     `json:"page_size,omitempty"`
+	PageToken           *string  `json:"page_token,omitempty"`
+	Search              *string  `json:"search,omitempty"`
+	ResourceTypes       []string `json:"resource_types,omitempty"`
+	ResourceID          *int64   `json:"resource_id,omitempty"`
+	IncludeTableLeaves  *bool    `json:"include_table_leaves,omitempty"`
 }
 
 func WithCatalogTreePageSize(size int) CatalogTreeOption {

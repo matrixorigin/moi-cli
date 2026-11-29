@@ -36,6 +36,14 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 - `--workspace-id`: Workspace ID (default: from config)
 
+## account list-billing-accounts
+
+
+## account list-usage-aggregates
+
+- `--account-id`: Billing Center account ID
+- `--dimension`: Usage aggregation dimension
+
 ## account logout-browser-session
 
 - `--json`: json

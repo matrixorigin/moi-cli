@@ -46,6 +46,14 @@ func ExecuteDashboardCommand(ctx *Context, args []string) error {
 		return runDashboardServiceCreateChart(ctx, args[1:])
 	case "delete":
 		return runDashboardServiceDelete(ctx, args[1:])
+	case "get-data-dashboard-publication":
+		return runDashboardServiceGetDataDashboardPublication(ctx, args[1:])
+	case "publish-data-dashboard":
+		return runDashboardServicePublishDataDashboard(ctx, args[1:])
+	case "get-public-data-dashboard":
+		return runDashboardServiceGetPublicDataDashboard(ctx, args[1:])
+	case "get-public-data-dashboard-chart-result":
+		return runDashboardServiceGetPublicDataDashboardChartResult(ctx, args[1:])
 	case "update":
 		return runDashboardServiceUpdate(ctx, args[1:])
 	case "get":
@@ -82,6 +90,10 @@ Subcommands:
   update-chart                     DashboardService.UpdateChart
   create-chart                     DashboardService.CreateChart
   delete                           DashboardService.Delete
+  get-data-dashboard-publication   DashboardService.GetDataDashboardPublication
+  publish-data-dashboard           DashboardService.PublishDataDashboard
+  get-public-data-dashboard        DashboardService.GetPublicDataDashboard
+  get-public-data-dashboard-chart-result DashboardService.GetPublicDataDashboardChartResult
   update                           DashboardService.Update
   get                              DashboardService.Get
   list                             DashboardService.List
@@ -246,6 +258,97 @@ func runDashboardServiceDelete(ctx *Context, args []string) error {
 		return err
 	}
 	result, err := ctx.Client.Dashboard(wid).Delete(context.Background(), *dashboardID)
+	if err != nil {
+		return err
+	}
+	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
+}
+
+func runDashboardServiceGetDataDashboardPublication(ctx *Context, args []string) error {
+	fs := flag.NewFlagSet("dashboard get-data-dashboard-publication", flag.ExitOnError)
+	workspaceID := fs.String("workspace-id", "", "workspace-id")
+	dashboardID := fs.String("dashboard-id", "", "dashboard-id")
+	fs.Usage = func() {
+		fmt.Fprintf(os.Stderr, "Usage: moi-cli dashboard get-data-dashboard-publication [options]\n\nProduct SDK: DashboardService.GetDataDashboardPublication\n\nOptions:\n")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	wid, err := resolveWorkspaceID(ctx, *workspaceID)
+	if err != nil {
+		return err
+	}
+	result, err := ctx.Client.Dashboard(wid).GetDataDashboardPublication(context.Background(), *dashboardID)
+	if err != nil {
+		return err
+	}
+	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
+}
+
+func runDashboardServicePublishDataDashboard(ctx *Context, args []string) error {
+	fs := flag.NewFlagSet("dashboard publish-data-dashboard", flag.ExitOnError)
+	workspaceID := fs.String("workspace-id", "", "workspace-id")
+	dashboardID := fs.String("dashboard-id", "", "dashboard-id")
+	bodyJSON := fs.String("json", "", "json")
+	bodyFile := fs.String("json-file", "", "json-file")
+	fs.Usage = func() {
+		fmt.Fprintf(os.Stderr, "Usage: moi-cli dashboard publish-data-dashboard [options]\n\nProduct SDK: DashboardService.PublishDataDashboard\n\nOptions:\n")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	wid, err := resolveWorkspaceID(ctx, *workspaceID)
+	if err != nil {
+		return err
+	}
+	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	if err != nil {
+		return err
+	}
+	var request sdk.DataDashboardPublishRequest
+	if err := json.Unmarshal(rawBody, &request); err != nil {
+		return fmt.Errorf("parse --json: %w", err)
+	}
+	result, err := ctx.Client.Dashboard(wid).PublishDataDashboard(context.Background(), *dashboardID, &request)
+	if err != nil {
+		return err
+	}
+	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
+}
+
+func runDashboardServiceGetPublicDataDashboard(ctx *Context, args []string) error {
+	fs := flag.NewFlagSet("dashboard get-public-data-dashboard", flag.ExitOnError)
+	token := fs.String("token", "", "Public dashboard token")
+	fs.Usage = func() {
+		fmt.Fprintf(os.Stderr, "Usage: moi-cli dashboard get-public-data-dashboard [options]\n\nProduct SDK: DashboardService.GetPublicDataDashboard\n\nOptions:\n")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	result, err := ctx.Client.Dashboard("").GetPublicDataDashboard(context.Background(), *token)
+	if err != nil {
+		return err
+	}
+	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
+}
+
+func runDashboardServiceGetPublicDataDashboardChartResult(ctx *Context, args []string) error {
+	fs := flag.NewFlagSet("dashboard get-public-data-dashboard-chart-result", flag.ExitOnError)
+	var queryParams queryParameters
+	fs.Var(&queryParams, "query-param", "Product query parameter name=value, including at=<RFC3339Nano> (repeatable)")
+	token := fs.String("token", "", "Public dashboard token")
+	chartID := fs.String("chart-id", "", "chart-id")
+	fs.Usage = func() {
+		fmt.Fprintf(os.Stderr, "Usage: moi-cli dashboard get-public-data-dashboard-chart-result [options]\n\nProduct SDK: DashboardService.GetPublicDataDashboardChartResult\n\nOptions:\n")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	result, err := ctx.Client.Dashboard("").GetPublicDataDashboardChartResult(context.Background(), *token, *chartID, queryParams...)
 	if err != nil {
 		return err
 	}

@@ -83,6 +83,21 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--dashboard-id`: dashboard-id
 - `--workspace-id`: workspace-id
 
+## dashboard get-data-dashboard-publication
+
+- `--dashboard-id`: dashboard-id
+- `--workspace-id`: workspace-id
+
+## dashboard get-public-data-dashboard
+
+- `--token`: Public dashboard token
+
+## dashboard get-public-data-dashboard-chart-result
+
+- `--chart-id`: chart-id
+- `--query-param`: Product query parameter name=value, including at=<RFC3339Nano> (repeatable)
+- `--token`: Public dashboard token
+
 ## dashboard list
 
 - `--json`: json
@@ -94,6 +109,13 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--chart-id`: Optional chart ID for persisted SQL/database scope
 - `--dashboard-id`: dashboard-id
 - `--sql-text`: sql-text
+- `--workspace-id`: workspace-id
+
+## dashboard publish-data-dashboard
+
+- `--dashboard-id`: dashboard-id
+- `--json`: json
+- `--json-file`: json-file
 - `--workspace-id`: workspace-id
 
 ## dashboard refresh

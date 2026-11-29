@@ -92,7 +92,7 @@ func (x DataDashboardWebSocketMessage_Type) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DataDashboardWebSocketMessage_Type.Descriptor instead.
 func (DataDashboardWebSocketMessage_Type) EnumDescriptor() ([]byte, []int) {
-	return file_product_dashboard_proto_rawDescGZIP(), []int{20, 0}
+	return file_product_dashboard_proto_rawDescGZIP(), []int{24, 0}
 }
 
 type TaskExecutionOverviewResult struct {
@@ -1080,6 +1080,7 @@ type DataDashboard struct {
 	Alerts           []*DataDashboardAlert  `protobuf:"bytes,9,rep,name=alerts,proto3" json:"alerts,omitempty"`
 	ActiveAlertCount int64                  `protobuf:"varint,10,opt,name=active_alert_count,proto3" json:"active_alert_count,omitempty"`
 	LifecycleStatus  string                 `protobuf:"bytes,11,opt,name=lifecycle_status,json=LifecycleStatus,proto3" json:"lifecycle_status,omitempty"`
+	Published        bool                   `protobuf:"varint,12,opt,name=published,proto3" json:"published,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -1191,6 +1192,377 @@ func (x *DataDashboard) GetLifecycleStatus() string {
 	return ""
 }
 
+func (x *DataDashboard) GetPublished() bool {
+	if x != nil {
+		return x.Published
+	}
+	return false
+}
+
+// 发布配置请求：api_key 为空且 reuse_api_key 为 true 时复用已保存的凭证。
+type DataDashboardPublishRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Name             string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Description      string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	SelectedChartIds []string               `protobuf:"bytes,3,rep,name=selected_chart_ids,proto3" json:"selected_chart_ids,omitempty"`
+	ApiKey           string                 `protobuf:"bytes,4,opt,name=api_key,proto3" json:"api_key,omitempty"`
+	ReuseApiKey      bool                   `protobuf:"varint,5,opt,name=reuse_api_key,proto3" json:"reuse_api_key,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *DataDashboardPublishRequest) Reset() {
+	*x = DataDashboardPublishRequest{}
+	mi := &file_product_dashboard_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DataDashboardPublishRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DataDashboardPublishRequest) ProtoMessage() {}
+
+func (x *DataDashboardPublishRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_product_dashboard_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DataDashboardPublishRequest.ProtoReflect.Descriptor instead.
+func (*DataDashboardPublishRequest) Descriptor() ([]byte, []int) {
+	return file_product_dashboard_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *DataDashboardPublishRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DataDashboardPublishRequest) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *DataDashboardPublishRequest) GetSelectedChartIds() []string {
+	if x != nil {
+		return x.SelectedChartIds
+	}
+	return nil
+}
+
+func (x *DataDashboardPublishRequest) GetApiKey() string {
+	if x != nil {
+		return x.ApiKey
+	}
+	return ""
+}
+
+func (x *DataDashboardPublishRequest) GetReuseApiKey() bool {
+	if x != nil {
+		return x.ReuseApiKey
+	}
+	return false
+}
+
+// 发布者视角的发布状态；未发布时只返回 published=false。
+// credential_status 取值：valid / invalid / forbidden / unavailable。
+type DataDashboardPublication struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Published        bool                   `protobuf:"varint,1,opt,name=published,proto3" json:"published,omitempty"`
+	PublicToken      string                 `protobuf:"bytes,2,opt,name=public_token,proto3" json:"public_token,omitempty"`
+	Name             string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Description      string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	SelectedChartIds []string               `protobuf:"bytes,5,rep,name=selected_chart_ids,proto3" json:"selected_chart_ids,omitempty"`
+	ApiKeyConfigured bool                   `protobuf:"varint,6,opt,name=api_key_configured,proto3" json:"api_key_configured,omitempty"`
+	ApiKeyMask       string                 `protobuf:"bytes,7,opt,name=api_key_mask,proto3" json:"api_key_mask,omitempty"`
+	CredentialStatus string                 `protobuf:"bytes,8,opt,name=credential_status,proto3" json:"credential_status,omitempty"`
+	PublishedAt      string                 `protobuf:"bytes,9,opt,name=published_at,proto3" json:"published_at,omitempty"`
+	UpdatedAt        string                 `protobuf:"bytes,10,opt,name=updated_at,proto3" json:"updated_at,omitempty"`
+	Url              string                 `protobuf:"bytes,11,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *DataDashboardPublication) Reset() {
+	*x = DataDashboardPublication{}
+	mi := &file_product_dashboard_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DataDashboardPublication) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DataDashboardPublication) ProtoMessage() {}
+
+func (x *DataDashboardPublication) ProtoReflect() protoreflect.Message {
+	mi := &file_product_dashboard_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DataDashboardPublication.ProtoReflect.Descriptor instead.
+func (*DataDashboardPublication) Descriptor() ([]byte, []int) {
+	return file_product_dashboard_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *DataDashboardPublication) GetPublished() bool {
+	if x != nil {
+		return x.Published
+	}
+	return false
+}
+
+func (x *DataDashboardPublication) GetPublicToken() string {
+	if x != nil {
+		return x.PublicToken
+	}
+	return ""
+}
+
+func (x *DataDashboardPublication) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DataDashboardPublication) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *DataDashboardPublication) GetSelectedChartIds() []string {
+	if x != nil {
+		return x.SelectedChartIds
+	}
+	return nil
+}
+
+func (x *DataDashboardPublication) GetApiKeyConfigured() bool {
+	if x != nil {
+		return x.ApiKeyConfigured
+	}
+	return false
+}
+
+func (x *DataDashboardPublication) GetApiKeyMask() string {
+	if x != nil {
+		return x.ApiKeyMask
+	}
+	return ""
+}
+
+func (x *DataDashboardPublication) GetCredentialStatus() string {
+	if x != nil {
+		return x.CredentialStatus
+	}
+	return ""
+}
+
+func (x *DataDashboardPublication) GetPublishedAt() string {
+	if x != nil {
+		return x.PublishedAt
+	}
+	return ""
+}
+
+func (x *DataDashboardPublication) GetUpdatedAt() string {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return ""
+}
+
+func (x *DataDashboardPublication) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+// 匿名公开看板只暴露展示所需的图表字段，不包含 SQL 与调度内部状态。
+type PublicDataDashboardChart struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Id              string                 `protobuf:"bytes,1,opt,name=id,json=ID,proto3" json:"id,omitempty"`
+	Name            string                 `protobuf:"bytes,2,opt,name=name,json=Name,proto3" json:"name,omitempty"`
+	ChartType       string                 `protobuf:"bytes,3,opt,name=chart_type,json=ChartType,proto3" json:"chart_type,omitempty"`
+	ChartConfig     string                 `protobuf:"bytes,4,opt,name=chart_config,json=ChartConfig,proto3" json:"chart_config,omitempty"`
+	LayoutConfig    string                 `protobuf:"bytes,5,opt,name=layout_config,json=LayoutConfig,proto3" json:"layout_config,omitempty"`
+	RefreshInterval string                 `protobuf:"bytes,6,opt,name=refresh_interval,json=RefreshInterval,proto3" json:"refresh_interval,omitempty"`
+	ScheduleStatus  string                 `protobuf:"bytes,7,opt,name=schedule_status,json=ScheduleStatus,proto3" json:"schedule_status,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *PublicDataDashboardChart) Reset() {
+	*x = PublicDataDashboardChart{}
+	mi := &file_product_dashboard_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicDataDashboardChart) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicDataDashboardChart) ProtoMessage() {}
+
+func (x *PublicDataDashboardChart) ProtoReflect() protoreflect.Message {
+	mi := &file_product_dashboard_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicDataDashboardChart.ProtoReflect.Descriptor instead.
+func (*PublicDataDashboardChart) Descriptor() ([]byte, []int) {
+	return file_product_dashboard_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *PublicDataDashboardChart) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *PublicDataDashboardChart) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *PublicDataDashboardChart) GetChartType() string {
+	if x != nil {
+		return x.ChartType
+	}
+	return ""
+}
+
+func (x *PublicDataDashboardChart) GetChartConfig() string {
+	if x != nil {
+		return x.ChartConfig
+	}
+	return ""
+}
+
+func (x *PublicDataDashboardChart) GetLayoutConfig() string {
+	if x != nil {
+		return x.LayoutConfig
+	}
+	return ""
+}
+
+func (x *PublicDataDashboardChart) GetRefreshInterval() string {
+	if x != nil {
+		return x.RefreshInterval
+	}
+	return ""
+}
+
+func (x *PublicDataDashboardChart) GetScheduleStatus() string {
+	if x != nil {
+		return x.ScheduleStatus
+	}
+	return ""
+}
+
+type PublicDataDashboard struct {
+	state         protoimpl.MessageState      `protogen:"open.v1"`
+	Name          string                      `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Description   string                      `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	PublishedAt   string                      `protobuf:"bytes,3,opt,name=published_at,proto3" json:"published_at,omitempty"`
+	Charts        []*PublicDataDashboardChart `protobuf:"bytes,4,rep,name=charts,proto3" json:"charts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublicDataDashboard) Reset() {
+	*x = PublicDataDashboard{}
+	mi := &file_product_dashboard_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublicDataDashboard) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublicDataDashboard) ProtoMessage() {}
+
+func (x *PublicDataDashboard) ProtoReflect() protoreflect.Message {
+	mi := &file_product_dashboard_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublicDataDashboard.ProtoReflect.Descriptor instead.
+func (*PublicDataDashboard) Descriptor() ([]byte, []int) {
+	return file_product_dashboard_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *PublicDataDashboard) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *PublicDataDashboard) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *PublicDataDashboard) GetPublishedAt() string {
+	if x != nil {
+		return x.PublishedAt
+	}
+	return ""
+}
+
+func (x *PublicDataDashboard) GetCharts() []*PublicDataDashboardChart {
+	if x != nil {
+		return x.Charts
+	}
+	return nil
+}
+
 type DataDashboardSource struct {
 	state          protoimpl.MessageState       `protogen:"open.v1"`
 	Id             string                       `protobuf:"bytes,1,opt,name=id,json=ID,proto3" json:"id,omitempty"`
@@ -1206,7 +1578,7 @@ type DataDashboardSource struct {
 
 func (x *DataDashboardSource) Reset() {
 	*x = DataDashboardSource{}
-	mi := &file_product_dashboard_proto_msgTypes[16]
+	mi := &file_product_dashboard_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1218,7 +1590,7 @@ func (x *DataDashboardSource) String() string {
 func (*DataDashboardSource) ProtoMessage() {}
 
 func (x *DataDashboardSource) ProtoReflect() protoreflect.Message {
-	mi := &file_product_dashboard_proto_msgTypes[16]
+	mi := &file_product_dashboard_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1231,7 +1603,7 @@ func (x *DataDashboardSource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DataDashboardSource.ProtoReflect.Descriptor instead.
 func (*DataDashboardSource) Descriptor() ([]byte, []int) {
-	return file_product_dashboard_proto_rawDescGZIP(), []int{16}
+	return file_product_dashboard_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *DataDashboardSource) GetId() string {
@@ -1293,7 +1665,7 @@ type DataDashboardChartSummary struct {
 
 func (x *DataDashboardChartSummary) Reset() {
 	*x = DataDashboardChartSummary{}
-	mi := &file_product_dashboard_proto_msgTypes[17]
+	mi := &file_product_dashboard_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1305,7 +1677,7 @@ func (x *DataDashboardChartSummary) String() string {
 func (*DataDashboardChartSummary) ProtoMessage() {}
 
 func (x *DataDashboardChartSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_product_dashboard_proto_msgTypes[17]
+	mi := &file_product_dashboard_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1318,7 +1690,7 @@ func (x *DataDashboardChartSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DataDashboardChartSummary.ProtoReflect.Descriptor instead.
 func (*DataDashboardChartSummary) Descriptor() ([]byte, []int) {
-	return file_product_dashboard_proto_rawDescGZIP(), []int{17}
+	return file_product_dashboard_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *DataDashboardChartSummary) GetId() string {
@@ -1361,7 +1733,7 @@ type DataDashboardChart struct {
 
 func (x *DataDashboardChart) Reset() {
 	*x = DataDashboardChart{}
-	mi := &file_product_dashboard_proto_msgTypes[18]
+	mi := &file_product_dashboard_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1373,7 +1745,7 @@ func (x *DataDashboardChart) String() string {
 func (*DataDashboardChart) ProtoMessage() {}
 
 func (x *DataDashboardChart) ProtoReflect() protoreflect.Message {
-	mi := &file_product_dashboard_proto_msgTypes[18]
+	mi := &file_product_dashboard_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1386,7 +1758,7 @@ func (x *DataDashboardChart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DataDashboardChart.ProtoReflect.Descriptor instead.
 func (*DataDashboardChart) Descriptor() ([]byte, []int) {
-	return file_product_dashboard_proto_rawDescGZIP(), []int{18}
+	return file_product_dashboard_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *DataDashboardChart) GetId() string {
@@ -1537,7 +1909,7 @@ type DataDashboardAlert struct {
 
 func (x *DataDashboardAlert) Reset() {
 	*x = DataDashboardAlert{}
-	mi := &file_product_dashboard_proto_msgTypes[19]
+	mi := &file_product_dashboard_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1549,7 +1921,7 @@ func (x *DataDashboardAlert) String() string {
 func (*DataDashboardAlert) ProtoMessage() {}
 
 func (x *DataDashboardAlert) ProtoReflect() protoreflect.Message {
-	mi := &file_product_dashboard_proto_msgTypes[19]
+	mi := &file_product_dashboard_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1562,7 +1934,7 @@ func (x *DataDashboardAlert) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DataDashboardAlert.ProtoReflect.Descriptor instead.
 func (*DataDashboardAlert) Descriptor() ([]byte, []int) {
-	return file_product_dashboard_proto_rawDescGZIP(), []int{19}
+	return file_product_dashboard_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *DataDashboardAlert) GetId() string {
@@ -1675,7 +2047,7 @@ type DataDashboardWebSocketMessage struct {
 
 func (x *DataDashboardWebSocketMessage) Reset() {
 	*x = DataDashboardWebSocketMessage{}
-	mi := &file_product_dashboard_proto_msgTypes[20]
+	mi := &file_product_dashboard_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1687,7 +2059,7 @@ func (x *DataDashboardWebSocketMessage) String() string {
 func (*DataDashboardWebSocketMessage) ProtoMessage() {}
 
 func (x *DataDashboardWebSocketMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_product_dashboard_proto_msgTypes[20]
+	mi := &file_product_dashboard_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1700,7 +2072,7 @@ func (x *DataDashboardWebSocketMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DataDashboardWebSocketMessage.ProtoReflect.Descriptor instead.
 func (*DataDashboardWebSocketMessage) Descriptor() ([]byte, []int) {
-	return file_product_dashboard_proto_rawDescGZIP(), []int{20}
+	return file_product_dashboard_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *DataDashboardWebSocketMessage) GetId() string {
@@ -1735,7 +2107,7 @@ type DataDashboardWebSocketError struct {
 
 func (x *DataDashboardWebSocketError) Reset() {
 	*x = DataDashboardWebSocketError{}
-	mi := &file_product_dashboard_proto_msgTypes[21]
+	mi := &file_product_dashboard_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1747,7 +2119,7 @@ func (x *DataDashboardWebSocketError) String() string {
 func (*DataDashboardWebSocketError) ProtoMessage() {}
 
 func (x *DataDashboardWebSocketError) ProtoReflect() protoreflect.Message {
-	mi := &file_product_dashboard_proto_msgTypes[21]
+	mi := &file_product_dashboard_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1760,7 +2132,7 @@ func (x *DataDashboardWebSocketError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DataDashboardWebSocketError.ProtoReflect.Descriptor instead.
 func (*DataDashboardWebSocketError) Descriptor() ([]byte, []int) {
-	return file_product_dashboard_proto_rawDescGZIP(), []int{21}
+	return file_product_dashboard_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *DataDashboardWebSocketError) GetStatus() int32 {
@@ -1865,7 +2237,7 @@ const file_product_dashboard_proto_rawDesc = "" +
 	"\rvisible_total\x18\x04 \x01(\x03R\rvisible_total\x12\x1c\n" +
 	"\ttruncated\x18\x05 \x01(\bR\ttruncated\x12\x1a\n" +
 	"\bsql_text\x18\x06 \x01(\tR\bsql_text\x12\x1a\n" +
-	"\bdatabase\x18\a \x01(\tR\bdatabase\"\xea\x03\n" +
+	"\bdatabase\x18\a \x01(\tR\bdatabase\"\x88\x04\n" +
 	"\rDataDashboard\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02ID\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04Name\x12 \n" +
@@ -1880,7 +2252,43 @@ const file_product_dashboard_proto_rawDesc = "" +
 	"\x06alerts\x18\t \x03(\v2*.matrixflow.sdk.product.DataDashboardAlertR\x06alerts\x12.\n" +
 	"\x12active_alert_count\x18\n" +
 	" \x01(\x03R\x12active_alert_count\x12)\n" +
-	"\x10lifecycle_status\x18\v \x01(\tR\x0fLifecycleStatus\"\x9b\x02\n" +
+	"\x10lifecycle_status\x18\v \x01(\tR\x0fLifecycleStatus\x12\x1c\n" +
+	"\tpublished\x18\f \x01(\bR\tpublished\"\xc3\x01\n" +
+	"\x1bDataDashboardPublishRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x02 \x01(\tR\vdescription\x12.\n" +
+	"\x12selected_chart_ids\x18\x03 \x03(\tR\x12selected_chart_ids\x12\x18\n" +
+	"\aapi_key\x18\x04 \x01(\tR\aapi_key\x12$\n" +
+	"\rreuse_api_key\x18\x05 \x01(\bR\rreuse_api_key\"\x9a\x03\n" +
+	"\x18DataDashboardPublication\x12\x1c\n" +
+	"\tpublished\x18\x01 \x01(\bR\tpublished\x12\"\n" +
+	"\fpublic_token\x18\x02 \x01(\tR\fpublic_token\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x04 \x01(\tR\vdescription\x12.\n" +
+	"\x12selected_chart_ids\x18\x05 \x03(\tR\x12selected_chart_ids\x12.\n" +
+	"\x12api_key_configured\x18\x06 \x01(\bR\x12api_key_configured\x12\"\n" +
+	"\fapi_key_mask\x18\a \x01(\tR\fapi_key_mask\x12,\n" +
+	"\x11credential_status\x18\b \x01(\tR\x11credential_status\x12\"\n" +
+	"\fpublished_at\x18\t \x01(\tR\fpublished_at\x12\x1e\n" +
+	"\n" +
+	"updated_at\x18\n" +
+	" \x01(\tR\n" +
+	"updated_at\x12\x10\n" +
+	"\x03url\x18\v \x01(\tR\x03url\"\xf9\x01\n" +
+	"\x18PublicDataDashboardChart\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02ID\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04Name\x12\x1d\n" +
+	"\n" +
+	"chart_type\x18\x03 \x01(\tR\tChartType\x12!\n" +
+	"\fchart_config\x18\x04 \x01(\tR\vChartConfig\x12#\n" +
+	"\rlayout_config\x18\x05 \x01(\tR\fLayoutConfig\x12)\n" +
+	"\x10refresh_interval\x18\x06 \x01(\tR\x0fRefreshInterval\x12'\n" +
+	"\x0fschedule_status\x18\a \x01(\tR\x0eScheduleStatus\"\xb9\x01\n" +
+	"\x13PublicDataDashboard\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\"\n" +
+	"\fpublished_at\x18\x03 \x01(\tR\fpublished_at\x12H\n" +
+	"\x06charts\x18\x04 \x03(\v20.matrixflow.sdk.product.PublicDataDashboardChartR\x06charts\"\x9b\x02\n" +
 	"\x13DataDashboardSource\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02ID\x12!\n" +
 	"\fdashboard_id\x18\x02 \x01(\tR\vDashboardID\x12\x19\n" +
@@ -1971,7 +2379,7 @@ func file_product_dashboard_proto_rawDescGZIP() []byte {
 }
 
 var file_product_dashboard_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_product_dashboard_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_product_dashboard_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_product_dashboard_proto_goTypes = []any{
 	(DataDashboardWebSocketMessage_Type)(0),    // 0: matrixflow.sdk.product.DataDashboardWebSocketMessage.Type
 	(*TaskExecutionOverviewResult)(nil),        // 1: matrixflow.sdk.product.TaskExecutionOverviewResult
@@ -1990,38 +2398,43 @@ var file_product_dashboard_proto_goTypes = []any{
 	(*DataDashboardChartExecution)(nil),        // 14: matrixflow.sdk.product.DataDashboardChartExecution
 	(*DataDashboardDrillThroughResult)(nil),    // 15: matrixflow.sdk.product.DataDashboardDrillThroughResult
 	(*DataDashboard)(nil),                      // 16: matrixflow.sdk.product.DataDashboard
-	(*DataDashboardSource)(nil),                // 17: matrixflow.sdk.product.DataDashboardSource
-	(*DataDashboardChartSummary)(nil),          // 18: matrixflow.sdk.product.DataDashboardChartSummary
-	(*DataDashboardChart)(nil),                 // 19: matrixflow.sdk.product.DataDashboardChart
-	(*DataDashboardAlert)(nil),                 // 20: matrixflow.sdk.product.DataDashboardAlert
-	(*DataDashboardWebSocketMessage)(nil),      // 21: matrixflow.sdk.product.DataDashboardWebSocketMessage
-	(*DataDashboardWebSocketError)(nil),        // 22: matrixflow.sdk.product.DataDashboardWebSocketError
-	(*structpb.Value)(nil),                     // 23: google.protobuf.Value
-	(*SQLQueryResult)(nil),                     // 24: matrixflow.sdk.product.SQLQueryResult
-	(*SQLQueryResultColumn)(nil),               // 25: matrixflow.sdk.product.SQLQueryResultColumn
-	(*structpb.ListValue)(nil),                 // 26: google.protobuf.ListValue
-	(*structpb.Struct)(nil),                    // 27: google.protobuf.Struct
+	(*DataDashboardPublishRequest)(nil),        // 17: matrixflow.sdk.product.DataDashboardPublishRequest
+	(*DataDashboardPublication)(nil),           // 18: matrixflow.sdk.product.DataDashboardPublication
+	(*PublicDataDashboardChart)(nil),           // 19: matrixflow.sdk.product.PublicDataDashboardChart
+	(*PublicDataDashboard)(nil),                // 20: matrixflow.sdk.product.PublicDataDashboard
+	(*DataDashboardSource)(nil),                // 21: matrixflow.sdk.product.DataDashboardSource
+	(*DataDashboardChartSummary)(nil),          // 22: matrixflow.sdk.product.DataDashboardChartSummary
+	(*DataDashboardChart)(nil),                 // 23: matrixflow.sdk.product.DataDashboardChart
+	(*DataDashboardAlert)(nil),                 // 24: matrixflow.sdk.product.DataDashboardAlert
+	(*DataDashboardWebSocketMessage)(nil),      // 25: matrixflow.sdk.product.DataDashboardWebSocketMessage
+	(*DataDashboardWebSocketError)(nil),        // 26: matrixflow.sdk.product.DataDashboardWebSocketError
+	(*structpb.Value)(nil),                     // 27: google.protobuf.Value
+	(*SQLQueryResult)(nil),                     // 28: matrixflow.sdk.product.SQLQueryResult
+	(*SQLQueryResultColumn)(nil),               // 29: matrixflow.sdk.product.SQLQueryResultColumn
+	(*structpb.ListValue)(nil),                 // 30: google.protobuf.ListValue
+	(*structpb.Struct)(nil),                    // 31: google.protobuf.Struct
 }
 var file_product_dashboard_proto_depIdxs = []int32{
 	2,  // 0: matrixflow.sdk.product.DataDashboardMutationRequest.sources:type_name -> matrixflow.sdk.product.DataDashboardSourceInput
-	23, // 1: matrixflow.sdk.product.DataDashboardDrillThroughDimension.value:type_name -> google.protobuf.Value
+	27, // 1: matrixflow.sdk.product.DataDashboardDrillThroughDimension.value:type_name -> google.protobuf.Value
 	6,  // 2: matrixflow.sdk.product.DataDashboardDrillThroughRequest.dimensions:type_name -> matrixflow.sdk.product.DataDashboardDrillThroughDimension
 	16, // 3: matrixflow.sdk.product.DataDashboardListResult.items:type_name -> matrixflow.sdk.product.DataDashboard
 	12, // 4: matrixflow.sdk.product.DataDashboardChartRuns.runs:type_name -> matrixflow.sdk.product.DataDashboardChartRun
-	24, // 5: matrixflow.sdk.product.DataDashboardChartExecution.result:type_name -> matrixflow.sdk.product.SQLQueryResult
-	25, // 6: matrixflow.sdk.product.DataDashboardDrillThroughResult.columns:type_name -> matrixflow.sdk.product.SQLQueryResultColumn
-	26, // 7: matrixflow.sdk.product.DataDashboardDrillThroughResult.rows:type_name -> google.protobuf.ListValue
-	17, // 8: matrixflow.sdk.product.DataDashboard.sources:type_name -> matrixflow.sdk.product.DataDashboardSource
-	19, // 9: matrixflow.sdk.product.DataDashboard.charts:type_name -> matrixflow.sdk.product.DataDashboardChart
-	20, // 10: matrixflow.sdk.product.DataDashboard.alerts:type_name -> matrixflow.sdk.product.DataDashboardAlert
-	18, // 11: matrixflow.sdk.product.DataDashboardSource.affected_charts:type_name -> matrixflow.sdk.product.DataDashboardChartSummary
-	0,  // 12: matrixflow.sdk.product.DataDashboardWebSocketMessage.message_type:type_name -> matrixflow.sdk.product.DataDashboardWebSocketMessage.Type
-	27, // 13: matrixflow.sdk.product.DataDashboardWebSocketMessage.data:type_name -> google.protobuf.Struct
-	14, // [14:14] is the sub-list for method output_type
-	14, // [14:14] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	28, // 5: matrixflow.sdk.product.DataDashboardChartExecution.result:type_name -> matrixflow.sdk.product.SQLQueryResult
+	29, // 6: matrixflow.sdk.product.DataDashboardDrillThroughResult.columns:type_name -> matrixflow.sdk.product.SQLQueryResultColumn
+	30, // 7: matrixflow.sdk.product.DataDashboardDrillThroughResult.rows:type_name -> google.protobuf.ListValue
+	21, // 8: matrixflow.sdk.product.DataDashboard.sources:type_name -> matrixflow.sdk.product.DataDashboardSource
+	23, // 9: matrixflow.sdk.product.DataDashboard.charts:type_name -> matrixflow.sdk.product.DataDashboardChart
+	24, // 10: matrixflow.sdk.product.DataDashboard.alerts:type_name -> matrixflow.sdk.product.DataDashboardAlert
+	19, // 11: matrixflow.sdk.product.PublicDataDashboard.charts:type_name -> matrixflow.sdk.product.PublicDataDashboardChart
+	22, // 12: matrixflow.sdk.product.DataDashboardSource.affected_charts:type_name -> matrixflow.sdk.product.DataDashboardChartSummary
+	0,  // 13: matrixflow.sdk.product.DataDashboardWebSocketMessage.message_type:type_name -> matrixflow.sdk.product.DataDashboardWebSocketMessage.Type
+	31, // 14: matrixflow.sdk.product.DataDashboardWebSocketMessage.data:type_name -> google.protobuf.Struct
+	15, // [15:15] is the sub-list for method output_type
+	15, // [15:15] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_product_dashboard_proto_init() }
@@ -2036,7 +2449,7 @@ func file_product_dashboard_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_product_dashboard_proto_rawDesc), len(file_product_dashboard_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   22,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

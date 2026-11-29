@@ -770,13 +770,15 @@ func (x *NativeBootstrapResult) GetWorkspaceInitialization() *NativeWorkspaceIni
 }
 
 type BrowserSessionResult struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	UcSub         string                 `protobuf:"bytes,1,opt,name=uc_sub,json=ucSub,proto3" json:"uc_sub,omitempty"`
-	Uid           string                 `protobuf:"bytes,2,opt,name=uid,proto3" json:"uid,omitempty"`
-	Email         string                 `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
-	DisplayName   string                 `protobuf:"bytes,4,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
-	CsrfToken     string                 `protobuf:"bytes,5,opt,name=csrf_token,json=csrfToken,proto3" json:"csrf_token,omitempty"`
-	LoginChannel  string                 `protobuf:"bytes,6,opt,name=login_channel,json=loginChannel,proto3" json:"login_channel,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	UcSub        string                 `protobuf:"bytes,1,opt,name=uc_sub,json=ucSub,proto3" json:"uc_sub,omitempty"`
+	Uid          string                 `protobuf:"bytes,2,opt,name=uid,proto3" json:"uid,omitempty"`
+	Email        string                 `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
+	DisplayName  string                 `protobuf:"bytes,4,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	CsrfToken    string                 `protobuf:"bytes,5,opt,name=csrf_token,json=csrfToken,proto3" json:"csrf_token,omitempty"`
+	LoginChannel string                 `protobuf:"bytes,6,opt,name=login_channel,json=loginChannel,proto3" json:"login_channel,omitempty"`
+	// Optional, online UC account role for menu discovery only. Not product authorization.
+	UcRole        *string `protobuf:"bytes,7,opt,name=uc_role,json=ucRole,proto3,oneof" json:"uc_role,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -849,6 +851,13 @@ func (x *BrowserSessionResult) GetCsrfToken() string {
 func (x *BrowserSessionResult) GetLoginChannel() string {
 	if x != nil {
 		return x.LoginChannel
+	}
+	return ""
+}
+
+func (x *BrowserSessionResult) GetUcRole() string {
+	if x != nil && x.UcRole != nil {
+		return *x.UcRole
 	}
 	return ""
 }
@@ -1834,7 +1843,7 @@ const file_product_account_proto_rawDesc = "" +
 	"\n" +
 	"workspaces\x18\x06 \x03(\v2!.matrixflow.sdk.product.WorkspaceR\n" +
 	"workspaces\x12p\n" +
-	"\x18workspace_initialization\x18\a \x01(\v25.matrixflow.sdk.product.NativeWorkspaceInitializationR\x17workspaceInitialization\"\xbc\x01\n" +
+	"\x18workspace_initialization\x18\a \x01(\v25.matrixflow.sdk.product.NativeWorkspaceInitializationR\x17workspaceInitialization\"\xe6\x01\n" +
 	"\x14BrowserSessionResult\x12\x15\n" +
 	"\x06uc_sub\x18\x01 \x01(\tR\x05ucSub\x12\x10\n" +
 	"\x03uid\x18\x02 \x01(\tR\x03uid\x12\x14\n" +
@@ -1842,7 +1851,10 @@ const file_product_account_proto_rawDesc = "" +
 	"\fdisplay_name\x18\x04 \x01(\tR\vdisplayName\x12\x1d\n" +
 	"\n" +
 	"csrf_token\x18\x05 \x01(\tR\tcsrfToken\x12#\n" +
-	"\rlogin_channel\x18\x06 \x01(\tR\floginChannel\"n\n" +
+	"\rlogin_channel\x18\x06 \x01(\tR\floginChannel\x12\x1c\n" +
+	"\auc_role\x18\a \x01(\tH\x00R\x06ucRole\x88\x01\x01B\n" +
+	"\n" +
+	"\b_uc_role\"n\n" +
 	"\x14BrowserLogoutRequest\x12\x1b\n" +
 	"\x06locale\x18\x01 \x01(\tH\x00R\x06locale\x88\x01\x01\x12 \n" +
 	"\treturn_to\x18\x02 \x01(\tH\x01R\breturnTo\x88\x01\x01B\t\n" +
@@ -1996,6 +2008,7 @@ func file_product_account_proto_init() {
 	}
 	file_product_workspace_proto_init()
 	file_product_account_proto_msgTypes[0].OneofWrappers = []any{}
+	file_product_account_proto_msgTypes[9].OneofWrappers = []any{}
 	file_product_account_proto_msgTypes[10].OneofWrappers = []any{}
 	file_product_account_proto_msgTypes[12].OneofWrappers = []any{}
 	type x struct{}

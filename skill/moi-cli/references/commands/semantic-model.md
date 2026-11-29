@@ -142,6 +142,11 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--source-file-id`: catalog source file id
 - `--workspace-id`: Workspace ID (default: from config)
 
+## semantic-model get-embedding-settings
+
+- `--model-id`: modelID
+- `--workspace-id`: Workspace ID (default: from config)
+
 ## semantic-model get-source-document
 
 - `--model-id`: modelID
@@ -341,6 +346,13 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--output`: Write the complete result to a new local file
 - `--request-id`: Stable ID for replay of this exact request
 - `--query`: Description of visual evidence
+
+## semantic-model submit-embedding-update
+
+- `--json`: Update request with request_id and text or image settings
+- `--json-file`: Update request JSON file
+- `--model-id`: modelID
+- `--workspace-id`: Workspace ID (default: from config)
 
 ## semantic-model update
 

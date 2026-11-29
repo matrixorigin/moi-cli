@@ -86,7 +86,7 @@ Options:
 			"version":  *version,
 			"source":   *outputDir,
 			"files":    []string{"agent.yaml", "prompts/role.md"},
-			"dirs":     []string{"custom/tools", "custom/skills"},
+			"dirs":     agentSourceEmptyDirs(),
 		})
 	}
 	fmt.Printf("Initialized agent package source: agent_id=%s version=%s source=%s\n", *agentID, *version, *outputDir)
@@ -324,10 +324,6 @@ func buildAgentPackageFromSource(sourceDir, runningMOIVersion string) ([]byte, *
 	if err != nil {
 		return nil, nil, err
 	}
-	files, err = buildAgentPackageSourceArtifacts(sourceDir, files)
-	if err != nil {
-		return nil, nil, err
-	}
 	data, err := agentpackage.Build(files, runningMOIVersion)
 	if err != nil {
 		return nil, nil, err
@@ -440,7 +436,7 @@ func writeAgentSourceFiles(outputDir string, files map[string][]byte, extraDirs 
 }
 
 func agentSourceEmptyDirs() []string {
-	return []string{"custom/tools", "custom/skills"}
+	return []string{agentpackage.CustomSkillRoot}
 }
 
 func agentPackageEditableSourceFiles(files map[string][]byte) map[string][]byte {

@@ -4,6 +4,8 @@ package sdk
 func AccountAndMemberRouteMappings() []RouteMapping {
 	return []RouteMapping{
 		{Language: "go", SDKMethod: "Client.Account().CurrentCredit", Method: "GET", Path: "/newmoi/billing/credits/current", Kind: "read"},
+		{Language: "go", SDKMethod: "Client.Account().ListBillingAccounts", Method: "GET", Path: "/newmoi/billing/accounts/current", Kind: "read"},
+		{Language: "go", SDKMethod: "Client.Account().ListUsageAggregates", Method: "GET", Path: "/newmoi/billing/accounts/:account_id/usage-aggregates", Kind: "read"},
 		{Language: "go", SDKMethod: "Client.Account().DBConnection", Method: "GET", Path: "/newmoi/user/me/db-connection", Kind: "read"},
 
 		{Language: "go", SDKMethod: "Client.WorkspaceMembers(workspaceID).CurrentPrincipal", Method: "POST", Path: "/newmoi/user/info", Kind: "read"},

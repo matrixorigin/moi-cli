@@ -159,6 +159,10 @@ func ExecuteSemanticModelCommand(ctx *Context, args []string) error {
 		return runKnowledgeServiceUpdateSegmentEnabled(ctx, args[1:])
 	case "reembed-segments":
 		return runKnowledgeServiceReembedSegments(ctx, args[1:])
+	case "get-embedding-settings":
+		return runKnowledgeServiceGetEmbeddingSettings(ctx, args[1:])
+	case "submit-embedding-update":
+		return runKnowledgeServiceSubmitEmbeddingUpdate(ctx, args[1:])
 	case "list-source-jobs":
 		return runKnowledgeServiceListSourceJobs(ctx, args[1:])
 	case "reconcile-source-jobs":
@@ -228,6 +232,8 @@ Subcommands:
   create-segment                   KnowledgeService.CreateSegment
   update-segment-enabled           KnowledgeService.UpdateSegmentEnabled
   reembed-segments                 KnowledgeService.ReembedSegments
+  get-embedding-settings           KnowledgeService.GetEmbeddingSettings
+  submit-embedding-update          KnowledgeService.SubmitEmbeddingUpdate
   list-source-jobs                 KnowledgeService.ListSourceJobs
   reconcile-source-jobs            KnowledgeService.ReconcileSourceJobs
   list-entries                     KnowledgeService.ListEntries
@@ -1131,6 +1137,60 @@ func runKnowledgeServiceReembedSegments(ctx *Context, args []string) error {
 		}
 	}
 	result, err := ctx.Client.Knowledge(wid).ReembedSegments(context.Background(), *modelID, *sourceID, base)
+	if err != nil {
+		return err
+	}
+	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
+}
+
+func runKnowledgeServiceGetEmbeddingSettings(ctx *Context, args []string) error {
+	fs := flag.NewFlagSet("semantic-model get-embedding-settings", flag.ExitOnError)
+	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
+	modelID := fs.String("model-id", "", "modelID")
+	fs.Usage = func() {
+		fmt.Fprintf(os.Stderr, "Usage: moi-cli semantic-model get-embedding-settings [options]\n\nProduct SDK: KnowledgeService.GetEmbeddingSettings\n\nOptions:\n")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	wid, err := resolveWorkspaceID(ctx, *workspaceID)
+	if err != nil {
+		return err
+	}
+	result, err := ctx.Client.Knowledge(wid).GetEmbeddingSettings(context.Background(), *modelID)
+	if err != nil {
+		return err
+	}
+	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
+}
+
+func runKnowledgeServiceSubmitEmbeddingUpdate(ctx *Context, args []string) error {
+	fs := flag.NewFlagSet("semantic-model submit-embedding-update", flag.ExitOnError)
+	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
+	modelID := fs.String("model-id", "", "modelID")
+	bodyJSON := fs.String("json", "", "Update request with request_id and text or image settings")
+	bodyFile := fs.String("json-file", "", "Update request JSON file")
+	fs.Usage = func() {
+		fmt.Fprintf(os.Stderr, "Usage: moi-cli semantic-model submit-embedding-update [options]\n\nProduct SDK: KnowledgeService.SubmitEmbeddingUpdate\n\nOptions:\n")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	wid, err := resolveWorkspaceID(ctx, *workspaceID)
+	if err != nil {
+		return err
+	}
+	raw, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	if err != nil {
+		return err
+	}
+	var request sdk.KnowledgeEmbeddingUpdateRequest
+	if err := protojson.Unmarshal(raw, &request); err != nil {
+		return fmt.Errorf("parse embedding update: %w", err)
+	}
+	result, err := ctx.Client.Knowledge(wid).SubmitEmbeddingUpdate(context.Background(), *modelID, &request)
 	if err != nil {
 		return err
 	}

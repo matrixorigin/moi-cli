@@ -1,8 +1,7 @@
 # Recipe：构建、加载并使用 Agent 包
 
 适用于把本地 Agent 指令和包内自定义技能加载到已确认的 MOI workspace，并验证技能确实能用。
-涉及包结构或自定义工具构建时先加载 `agent-package` Skill，使用当前 `moi-cli` 的正式格式 owner；
-不要手写生成的工具 artifacts，也不把 endpoint、workspace 或凭据写进 `agent.yaml`。
+需要确认包结构时先参照 `agent-package` Skill。endpoint、workspace 和凭据通过加载命令传入。
 
 ## 本地包
 
@@ -71,39 +70,24 @@ moi-cli agent unpack --file "$exported_file" --output "$unpacked_dir"
 报告Agent/技能最终状态、是否保留供复验，以及本次确实调用过的工具范围。指令技能、可执行工具、
 托管文件技能附件、知识库绑定或外部连接分别验收。
 
-## 包内可执行工具
-
-按agent-package的当前格式，在源包加入 `custom/tools/<name>/tool.py`；本次Python样例仅用标准库，
-从stdin读取JSON、向stdout输出JSON，不读取环境、凭据或业务文件。每个工具目录只保留格式owner支持的唯一入口，
-由 `agent build` 生成artifact，不手写生成文件。包verify后正式load，保存加载后实际tool ID，
-回读其active、code和binding_source=agent_package，不能用源目录名猜材料化ID。
-
-A2A只给输入和使用该工具的要求，不给源码专用标记、算法前缀或预期结果。允许正式moi_tool_search发现工具合同，
-然后检查本次custom tool的真实call/result、输入和进程返回。2026-10-31样例runner为moi-agent-tool-wrapper、
-language=python、entry_file=tool.py，exit_code=0、stderr为空；stdout内源码标记与独立本地hash核对一致，
-同task回读completed，导出包与原包字节一致。不能用bash模拟该工具、仅有包verify或最终文本代替实际执行证据。
-
-标准库Python和后续vendor第三方依赖样例分别验证；其它语言、依赖安装、网络或业务副作用另验。
-产品可能将代码工具标为external_effect，不能因为样例纯计算就声称所有代码工具只读。
-
 ## 同一 Agent 多版本、默认切换与回滚
 
 仅对指定目标和获准版本操作；验收用全新Agent ID，保留原包和每轮真实任务证据。
-同ID加载新版本只增加runnable版本，**不会自动切换default**。先读正式versions资源和
-lineage.default_version，再判断下一轮会用哪版；不能把load成功或版本号较大当默认已切换。
+同 ID 加载新版本会立即发布，并将新版设为默认。核对版本、`lineage.default_version` 和绑定，再运行
+新一轮对话，确认使用了新版。发布期间若默认版本或配置被其他操作更新，请重新读取当前配置并核对提交内容。
 
 ```sh
 moi-cli -o -no-interactive -workspace-id "$workspace_id" agent resource-get --resource agents --tail-path "/$agent_id/versions"
-moi-cli -o -no-interactive -workspace-id "$workspace_id" agent resource-post --resource agents --tail-path "/$agent_id/versions/$new_version/default" --json '{}'
 ```
 
-切换后独立读回default和bindings；包声明可能重新材料化绑定，基于最新回读状态增量补齐获准Skill等绑定并再次回读，再在新会话实际运行，核对manifest.agent_version、冻结绑定与输出。
-本次额外比较了旧会话下一轮：显式切默认后，同一旧context的新task采用新默认v2；
-切回v1后新会话又用v1。此前已完成的v1任务回读仍是原版本和结果。
-会话ID相同不等于未来每轮固定旧版本；已启动task的冻结快照与后续新task采用的默认版本分别判断。
-不能用“只load新包未切default”的旧会话结果证明版本冻结。
+已启动的任务继续使用启动时选定的版本。同一会话内后续发起的新任务使用届时的默认版本。
+需要回滚时，将仍可运行的旧版设为默认。
 
-2026-11-17 的另一组生产隔离复核把版本与任务生命周期一起验收：v1/v2 均为 runnable，
+```sh
+moi-cli -o -no-interactive -workspace-id "$workspace_id" agent resource-post --resource agents --tail-path "/$agent_id/versions/$previous_version/default" --json '{}'
+```
+
+旧版发布行为下，2026-11-17 的另一组生产隔离复核把版本与任务生命周期一起验收：v1/v2 均为 runnable，
 默认先切 v2 再回滚 v1；完成任务含两个正式 file artifact，取消任务按原 task 回读为
 `canceled`，导出 v1 包通过 `agent verify --file`，两个成果下载正文正确。成果批量删除和
 Agent 根对象删除均有回执，根对象最终 404。这里证明的是本次双版本和任务组合，不把根对象
@@ -117,35 +101,11 @@ Agent 根对象删除均有回执，根对象最终 404。这里证明的是本�
 此前验证顺序升级、默认切换及回滚；不同新版本和同版本相同包双请求的限定补验见下文，同版本不同内容双请求首发补验见下文；并发默认切换仍未验。
 服务内部的expectedCurrent/CAS不等于CLI请求已支持显式预期版本参数，不编造CAS flag。
 
-## 其它语言、第三方依赖和网络
+## 旧版 CLI 验收记录
 
-正式包owner支持Go、Python、C++和Rust，支持打包不等于线上已实际运行。
-Go需要本机工具链和目标平台产物；Python有requirements.txt时需完整vendor，运行时把vendor加入PYTHONPATH，
-不会自动安装或保证任意第三方依赖。C++/Rust的Linux构建需要对应Docker builder；
-当前Rust owner明确拒绝Cargo.toml/Cargo.lock，使用自包含main.rs及本地modules。
-这些边界按当前owner/help复核，不因本机缺编译器宣称MOI不能运行，也不为凑验收擅自下载工具链。
-网络调用还需获准目的地、只读/写入范围和独立响应核验；语言执行成功不证明出网已获准或任意地址可达。
+以下记录使用旧版 CLI 和旧版服务端。当时 CLI 支持编译包内工具，加载包后需要手动切换默认版本。
 
-第三方依赖验收要核对实际import位置与版本，而非只看requirements。2026-10-31的纯Python
-`packaging 26.2`随包vendor，正式工具进程从其`vendor/packaging`路径加载，版本排序结果独立核对，
-wrapper内层exit0、stderr为空、同task completed，导出包字节一致；没有在运行环境pip安装。
-缺vendor的构建负例明确失败。这不证明带原生扩展或任意依赖版本都可用；保留来源、许可证及实际文件hash。
-
-同一库原样vendor的空`py.typed`标记曾使正式load返回400：`Column 'content' cannot be null`。
-确认根Agent/版本404后，仅给这个允许空白的静态类型标记加换行并重新build/verify/load，加载与真实运行通过；
-Python源码字节不变，调整单独留证。这是特定输入的对照，不能自动改写任意空文件、删依赖或宣称后端已修复。
-
-Go-only最小包的结果必须按每次真实加载分别记录。2026-10-31 两个几乎相同的约23MB Go-only
-包中，一个 build/verify/load 成功并生成 `runnable` 版本，另一个正式 load 返回 `ErrTimeout`，
-未生成 Agent 根资源。这个对照说明 Go 语言和最小包路径至少有一次能通，但线上加载稳定性尚未证明。
-遇到超时先按原 agent/version 查询根资源和版本状态；没有资源就不要重复换 ID、换版本或把超时写成
-“Go 不支持”。本地 build/verify 只能证明包结构和本机产物，不等于线上工具已执行。
-
-Go、C++、Rust 和网络工具的结论要分别记：语言打包、Agent 加载、工具实际调用、依赖导入、网络
-访问是五个独立断言。某一个断言通过不能替代其它四个；某次包超时也不能外推为语言或运行时一概不支持。
-本机Docker daemon未启动时，C++/Rust的Linux构建保留“构建环境缺条件”，不拿Darwin产物代替Linux运行验收。
-
-## Go真实执行、大包超时与在途版本
+### Go 执行、大包超时与在途版本
 
 2026-11-01新增独立Go包约22MB，load返回ErrTimeout后，按原agent ID查询发现根及1.0.0 runnable已创建；未重传。沿原对象发一次任务后completed，实际工具language=go、entry_file=main.go、wrapper exit0，输入[17,-4,29,0,8]的sum50及SHA256与独立计算一致。核对原task、runtime manifest及同callId的真实tool result；模型复述或build/load成功不算运行证据。前轮“超时未生成根”与本轮“超时已创建”都是各自真实观察，不能概括为超时必然成功或失败。
 
@@ -157,7 +117,7 @@ Go、C++、Rust 和网络工具的结论要分别记：语言打包、Agent 加�
 
 基于最新状态增量绑定与回读不等于请求自带CAS。当前CLI未提供对应预期revision参数时，不承诺原子防并发覆盖，不编造revision/CAS flag。
 
-## 两个不同版本并发加载的限定结果
+### 两个不同版本并发加载的限定结果
 
 2026-11-01同一隔离Agent的1.1.0/1.2.0小Python包请求实际重叠约1.21秒，均load成功且runnable，旧1.0.0保留；加载后default及根工具绑定仍是旧版。随后显式切1.2、1.1并真实执行，各版专属工具结果129/89，升级前已启动的旧任务在切默认后才实际调用旧工具，结果49。任务manifest、实际tool ID/source_ref、同callId进程返回与独立计算一致；回滚default1.0后完整历史不变。
 
@@ -165,13 +125,13 @@ Go、C++、Rust 和网络工具的结论要分别记：语言打包、Agent 加�
 
 当前正式0.1.8的全局及load/export help没有请求超时、续传或压缩输入。`max-upload-bytes`仅限上传大小，外层进程timeout/等待轮数也不延长CLI内部预算。本地owner的普通请求预算30秒与此前大包超时现象相符，但不是线上部署commit证明。没有新增可用输入时不反复新建同样Go大包；保留完整导出失败及partial，不能以小Python包成功抹去。
 
-## 同版本首发、完成后重传与真实绑定
+### 同版本首发、完成后重传与真实绑定
 
 2026-11-01两个相同新版本小Python包请求重叠6.09秒，均返回同一digest/loaded_at，最终只新增一版，默认及工具绑定保持。版本已runnable后，顺序重传相同包或同版本不同内容包均400重复键拒绝；版本/默认未变，显式切新版后的真实工具仍执行原源码（独立结果159/hash正确），回滚后历史task/manifest不变。并发首发成功不是通用重复load幂等，不证明不同内容抢同一未完成版本、任意并发量或并发default的原子性。重复键先查原版本状态，不盲换ID/版本制造重复资源。
 
 本次根Agent的`binding.tool_refs`将包工具标为`agent_package`，而`bindings`投影把同一工具标为`workspace_binding`。沿根refs保存真实工具ID，再独立回读tool.source_ref和runtime manifest核对，不仅按投影来源标签过滤后就判断绑定丢失。删除根后仍分别核工具和版本；默认版/lineage可能保留元数据。
 
-## 同版本不同内容的并发首发
+### 同版本不同内容的并发首发
 
 2026-11-01同Agent、同一新1.1版本的A/B小Python包具有不同digest；两次CLI请求除包路径外完全一致，在途重叠约1.13秒。本例B成功，A明确409/code4 `agent package load mode conflicts with persisted Agent`，最终只新增一份runnable版本且digest为B，default仍旧版。保留原错误，不把它精确归因某个内部digest CAS分支或服务事务并行。
 

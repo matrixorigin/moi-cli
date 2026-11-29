@@ -15,5 +15,11 @@ func RequestTimeout(command string, args []string) time.Duration {
 			return 10 * time.Minute
 		}
 	}
+	if command == "sql" && len(args) > 0 {
+		switch args[0] {
+		case "run", "execute-query", "execute":
+			return 10 * time.Minute
+		}
+	}
 	return 30 * time.Second
 }

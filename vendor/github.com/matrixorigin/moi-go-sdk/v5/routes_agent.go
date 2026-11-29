@@ -74,6 +74,8 @@ func AgentRouteMappings() []RouteMapping {
 		{Language: "go", SDKMethod: "Client.Sandboxes(workspaceID).AdminList", Method: "GET", Path: "/newmoi/admin/agent-sandboxes", Kind: "read"},
 		{Language: "go", SDKMethod: "Client.Sandboxes(workspaceID).AdminDelete", Method: "DELETE", Path: "/newmoi/admin/agent-sandboxes/:id", Kind: "write"},
 		{Language: "go", SDKMethod: "Client.Sandboxes(workspaceID).AdminUpdateNetwork", Method: "PATCH", Path: "/newmoi/admin/agent-sandboxes/:id/network", Kind: "write"},
+		{Language: "go", SDKMethod: "Client.Sandboxes(workspaceID).AdminStop", Method: "POST", Path: "/newmoi/admin/agent-sandboxes/:id/stop", Kind: "write"},
+		{Language: "go", SDKMethod: "Client.Sandboxes(workspaceID).AdminStart", Method: "POST", Path: "/newmoi/admin/agent-sandboxes/:id/start", Kind: "write"},
 		{Language: "go", SDKMethod: "Client.Sandboxes(workspaceID).TerminalToken", Method: "GET", Path: "/newmoi/agent-sandboxes/:id/terminal", Kind: "read"},
 		{Language: "go", SDKMethod: "Client.Agents(workspaceID).List", Method: "GET", Path: "/newmoi/agents", Kind: "read"},
 		{Language: "go", SDKMethod: "Client.Agents(workspaceID).ExecutorHealth", Method: "GET", Path: "/newmoi/agent-executors/health", Kind: "read"},

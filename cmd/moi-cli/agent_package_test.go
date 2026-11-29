@@ -64,12 +64,12 @@ func TestCLIAgentPackageLocalLifecycleNeedsNoAuthentication(t *testing.T) {
 	if err != nil || !bytes.Contains(role, []byte("简洁回答问题")) {
 		t.Fatalf("initial instruction: %v\n%s", err, role)
 	}
-	toolDir := filepath.Join(source, "custom", "tools", "python-hello")
-	if err := os.MkdirAll(toolDir, 0o755); err != nil {
+	skillDir := filepath.Join(source, "custom", "skills", "review")
+	if err := os.MkdirAll(skillDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	tool := []byte("import json,sys\nprint(json.load(sys.stdin)['message'])\n")
-	if err := os.WriteFile(filepath.Join(toolDir, "tool.py"), tool, 0o644); err != nil {
+	skill := []byte("name: Review\ndescription: Review data\ninstruction:\n  body: Review the input.\nrequirements: {}\nparametersSchema: {}\noutputContract: {}\n")
+	if err := os.WriteFile(filepath.Join(skillDir, "skill.yaml"), skill, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	for _, step := range [][]string{
@@ -91,19 +91,15 @@ func TestCLIAgentPackageLocalLifecycleNeedsNoAuthentication(t *testing.T) {
 	if err != nil || pkg.Manifest.ID != "com.example.cli-local-agent" {
 		t.Fatalf("actual package=%+v error=%v", pkg, err)
 	}
-	artifactPath := agentpackage.CustomToolArtifactPath("custom/tools/python-hello")
-	artifactManifest := agentpackage.CustomToolArtifactManifestPath("custom/tools/python-hello")
-	if len(pkg.Files[artifactPath]) == 0 || len(pkg.Files[artifactManifest]) == 0 {
-		t.Fatal("built package lacks executable custom tool artifacts")
+	if !bytes.Equal(pkg.Files["custom/skills/review/skill.yaml"], skill) {
+		t.Fatal("built package lost the skill")
 	}
-	for _, path := range []string{agentpackage.ChecksumPath, artifactPath, artifactManifest} {
-		if _, err := os.Stat(filepath.Join(unpacked, filepath.FromSlash(path))); !os.IsNotExist(err) {
-			t.Fatalf("unpacked generated file %s error=%v", path, err)
-		}
+	if _, err := os.Stat(filepath.Join(unpacked, agentpackage.ChecksumPath)); !os.IsNotExist(err) {
+		t.Fatalf("unpacked generated checksum file: %v", err)
 	}
-	unpackedTool, err := os.ReadFile(filepath.Join(unpacked, "custom", "tools", "python-hello", "tool.py"))
-	if err != nil || !bytes.Equal(tool, unpackedTool) {
-		t.Fatalf("editable custom tool differs: %v\n%s", err, unpackedTool)
+	unpackedSkill, err := os.ReadFile(filepath.Join(unpacked, "custom", "skills", "review", "skill.yaml"))
+	if err != nil || !bytes.Equal(skill, unpackedSkill) {
+		t.Fatalf("editable skill differs: %v\n%s", err, unpackedSkill)
 	}
 	rebuilt := filepath.Join(root, "rebuilt.moiagent")
 	if output, err := run("agent", "build", "--source", unpacked, "--output", rebuilt); err != nil {

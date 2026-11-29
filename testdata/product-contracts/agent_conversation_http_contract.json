@@ -117,5 +117,16 @@
     "request": null,
     "status": 200,
     "response": {"code": 0, "data": {"items": [{"kind": "task", "id": "task-1", "contextId": "conversation 1", "status": {"state": "completed", "timestamp": "2026-01-02T03:04:05Z"}, "history": [{"kind": "message", "messageId": "message-1", "role": "user", "parts": [{"kind": "text", "text": "hello"}], "taskId": "task-1", "contextId": "conversation 1"}], "metadata": {"big": 9007199254740993}}]}}
+  },
+  {
+    "name": "conversation unsupported delete preserves method error",
+    "method": "DELETE",
+    "path": "/newmoi/workspaces/workspace-1/conversations/conversation%201",
+    "resource": "conversations",
+    "tail_path": "/conversation%201",
+    "input": {},
+    "request": null,
+    "status": 405,
+    "response": {"code": "ErrMethodNotAllowed", "msg": "The HTTP method is not allowed for this resource.", "data": null}
   }
 ]

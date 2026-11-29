@@ -79,6 +79,32 @@ func (s *SandboxService) AdminUpdateNetwork(ctx context.Context, id string, requ
 	return &out, err
 }
 
+// AdminStop stops a managed Runner on behalf of its owning workspace under
+// spec-administrator admission. The lifecycle wiring (including Compute binding
+// Pause) is identical to the workspace-scoped stop.
+func (s *SandboxService) AdminStop(ctx context.Context, id string) (*AgentSandbox, error) {
+	path, err := pathID(id)
+	if err != nil {
+		return nil, err
+	}
+	var out AgentSandbox
+	err = s.do(ctx, http.MethodPost, "/admin/agent-sandboxes/"+path+"/stop", nil, &out)
+	return &out, err
+}
+
+// AdminStart starts a managed Runner on behalf of its owning workspace under
+// spec-administrator admission. The lifecycle wiring (including Compute binding
+// Resume) is identical to the workspace-scoped start.
+func (s *SandboxService) AdminStart(ctx context.Context, id string) (*AgentSandbox, error) {
+	path, err := pathID(id)
+	if err != nil {
+		return nil, err
+	}
+	var out AgentSandbox
+	err = s.do(ctx, http.MethodPost, "/admin/agent-sandboxes/"+path+"/start", nil, &out)
+	return &out, err
+}
+
 // TerminalToken obtains the short-lived token used by the terminal WebSocket.
 func (s *SandboxService) TerminalToken(ctx context.Context, id string) (*SandboxTerminalToken, error) {
 	path, err := pathID(id)

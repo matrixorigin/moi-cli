@@ -25,6 +25,10 @@ type DataDashboardSource = product.DataDashboardSource
 type DataDashboardChartSummary = product.DataDashboardChartSummary
 type DataDashboardChart = product.DataDashboardChart
 type DataDashboardAlert = product.DataDashboardAlert
+type DataDashboardPublishRequest = product.DataDashboardPublishRequest
+type DataDashboardPublication = product.DataDashboardPublication
+type PublicDataDashboardChart = product.PublicDataDashboardChart
+type PublicDataDashboard = product.PublicDataDashboard
 
 func (s *DashboardService) Create(ctx context.Context, request *DataDashboardMutationRequest) (*DataDashboard, error) {
 	if request == nil {
@@ -80,6 +84,82 @@ func (s *DashboardService) Delete(ctx context.Context, dashboardID string) (*Dat
 	out := &DataDashboardMutationResult{}
 	callErr := s.do(ctx, http.MethodDelete, path, nil, out)
 	return out, callErr
+}
+
+// GetDataDashboardPublication returns the publisher-facing publication state.
+// An unpublished dashboard returns only Published=false.
+func (s *DashboardService) GetDataDashboardPublication(ctx context.Context, dashboardID string) (*DataDashboardPublication, error) {
+	dashboard, err := pathID(dashboardID)
+	if err != nil {
+		return nil, err
+	}
+	path := "/data-dashboards" + "/" + dashboard + "/publication"
+	out := &DataDashboardPublication{}
+	callErr := s.do(ctx, http.MethodGet, path, nil, out)
+	return out, callErr
+}
+
+// PublishDataDashboard creates or updates the dashboard publication. Owner
+// rejections such as ErrDataDashboardPublishChartForbidden keep their code,
+// localized message and details (including denied_charts) on *Error.
+func (s *DashboardService) PublishDataDashboard(ctx context.Context, dashboardID string, request *DataDashboardPublishRequest) (*DataDashboardPublication, error) {
+	dashboard, err := pathID(dashboardID)
+	if err != nil {
+		return nil, err
+	}
+	if request == nil {
+		return nil, &Error{Code: "ErrRequestRequired", Message: "dashboard request is required"}
+	}
+	path := "/data-dashboards" + "/" + dashboard + "/publish"
+	out := &DataDashboardPublication{}
+	callErr := s.do(ctx, http.MethodPost, path, request, out)
+	return out, callErr
+}
+
+// GetPublicDataDashboard reads a published dashboard through its anonymous
+// public link. Product credentials, cookies and workspace/role headers are never sent.
+func (s *DashboardService) GetPublicDataDashboard(ctx context.Context, publicToken string) (*PublicDataDashboard, error) {
+	token, err := pathID(publicToken)
+	if err != nil {
+		return nil, err
+	}
+	path := "/public/data-dashboards" + "/" + token
+	out := &PublicDataDashboard{}
+	callErr := dashboardPublicTransport{client: s.client}.do(ctx, http.MethodGet, path, nil, out)
+	return out, callErr
+}
+
+// GetPublicDataDashboardChartResult reads one published chart result through
+// the anonymous public link; WithQueryParam("at", RFC3339Nano) selects a history snapshot.
+func (s *DashboardService) GetPublicDataDashboardChartResult(ctx context.Context, publicToken string, chartID string, options ...QueryOption) (*DataDashboardChartExecution, error) {
+	token, err := pathID(publicToken)
+	if err != nil {
+		return nil, err
+	}
+	chart, err := pathID(chartID)
+	if err != nil {
+		return nil, err
+	}
+	path := "/public/data-dashboards" + "/" + token + "/charts/" + chart + "/result"
+	path = withQuery(path, options)
+	out := &DataDashboardChartExecution{}
+	callErr := dashboardPublicTransport{client: s.client}.do(ctx, http.MethodGet, path, nil, out)
+	return out, callErr
+}
+
+type dashboardPublicTransport struct {
+	client *Client
+}
+
+func (t dashboardPublicTransport) do(ctx context.Context, method, path string, _ any, out any) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	response, err := t.client.doPublicRawResponse(ctx, method, path, nil, "", contentTypeJSON)
+	if err != nil {
+		return err
+	}
+	return parseProductHTTPResponse(response.status, response.body, out, response.requestID)
 }
 
 func (s *DashboardService) CreateChart(ctx context.Context, dashboardID string, request *DataDashboardChartMutationRequest) (*DataDashboardChart, error) {

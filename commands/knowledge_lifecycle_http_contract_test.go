@@ -38,61 +38,62 @@ type knowledgeLifecycleContract struct {
 }
 
 type knowledgeLifecycleInput struct {
-	ModelID                        string                        `json:"model_id"`
-	SourceID                       string                        `json:"source_id"`
-	EntryID                        string                        `json:"entry_id"`
-	SegmentID                      string                        `json:"segment_id"`
-	SourceFileID                   string                        `json:"source_file_id"`
-	KnowledgeBaseID                int64                         `json:"knowledge_base_id"`
-	DrawingNumber                  string                        `json:"drawing_number"`
-	QueryText                      string                        `json:"query_text"`
-	TopK                           int                           `json:"top_k"`
-	TopKPresent                    bool                          `json:"top_k_present"`
-	PageNumber                     int                           `json:"page_number"`
-	PageNumberPresent              bool                          `json:"page_number_present"`
-	Name                           string                        `json:"name"`
-	Description                    string                        `json:"description"`
-	DescriptionPresent             bool                          `json:"description_present"`
-	ImageIndexEnabled              bool                          `json:"image_index_enabled"`
-	ImageIndexEnabledPresent       bool                          `json:"image_index_enabled_present"`
-	Request                        json.RawMessage               `json:"request"`
-	Requests                       []json.RawMessage             `json:"requests"`
-	Filename                       string                        `json:"filename"`
-	ContentBase64                  string                        `json:"content_base64"`
-	Selections                     []knowledgeLifecycleSelection `json:"selections"`
-	SelectionsPresent              bool                          `json:"selections_present"`
-	Sources                        []knowledgeLifecycleSource    `json:"sources"`
-	Limit                          int                           `json:"limit"`
-	LimitPresent                   bool                          `json:"limit_present"`
-	Cursor                         string                        `json:"cursor"`
-	RetrySourceRowID               string                        `json:"retry_source_row_id"`
-	RetryPresent                   bool                          `json:"retry_present"`
-	Page                           int                           `json:"page"`
-	PageSize                       int                           `json:"page_size"`
-	IncludeDisplayStatus           bool                          `json:"include_display_status"`
-	IncludeDisplayStatusPresent    bool                          `json:"include_display_status_present"`
-	FileIDs                        []string                      `json:"file_ids"`
-	TableIDs                       []int64                       `json:"table_ids"`
-	Entry                          knowledgeLifecycleEntry       `json:"entry"`
-	Entries                        []knowledgeLifecycleEntry     `json:"entries"`
-	IfMatch                        string                        `json:"if_match"`
-	Level                          string                        `json:"level"`
-	Content                        *string                       `json:"content"`
-	OCRText                        *string                       `json:"ocr_text"`
-	ImageDescription               *string                       `json:"image_description"`
-	ImageFileID                    string                        `json:"image_file_id"`
-	PageImageFileID                string                        `json:"page_image_file_id"`
-	BBox                           any                           `json:"bbox"`
-	Metadata                       any                           `json:"metadata"`
-	Enabled                        bool                          `json:"enabled"`
-	EnabledPresent                 bool                          `json:"enabled_present"`
-	Tags                           []string                      `json:"tags"`
-	TagsPresent                    bool                          `json:"tags_present"`
-	ExpiresAt                      int64                         `json:"expires_at"`
-	ExpiresAtPresent               bool                          `json:"expires_at_present"`
-	ClearExpiresAt                 bool                          `json:"clear_expires_at"`
-	ForceEnabledAfterExpiry        bool                          `json:"force_enabled_after_expiry"`
-	ForceEnabledAfterExpiryPresent bool                          `json:"force_enabled_after_expiry_present"`
+	EmbeddingUpdate                *sdk.KnowledgeEmbeddingUpdateRequest `json:"embedding_update"`
+	ModelID                        string                               `json:"model_id"`
+	SourceID                       string                               `json:"source_id"`
+	EntryID                        string                               `json:"entry_id"`
+	SegmentID                      string                               `json:"segment_id"`
+	SourceFileID                   string                               `json:"source_file_id"`
+	KnowledgeBaseID                int64                                `json:"knowledge_base_id"`
+	DrawingNumber                  string                               `json:"drawing_number"`
+	QueryText                      string                               `json:"query_text"`
+	TopK                           int                                  `json:"top_k"`
+	TopKPresent                    bool                                 `json:"top_k_present"`
+	PageNumber                     int                                  `json:"page_number"`
+	PageNumberPresent              bool                                 `json:"page_number_present"`
+	Name                           string                               `json:"name"`
+	Description                    string                               `json:"description"`
+	DescriptionPresent             bool                                 `json:"description_present"`
+	ImageIndexEnabled              bool                                 `json:"image_index_enabled"`
+	ImageIndexEnabledPresent       bool                                 `json:"image_index_enabled_present"`
+	Request                        json.RawMessage                      `json:"request"`
+	Requests                       []json.RawMessage                    `json:"requests"`
+	Filename                       string                               `json:"filename"`
+	ContentBase64                  string                               `json:"content_base64"`
+	Selections                     []knowledgeLifecycleSelection        `json:"selections"`
+	SelectionsPresent              bool                                 `json:"selections_present"`
+	Sources                        []knowledgeLifecycleSource           `json:"sources"`
+	Limit                          int                                  `json:"limit"`
+	LimitPresent                   bool                                 `json:"limit_present"`
+	Cursor                         string                               `json:"cursor"`
+	RetrySourceRowID               string                               `json:"retry_source_row_id"`
+	RetryPresent                   bool                                 `json:"retry_present"`
+	Page                           int                                  `json:"page"`
+	PageSize                       int                                  `json:"page_size"`
+	IncludeDisplayStatus           bool                                 `json:"include_display_status"`
+	IncludeDisplayStatusPresent    bool                                 `json:"include_display_status_present"`
+	FileIDs                        []string                             `json:"file_ids"`
+	TableIDs                       []int64                              `json:"table_ids"`
+	Entry                          knowledgeLifecycleEntry              `json:"entry"`
+	Entries                        []knowledgeLifecycleEntry            `json:"entries"`
+	IfMatch                        string                               `json:"if_match"`
+	Level                          string                               `json:"level"`
+	Content                        *string                              `json:"content"`
+	OCRText                        *string                              `json:"ocr_text"`
+	ImageDescription               *string                              `json:"image_description"`
+	ImageFileID                    string                               `json:"image_file_id"`
+	PageImageFileID                string                               `json:"page_image_file_id"`
+	BBox                           any                                  `json:"bbox"`
+	Metadata                       any                                  `json:"metadata"`
+	Enabled                        bool                                 `json:"enabled"`
+	EnabledPresent                 bool                                 `json:"enabled_present"`
+	Tags                           []string                             `json:"tags"`
+	TagsPresent                    bool                                 `json:"tags_present"`
+	ExpiresAt                      int64                                `json:"expires_at"`
+	ExpiresAtPresent               bool                                 `json:"expires_at_present"`
+	ClearExpiresAt                 bool                                 `json:"clear_expires_at"`
+	ForceEnabledAfterExpiry        bool                                 `json:"force_enabled_after_expiry"`
+	ForceEnabledAfterExpiryPresent bool                                 `json:"force_enabled_after_expiry_present"`
 }
 
 type knowledgeLifecycleEntry struct {
@@ -512,6 +513,16 @@ func callKnowledgeLifecycleGo(t *testing.T, client *sdk.Client, scenario knowled
 				result, err = service.UpdateSegmentEnabled(t.Context(), input.ModelID, input.SourceID, input.SegmentID, base, input.Enabled)
 			}
 		}
+	case "get-embedding-settings":
+		args = append(args, "--model-id", input.ModelID)
+		result, err = service.GetEmbeddingSettings(t.Context(), input.ModelID)
+	case "submit-embedding-update":
+		encoded, marshalErr := json.Marshal(input.EmbeddingUpdate)
+		if marshalErr != nil {
+			t.Fatal(marshalErr)
+		}
+		args = append(args, "--model-id", input.ModelID, "--json", string(encoded))
+		result, err = service.SubmitEmbeddingUpdate(t.Context(), input.ModelID, input.EmbeddingUpdate)
 	case "validate":
 		args = append(args, "--model-id", input.ModelID)
 		result, err = service.Validate(t.Context(), input.ModelID)

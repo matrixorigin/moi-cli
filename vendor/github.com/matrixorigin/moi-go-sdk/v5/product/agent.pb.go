@@ -2034,8 +2034,15 @@ type AgentSandbox struct {
 	UpdatedAt         string                   `protobuf:"bytes,14,opt,name=updated_at,proto3" json:"updated_at,omitempty"`
 	UpdateAvailable   *bool                    `protobuf:"varint,15,opt,name=update_available,proto3,oneof" json:"update_available,omitempty"`
 	Workspace         *SandboxAdminWorkspace   `protobuf:"bytes,16,opt,name=workspace,proto3" json:"workspace,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// lifecycle_available mirrors the server-side Sandbox.LifecycleAvailable flag:
+	// it tells the client whether the managed-runner lifecycle RPCs (Stop/Start,
+	// PrepareStart, etc.) are usable on this sandbox. Present in the lifecycle
+	// responses (Stop/Start/SetRunningAdmin) and list/get responses that opt in
+	// via include_lifecycle_capabilities=true. Optional for wire compatibility
+	// with older servers that do not emit it.
+	LifecycleAvailable *bool `protobuf:"varint,17,opt,name=lifecycle_available,proto3,oneof" json:"lifecycle_available,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *AgentSandbox) Reset() {
@@ -2178,6 +2185,13 @@ func (x *AgentSandbox) GetWorkspace() *SandboxAdminWorkspace {
 		return x.Workspace
 	}
 	return nil
+}
+
+func (x *AgentSandbox) GetLifecycleAvailable() bool {
+	if x != nil && x.LifecycleAvailable != nil {
+		return *x.LifecycleAvailable
+	}
+	return false
 }
 
 type SandboxAdminWorkspace struct {
@@ -4306,7 +4320,7 @@ const file_product_agent_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"A\n" +
 	"\x15SandboxEgressEndpoint\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x14\n" +
-	"\x05ports\x18\x02 \x03(\rR\x05ports\"\x84\x05\n" +
+	"\x05ports\x18\x02 \x03(\rR\x05ports\"\xd3\x05\n" +
 	"\fAgentSandbox\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\"\n" +
 	"\fworkspace_id\x18\x02 \x01(\tR\fworkspace_id\x12\x18\n" +
@@ -4328,8 +4342,10 @@ const file_product_agent_proto_rawDesc = "" +
 	"updated_at\x18\x0e \x01(\tR\n" +
 	"updated_at\x12/\n" +
 	"\x10update_available\x18\x0f \x01(\bH\x00R\x10update_available\x88\x01\x01\x12K\n" +
-	"\tworkspace\x18\x10 \x01(\v2-.matrixflow.sdk.product.SandboxAdminWorkspaceR\tworkspaceB\x13\n" +
-	"\x11_update_available\"{\n" +
+	"\tworkspace\x18\x10 \x01(\v2-.matrixflow.sdk.product.SandboxAdminWorkspaceR\tworkspace\x125\n" +
+	"\x13lifecycle_available\x18\x11 \x01(\bH\x01R\x13lifecycle_available\x88\x01\x01B\x13\n" +
+	"\x11_update_availableB\x16\n" +
+	"\x14_lifecycle_available\"{\n" +
 	"\x15SandboxAdminWorkspace\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +

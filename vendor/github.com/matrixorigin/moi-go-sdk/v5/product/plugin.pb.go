@@ -1444,7 +1444,9 @@ type PluginAuthorizationStatus struct {
 	// Provider account name for display only; never an authorization identifier.
 	AccountDisplayName string `protobuf:"bytes,11,opt,name=account_display_name,json=accountDisplayName,proto3" json:"account_display_name,omitempty"`
 	// Current managed login; resume through PollPluginOAuth, never start a second login.
-	AttemptId     string `protobuf:"bytes,12,opt,name=attempt_id,json=attemptId,proto3" json:"attempt_id,omitempty"`
+	AttemptId string `protobuf:"bytes,12,opt,name=attempt_id,json=attemptId,proto3" json:"attempt_id,omitempty"`
+	// Effective provider scopes; never an access token or a MOI permission grant.
+	GrantedScopes []string `protobuf:"bytes,13,rep,name=granted_scopes,json=grantedScopes,proto3" json:"granted_scopes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1561,6 +1563,13 @@ func (x *PluginAuthorizationStatus) GetAttemptId() string {
 		return x.AttemptId
 	}
 	return ""
+}
+
+func (x *PluginAuthorizationStatus) GetGrantedScopes() []string {
+	if x != nil {
+		return x.GrantedScopes
+	}
+	return nil
 }
 
 type PluginOAuthAction struct {
@@ -1919,6 +1928,7 @@ type PluginCreateConnectionRequest struct {
 	Profile          string                 `protobuf:"bytes,4,opt,name=profile,proto3" json:"profile,omitempty"`
 	ExecutorId       string                 `protobuf:"bytes,5,opt,name=executor_id,json=executorId,proto3" json:"executor_id,omitempty"`
 	Name             string                 `protobuf:"bytes,6,opt,name=name,proto3" json:"name,omitempty"`
+	SetupOperationId string                 `protobuf:"bytes,7,opt,name=setup_operation_id,json=setupOperationId,proto3" json:"setup_operation_id,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -1995,6 +2005,13 @@ func (x *PluginCreateConnectionRequest) GetName() string {
 	return ""
 }
 
+func (x *PluginCreateConnectionRequest) GetSetupOperationId() string {
+	if x != nil {
+		return x.SetupOperationId
+	}
+	return ""
+}
+
 type PluginUpdateConnectionRequest struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	ExpectedVersion int32                  `protobuf:"varint,1,opt,name=expected_version,json=expectedVersion,proto3" json:"expected_version,omitempty"`
@@ -2048,11 +2065,12 @@ func (x *PluginUpdateConnectionRequest) GetStatus() string {
 }
 
 type PluginStoreSecretRequest struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	ExpectedVersion int32                  `protobuf:"varint,1,opt,name=expected_version,json=expectedVersion,proto3" json:"expected_version,omitempty"`
-	Fields          map[string]string      `protobuf:"bytes,2,rep,name=fields,proto3" json:"fields,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	ExpectedVersion  int32                  `protobuf:"varint,1,opt,name=expected_version,json=expectedVersion,proto3" json:"expected_version,omitempty"`
+	Fields           map[string]string      `protobuf:"bytes,2,rep,name=fields,proto3" json:"fields,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	SetupOperationId string                 `protobuf:"bytes,3,opt,name=setup_operation_id,json=setupOperationId,proto3" json:"setup_operation_id,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *PluginStoreSecretRequest) Reset() {
@@ -2097,6 +2115,13 @@ func (x *PluginStoreSecretRequest) GetFields() map[string]string {
 		return x.Fields
 	}
 	return nil
+}
+
+func (x *PluginStoreSecretRequest) GetSetupOperationId() string {
+	if x != nil {
+		return x.SetupOperationId
+	}
+	return ""
 }
 
 var File_product_plugin_proto protoreflect.FileDescriptor
@@ -2266,7 +2291,7 @@ const file_product_plugin_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"l\n" +
 	"\x14PluginConnectionList\x12>\n" +
 	"\x05items\x18\x01 \x03(\v2(.matrixflow.sdk.product.PluginConnectionR\x05items\x12\x14\n" +
-	"\x05total\x18\x02 \x01(\x03R\x05total\"\x98\x04\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\"\xbf\x04\n" +
 	"\x19PluginAuthorizationStatus\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12#\n" +
 	"\rconnection_id\x18\x02 \x01(\tR\fconnectionId\x12)\n" +
@@ -2283,7 +2308,8 @@ const file_product_plugin_proto_rawDesc = "" +
 	" \x01(\x03R\x1aremoteRevocationGeneration\x120\n" +
 	"\x14account_display_name\x18\v \x01(\tR\x12accountDisplayName\x12\x1d\n" +
 	"\n" +
-	"attempt_id\x18\f \x01(\tR\tattemptId\"\xd0\x01\n" +
+	"attempt_id\x18\f \x01(\tR\tattemptId\x12%\n" +
+	"\x0egranted_scopes\x18\r \x03(\tR\rgrantedScopes\"\xd0\x01\n" +
 	"\x11PluginOAuthAction\x12\x1d\n" +
 	"\n" +
 	"attempt_id\x18\x01 \x01(\tR\tattemptId\x12\x14\n" +
@@ -2323,7 +2349,7 @@ const file_product_plugin_proto_rawDesc = "" +
 	"\x12setup_operation_id\x18\x05 \x01(\tR\x10setupOperationId\x1an\n" +
 	"\rBindingsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12G\n" +
-	"\x05value\x18\x02 \x01(\v21.matrixflow.sdk.product.PluginInstallationBindingR\x05value:\x028\x01\"\xdc\x01\n" +
+	"\x05value\x18\x02 \x01(\v21.matrixflow.sdk.product.PluginInstallationBindingR\x05value:\x028\x01\"\x8a\x02\n" +
 	"\x1dPluginCreateConnectionRequest\x12+\n" +
 	"\x11release_namespace\x18\x01 \x01(\tR\x10releaseNamespace\x12\x1d\n" +
 	"\n" +
@@ -2332,13 +2358,15 @@ const file_product_plugin_proto_rawDesc = "" +
 	"\aprofile\x18\x04 \x01(\tR\aprofile\x12\x1f\n" +
 	"\vexecutor_id\x18\x05 \x01(\tR\n" +
 	"executorId\x12\x12\n" +
-	"\x04name\x18\x06 \x01(\tR\x04name\"b\n" +
+	"\x04name\x18\x06 \x01(\tR\x04name\x12,\n" +
+	"\x12setup_operation_id\x18\a \x01(\tR\x10setupOperationId\"b\n" +
 	"\x1dPluginUpdateConnectionRequest\x12)\n" +
 	"\x10expected_version\x18\x01 \x01(\x05R\x0fexpectedVersion\x12\x16\n" +
-	"\x06status\x18\x02 \x01(\tR\x06status\"\xd6\x01\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\"\x84\x02\n" +
 	"\x18PluginStoreSecretRequest\x12)\n" +
 	"\x10expected_version\x18\x01 \x01(\x05R\x0fexpectedVersion\x12T\n" +
-	"\x06fields\x18\x02 \x03(\v2<.matrixflow.sdk.product.PluginStoreSecretRequest.FieldsEntryR\x06fields\x1a9\n" +
+	"\x06fields\x18\x02 \x03(\v2<.matrixflow.sdk.product.PluginStoreSecretRequest.FieldsEntryR\x06fields\x12,\n" +
+	"\x12setup_operation_id\x18\x03 \x01(\tR\x10setupOperationId\x1a9\n" +
 	"\vFieldsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B/Z-github.com/matrixorigin/moi-go-sdk/v5/productb\x06proto3"

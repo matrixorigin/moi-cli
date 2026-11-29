@@ -2519,35 +2519,149 @@ func (x *WorkflowExecutionListEnvelope) GetExecutions() []*WorkflowExecutionList
 	return nil
 }
 
+// Last committed batch reported by the built-in knowledge embedding update job.
+type EmbeddingUpdateProgress struct {
+	state         protoimpl.MessageState    `protogen:"open.v1"`
+	Phase         string                    `protobuf:"bytes,1,opt,name=phase,proto3" json:"phase,omitempty"`
+	Text          *EmbeddingSegmentProgress `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	Image         *EmbeddingSegmentProgress `protobuf:"bytes,3,opt,name=image,proto3" json:"image,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EmbeddingUpdateProgress) Reset() {
+	*x = EmbeddingUpdateProgress{}
+	mi := &file_product_workflow_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EmbeddingUpdateProgress) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EmbeddingUpdateProgress) ProtoMessage() {}
+
+func (x *EmbeddingUpdateProgress) ProtoReflect() protoreflect.Message {
+	mi := &file_product_workflow_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EmbeddingUpdateProgress.ProtoReflect.Descriptor instead.
+func (*EmbeddingUpdateProgress) Descriptor() ([]byte, []int) {
+	return file_product_workflow_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *EmbeddingUpdateProgress) GetPhase() string {
+	if x != nil {
+		return x.Phase
+	}
+	return ""
+}
+
+func (x *EmbeddingUpdateProgress) GetText() *EmbeddingSegmentProgress {
+	if x != nil {
+		return x.Text
+	}
+	return nil
+}
+
+func (x *EmbeddingUpdateProgress) GetImage() *EmbeddingSegmentProgress {
+	if x != nil {
+		return x.Image
+	}
+	return nil
+}
+
+type EmbeddingSegmentProgress struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Done          int64                  `protobuf:"varint,1,opt,name=done,proto3" json:"done,omitempty"`
+	Total         int64                  `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EmbeddingSegmentProgress) Reset() {
+	*x = EmbeddingSegmentProgress{}
+	mi := &file_product_workflow_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EmbeddingSegmentProgress) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EmbeddingSegmentProgress) ProtoMessage() {}
+
+func (x *EmbeddingSegmentProgress) ProtoReflect() protoreflect.Message {
+	mi := &file_product_workflow_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EmbeddingSegmentProgress.ProtoReflect.Descriptor instead.
+func (*EmbeddingSegmentProgress) Descriptor() ([]byte, []int) {
+	return file_product_workflow_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *EmbeddingSegmentProgress) GetDone() int64 {
+	if x != nil {
+		return x.Done
+	}
+	return 0
+}
+
+func (x *EmbeddingSegmentProgress) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
 type WorkflowExecutionListItem struct {
-	state                protoimpl.MessageState `protogen:"open.v1"`
-	ExecutionId          string                 `protobuf:"bytes,1,opt,name=execution_id,proto3" json:"execution_id,omitempty"`
-	WorkflowId           string                 `protobuf:"bytes,2,opt,name=workflow_id,proto3" json:"workflow_id,omitempty"`
-	WorkflowName         string                 `protobuf:"bytes,3,opt,name=workflow_name,proto3" json:"workflow_name,omitempty"`
-	Status               string                 `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
-	AvailableActions     []string               `protobuf:"bytes,5,rep,name=available_actions,proto3" json:"available_actions,omitempty"`
-	ExecutionMode        string                 `protobuf:"bytes,6,opt,name=execution_mode,proto3" json:"execution_mode,omitempty"`
-	CronExpression       string                 `protobuf:"bytes,7,opt,name=cron_expression,proto3" json:"cron_expression,omitempty"`
-	MoiTaskId            string                 `protobuf:"bytes,8,opt,name=moi_task_id,proto3" json:"moi_task_id,omitempty"`
-	MoiCaseId            string                 `protobuf:"bytes,9,opt,name=moi_case_id,proto3" json:"moi_case_id,omitempty"`
-	MoiWorkflowDefId     string                 `protobuf:"bytes,10,opt,name=moi_workflow_def_id,proto3" json:"moi_workflow_def_id,omitempty"`
-	MoiWorkflowVersionId string                 `protobuf:"bytes,11,opt,name=moi_workflow_version_id,proto3" json:"moi_workflow_version_id,omitempty"`
-	Error                string                 `protobuf:"bytes,12,opt,name=error,proto3" json:"error,omitempty"`
-	DataName             string                 `protobuf:"bytes,13,opt,name=data_name,proto3" json:"data_name,omitempty"`
-	FileId               string                 `protobuf:"bytes,14,opt,name=file_id,proto3" json:"file_id,omitempty"`
-	StartedAt            *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=started_at,proto3" json:"started_at,omitempty"`
-	EndedAt              *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=ended_at,proto3" json:"ended_at,omitempty"`
-	CreatedAt            *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=created_at,proto3" json:"created_at,omitempty"`
-	UpdatedAt            *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=updated_at,proto3" json:"updated_at,omitempty"`
-	PauseScope           string                 `protobuf:"bytes,19,opt,name=pause_scope,proto3" json:"pause_scope,omitempty"`
-	DispatchJobId        string                 `protobuf:"bytes,20,opt,name=dispatch_job_id,proto3" json:"dispatch_job_id,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	state                   protoimpl.MessageState   `protogen:"open.v1"`
+	ExecutionId             string                   `protobuf:"bytes,1,opt,name=execution_id,proto3" json:"execution_id,omitempty"`
+	WorkflowId              string                   `protobuf:"bytes,2,opt,name=workflow_id,proto3" json:"workflow_id,omitempty"`
+	WorkflowName            string                   `protobuf:"bytes,3,opt,name=workflow_name,proto3" json:"workflow_name,omitempty"`
+	Status                  string                   `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
+	AvailableActions        []string                 `protobuf:"bytes,5,rep,name=available_actions,proto3" json:"available_actions,omitempty"`
+	ExecutionMode           string                   `protobuf:"bytes,6,opt,name=execution_mode,proto3" json:"execution_mode,omitempty"`
+	CronExpression          string                   `protobuf:"bytes,7,opt,name=cron_expression,proto3" json:"cron_expression,omitempty"`
+	MoiTaskId               string                   `protobuf:"bytes,8,opt,name=moi_task_id,proto3" json:"moi_task_id,omitempty"`
+	MoiCaseId               string                   `protobuf:"bytes,9,opt,name=moi_case_id,proto3" json:"moi_case_id,omitempty"`
+	MoiWorkflowDefId        string                   `protobuf:"bytes,10,opt,name=moi_workflow_def_id,proto3" json:"moi_workflow_def_id,omitempty"`
+	MoiWorkflowVersionId    string                   `protobuf:"bytes,11,opt,name=moi_workflow_version_id,proto3" json:"moi_workflow_version_id,omitempty"`
+	Error                   string                   `protobuf:"bytes,12,opt,name=error,proto3" json:"error,omitempty"`
+	DataName                string                   `protobuf:"bytes,13,opt,name=data_name,proto3" json:"data_name,omitempty"`
+	FileId                  string                   `protobuf:"bytes,14,opt,name=file_id,proto3" json:"file_id,omitempty"`
+	StartedAt               *timestamppb.Timestamp   `protobuf:"bytes,15,opt,name=started_at,proto3" json:"started_at,omitempty"`
+	EndedAt                 *timestamppb.Timestamp   `protobuf:"bytes,16,opt,name=ended_at,proto3" json:"ended_at,omitempty"`
+	CreatedAt               *timestamppb.Timestamp   `protobuf:"bytes,17,opt,name=created_at,proto3" json:"created_at,omitempty"`
+	UpdatedAt               *timestamppb.Timestamp   `protobuf:"bytes,18,opt,name=updated_at,proto3" json:"updated_at,omitempty"`
+	PauseScope              string                   `protobuf:"bytes,19,opt,name=pause_scope,proto3" json:"pause_scope,omitempty"`
+	DispatchJobId           string                   `protobuf:"bytes,20,opt,name=dispatch_job_id,proto3" json:"dispatch_job_id,omitempty"`
+	EmbeddingUpdateProgress *EmbeddingUpdateProgress `protobuf:"bytes,21,opt,name=embedding_update_progress,proto3" json:"embedding_update_progress,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *WorkflowExecutionListItem) Reset() {
 	*x = WorkflowExecutionListItem{}
-	mi := &file_product_workflow_proto_msgTypes[27]
+	mi := &file_product_workflow_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2559,7 +2673,7 @@ func (x *WorkflowExecutionListItem) String() string {
 func (*WorkflowExecutionListItem) ProtoMessage() {}
 
 func (x *WorkflowExecutionListItem) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[27]
+	mi := &file_product_workflow_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2572,7 +2686,7 @@ func (x *WorkflowExecutionListItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowExecutionListItem.ProtoReflect.Descriptor instead.
 func (*WorkflowExecutionListItem) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{27}
+	return file_product_workflow_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *WorkflowExecutionListItem) GetExecutionId() string {
@@ -2715,6 +2829,13 @@ func (x *WorkflowExecutionListItem) GetDispatchJobId() string {
 	return ""
 }
 
+func (x *WorkflowExecutionListItem) GetEmbeddingUpdateProgress() *EmbeddingUpdateProgress {
+	if x != nil {
+		return x.EmbeddingUpdateProgress
+	}
+	return nil
+}
+
 type WorkflowExecutionEnvelope struct {
 	state         protoimpl.MessageState   `protogen:"open.v1"`
 	Execution     *WorkflowExecutionDetail `protobuf:"bytes,1,opt,name=execution,proto3" json:"execution,omitempty"`
@@ -2724,7 +2845,7 @@ type WorkflowExecutionEnvelope struct {
 
 func (x *WorkflowExecutionEnvelope) Reset() {
 	*x = WorkflowExecutionEnvelope{}
-	mi := &file_product_workflow_proto_msgTypes[28]
+	mi := &file_product_workflow_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2736,7 +2857,7 @@ func (x *WorkflowExecutionEnvelope) String() string {
 func (*WorkflowExecutionEnvelope) ProtoMessage() {}
 
 func (x *WorkflowExecutionEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[28]
+	mi := &file_product_workflow_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2749,7 +2870,7 @@ func (x *WorkflowExecutionEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowExecutionEnvelope.ProtoReflect.Descriptor instead.
 func (*WorkflowExecutionEnvelope) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{28}
+	return file_product_workflow_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *WorkflowExecutionEnvelope) GetExecution() *WorkflowExecutionDetail {
@@ -2779,15 +2900,16 @@ type WorkflowExecutionDetail struct {
 	CreatedAt            *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=created_at,proto3" json:"created_at,omitempty"`
 	UpdatedAt            *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=updated_at,proto3" json:"updated_at,omitempty"`
 	// pause_scope is returned by product pause/status for live executions.
-	PauseScope    string `protobuf:"bytes,18,opt,name=pause_scope,proto3" json:"pause_scope,omitempty"`
-	DispatchJobId string `protobuf:"bytes,19,opt,name=dispatch_job_id,proto3" json:"dispatch_job_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	PauseScope              string                   `protobuf:"bytes,18,opt,name=pause_scope,proto3" json:"pause_scope,omitempty"`
+	DispatchJobId           string                   `protobuf:"bytes,19,opt,name=dispatch_job_id,proto3" json:"dispatch_job_id,omitempty"`
+	EmbeddingUpdateProgress *EmbeddingUpdateProgress `protobuf:"bytes,20,opt,name=embedding_update_progress,proto3" json:"embedding_update_progress,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *WorkflowExecutionDetail) Reset() {
 	*x = WorkflowExecutionDetail{}
-	mi := &file_product_workflow_proto_msgTypes[29]
+	mi := &file_product_workflow_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2799,7 +2921,7 @@ func (x *WorkflowExecutionDetail) String() string {
 func (*WorkflowExecutionDetail) ProtoMessage() {}
 
 func (x *WorkflowExecutionDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[29]
+	mi := &file_product_workflow_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2812,7 +2934,7 @@ func (x *WorkflowExecutionDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowExecutionDetail.ProtoReflect.Descriptor instead.
 func (*WorkflowExecutionDetail) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{29}
+	return file_product_workflow_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *WorkflowExecutionDetail) GetExecutionId() string {
@@ -2948,6 +3070,13 @@ func (x *WorkflowExecutionDetail) GetDispatchJobId() string {
 	return ""
 }
 
+func (x *WorkflowExecutionDetail) GetEmbeddingUpdateProgress() *EmbeddingUpdateProgress {
+	if x != nil {
+		return x.EmbeddingUpdateProgress
+	}
+	return nil
+}
+
 type WorkflowExecutionResultEnvelope struct {
 	state         protoimpl.MessageState         `protogen:"open.v1"`
 	Result        *WorkflowExecutionResultDetail `protobuf:"bytes,1,opt,name=result,proto3" json:"result,omitempty"`
@@ -2957,7 +3086,7 @@ type WorkflowExecutionResultEnvelope struct {
 
 func (x *WorkflowExecutionResultEnvelope) Reset() {
 	*x = WorkflowExecutionResultEnvelope{}
-	mi := &file_product_workflow_proto_msgTypes[30]
+	mi := &file_product_workflow_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2969,7 +3098,7 @@ func (x *WorkflowExecutionResultEnvelope) String() string {
 func (*WorkflowExecutionResultEnvelope) ProtoMessage() {}
 
 func (x *WorkflowExecutionResultEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[30]
+	mi := &file_product_workflow_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2982,7 +3111,7 @@ func (x *WorkflowExecutionResultEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowExecutionResultEnvelope.ProtoReflect.Descriptor instead.
 func (*WorkflowExecutionResultEnvelope) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{30}
+	return file_product_workflow_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *WorkflowExecutionResultEnvelope) GetResult() *WorkflowExecutionResultDetail {
@@ -3013,7 +3142,7 @@ type WorkflowExecutionResultDetail struct {
 
 func (x *WorkflowExecutionResultDetail) Reset() {
 	*x = WorkflowExecutionResultDetail{}
-	mi := &file_product_workflow_proto_msgTypes[31]
+	mi := &file_product_workflow_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3025,7 +3154,7 @@ func (x *WorkflowExecutionResultDetail) String() string {
 func (*WorkflowExecutionResultDetail) ProtoMessage() {}
 
 func (x *WorkflowExecutionResultDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[31]
+	mi := &file_product_workflow_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3038,7 +3167,7 @@ func (x *WorkflowExecutionResultDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowExecutionResultDetail.ProtoReflect.Descriptor instead.
 func (*WorkflowExecutionResultDetail) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{31}
+	return file_product_workflow_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *WorkflowExecutionResultDetail) GetExecutionId() string {
@@ -3153,7 +3282,7 @@ type WorkflowExecutionNodeState struct {
 
 func (x *WorkflowExecutionNodeState) Reset() {
 	*x = WorkflowExecutionNodeState{}
-	mi := &file_product_workflow_proto_msgTypes[32]
+	mi := &file_product_workflow_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3165,7 +3294,7 @@ func (x *WorkflowExecutionNodeState) String() string {
 func (*WorkflowExecutionNodeState) ProtoMessage() {}
 
 func (x *WorkflowExecutionNodeState) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[32]
+	mi := &file_product_workflow_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3178,7 +3307,7 @@ func (x *WorkflowExecutionNodeState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowExecutionNodeState.ProtoReflect.Descriptor instead.
 func (*WorkflowExecutionNodeState) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{32}
+	return file_product_workflow_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *WorkflowExecutionNodeState) GetSpanId() string {
@@ -3282,7 +3411,7 @@ type WorkflowFileExecutionList struct {
 
 func (x *WorkflowFileExecutionList) Reset() {
 	*x = WorkflowFileExecutionList{}
-	mi := &file_product_workflow_proto_msgTypes[33]
+	mi := &file_product_workflow_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3294,7 +3423,7 @@ func (x *WorkflowFileExecutionList) String() string {
 func (*WorkflowFileExecutionList) ProtoMessage() {}
 
 func (x *WorkflowFileExecutionList) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[33]
+	mi := &file_product_workflow_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3307,7 +3436,7 @@ func (x *WorkflowFileExecutionList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowFileExecutionList.ProtoReflect.Descriptor instead.
 func (*WorkflowFileExecutionList) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{33}
+	return file_product_workflow_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *WorkflowFileExecutionList) GetExecutions() []*WorkflowFileExecution {
@@ -3344,7 +3473,7 @@ type WorkflowFileExecution struct {
 
 func (x *WorkflowFileExecution) Reset() {
 	*x = WorkflowFileExecution{}
-	mi := &file_product_workflow_proto_msgTypes[34]
+	mi := &file_product_workflow_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3356,7 +3485,7 @@ func (x *WorkflowFileExecution) String() string {
 func (*WorkflowFileExecution) ProtoMessage() {}
 
 func (x *WorkflowFileExecution) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[34]
+	mi := &file_product_workflow_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3369,7 +3498,7 @@ func (x *WorkflowFileExecution) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowFileExecution.ProtoReflect.Descriptor instead.
 func (*WorkflowFileExecution) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{34}
+	return file_product_workflow_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *WorkflowFileExecution) GetExecutionId() string {
@@ -3465,7 +3594,7 @@ type WorkflowImportContextEnvelope struct {
 
 func (x *WorkflowImportContextEnvelope) Reset() {
 	*x = WorkflowImportContextEnvelope{}
-	mi := &file_product_workflow_proto_msgTypes[35]
+	mi := &file_product_workflow_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3477,7 +3606,7 @@ func (x *WorkflowImportContextEnvelope) String() string {
 func (*WorkflowImportContextEnvelope) ProtoMessage() {}
 
 func (x *WorkflowImportContextEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[35]
+	mi := &file_product_workflow_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3490,7 +3619,7 @@ func (x *WorkflowImportContextEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowImportContextEnvelope.ProtoReflect.Descriptor instead.
 func (*WorkflowImportContextEnvelope) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{35}
+	return file_product_workflow_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *WorkflowImportContextEnvelope) GetImportContext() *WorkflowImportContext {
@@ -3525,7 +3654,7 @@ type WorkflowImportContext struct {
 
 func (x *WorkflowImportContext) Reset() {
 	*x = WorkflowImportContext{}
-	mi := &file_product_workflow_proto_msgTypes[36]
+	mi := &file_product_workflow_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3537,7 +3666,7 @@ func (x *WorkflowImportContext) String() string {
 func (*WorkflowImportContext) ProtoMessage() {}
 
 func (x *WorkflowImportContext) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[36]
+	mi := &file_product_workflow_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3550,7 +3679,7 @@ func (x *WorkflowImportContext) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowImportContext.ProtoReflect.Descriptor instead.
 func (*WorkflowImportContext) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{36}
+	return file_product_workflow_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *WorkflowImportContext) GetTaskId() string {
@@ -3686,7 +3815,7 @@ type WorkflowImportFileListEnvelope struct {
 
 func (x *WorkflowImportFileListEnvelope) Reset() {
 	*x = WorkflowImportFileListEnvelope{}
-	mi := &file_product_workflow_proto_msgTypes[37]
+	mi := &file_product_workflow_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3698,7 +3827,7 @@ func (x *WorkflowImportFileListEnvelope) String() string {
 func (*WorkflowImportFileListEnvelope) ProtoMessage() {}
 
 func (x *WorkflowImportFileListEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[37]
+	mi := &file_product_workflow_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3711,7 +3840,7 @@ func (x *WorkflowImportFileListEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowImportFileListEnvelope.ProtoReflect.Descriptor instead.
 func (*WorkflowImportFileListEnvelope) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{37}
+	return file_product_workflow_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *WorkflowImportFileListEnvelope) GetImportContext() *WorkflowImportContext {
@@ -3770,7 +3899,7 @@ type WorkflowWorkerTaskCreateRequest struct {
 
 func (x *WorkflowWorkerTaskCreateRequest) Reset() {
 	*x = WorkflowWorkerTaskCreateRequest{}
-	mi := &file_product_workflow_proto_msgTypes[38]
+	mi := &file_product_workflow_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3782,7 +3911,7 @@ func (x *WorkflowWorkerTaskCreateRequest) String() string {
 func (*WorkflowWorkerTaskCreateRequest) ProtoMessage() {}
 
 func (x *WorkflowWorkerTaskCreateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[38]
+	mi := &file_product_workflow_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3795,7 +3924,7 @@ func (x *WorkflowWorkerTaskCreateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowWorkerTaskCreateRequest.ProtoReflect.Descriptor instead.
 func (*WorkflowWorkerTaskCreateRequest) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{38}
+	return file_product_workflow_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *WorkflowWorkerTaskCreateRequest) GetName() string {
@@ -3835,7 +3964,7 @@ type WorkflowWorkerTaskCreateEnvelope struct {
 
 func (x *WorkflowWorkerTaskCreateEnvelope) Reset() {
 	*x = WorkflowWorkerTaskCreateEnvelope{}
-	mi := &file_product_workflow_proto_msgTypes[39]
+	mi := &file_product_workflow_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3847,7 +3976,7 @@ func (x *WorkflowWorkerTaskCreateEnvelope) String() string {
 func (*WorkflowWorkerTaskCreateEnvelope) ProtoMessage() {}
 
 func (x *WorkflowWorkerTaskCreateEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[39]
+	mi := &file_product_workflow_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3860,7 +3989,7 @@ func (x *WorkflowWorkerTaskCreateEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowWorkerTaskCreateEnvelope.ProtoReflect.Descriptor instead.
 func (*WorkflowWorkerTaskCreateEnvelope) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{39}
+	return file_product_workflow_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *WorkflowWorkerTaskCreateEnvelope) GetTask() *WorkflowWorkerTaskCreateRequest {
@@ -3884,7 +4013,7 @@ type WorkflowWorkerTask struct {
 
 func (x *WorkflowWorkerTask) Reset() {
 	*x = WorkflowWorkerTask{}
-	mi := &file_product_workflow_proto_msgTypes[40]
+	mi := &file_product_workflow_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3896,7 +4025,7 @@ func (x *WorkflowWorkerTask) String() string {
 func (*WorkflowWorkerTask) ProtoMessage() {}
 
 func (x *WorkflowWorkerTask) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[40]
+	mi := &file_product_workflow_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3909,7 +4038,7 @@ func (x *WorkflowWorkerTask) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowWorkerTask.ProtoReflect.Descriptor instead.
 func (*WorkflowWorkerTask) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{40}
+	return file_product_workflow_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *WorkflowWorkerTask) GetId() string {
@@ -3949,7 +4078,7 @@ type WorkflowWorkerTaskEnvelope struct {
 
 func (x *WorkflowWorkerTaskEnvelope) Reset() {
 	*x = WorkflowWorkerTaskEnvelope{}
-	mi := &file_product_workflow_proto_msgTypes[41]
+	mi := &file_product_workflow_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3961,7 +4090,7 @@ func (x *WorkflowWorkerTaskEnvelope) String() string {
 func (*WorkflowWorkerTaskEnvelope) ProtoMessage() {}
 
 func (x *WorkflowWorkerTaskEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[41]
+	mi := &file_product_workflow_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3974,7 +4103,7 @@ func (x *WorkflowWorkerTaskEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowWorkerTaskEnvelope.ProtoReflect.Descriptor instead.
 func (*WorkflowWorkerTaskEnvelope) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{41}
+	return file_product_workflow_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *WorkflowWorkerTaskEnvelope) GetTask() *WorkflowWorkerTask {
@@ -4004,7 +4133,7 @@ type WorkflowImportFile struct {
 
 func (x *WorkflowImportFile) Reset() {
 	*x = WorkflowImportFile{}
-	mi := &file_product_workflow_proto_msgTypes[42]
+	mi := &file_product_workflow_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4016,7 +4145,7 @@ func (x *WorkflowImportFile) String() string {
 func (*WorkflowImportFile) ProtoMessage() {}
 
 func (x *WorkflowImportFile) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[42]
+	mi := &file_product_workflow_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4029,7 +4158,7 @@ func (x *WorkflowImportFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowImportFile.ProtoReflect.Descriptor instead.
 func (*WorkflowImportFile) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{42}
+	return file_product_workflow_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *WorkflowImportFile) GetId() string {
@@ -4126,7 +4255,7 @@ type WorkflowExecutionNodeDetailEnvelope struct {
 
 func (x *WorkflowExecutionNodeDetailEnvelope) Reset() {
 	*x = WorkflowExecutionNodeDetailEnvelope{}
-	mi := &file_product_workflow_proto_msgTypes[43]
+	mi := &file_product_workflow_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4138,7 +4267,7 @@ func (x *WorkflowExecutionNodeDetailEnvelope) String() string {
 func (*WorkflowExecutionNodeDetailEnvelope) ProtoMessage() {}
 
 func (x *WorkflowExecutionNodeDetailEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[43]
+	mi := &file_product_workflow_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4151,7 +4280,7 @@ func (x *WorkflowExecutionNodeDetailEnvelope) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use WorkflowExecutionNodeDetailEnvelope.ProtoReflect.Descriptor instead.
 func (*WorkflowExecutionNodeDetailEnvelope) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{43}
+	return file_product_workflow_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *WorkflowExecutionNodeDetailEnvelope) GetNode() *WorkflowExecutionNodeDetail {
@@ -4183,7 +4312,7 @@ type WorkflowExecutionNodeDetail struct {
 
 func (x *WorkflowExecutionNodeDetail) Reset() {
 	*x = WorkflowExecutionNodeDetail{}
-	mi := &file_product_workflow_proto_msgTypes[44]
+	mi := &file_product_workflow_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4195,7 +4324,7 @@ func (x *WorkflowExecutionNodeDetail) String() string {
 func (*WorkflowExecutionNodeDetail) ProtoMessage() {}
 
 func (x *WorkflowExecutionNodeDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[44]
+	mi := &file_product_workflow_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4208,7 +4337,7 @@ func (x *WorkflowExecutionNodeDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowExecutionNodeDetail.ProtoReflect.Descriptor instead.
 func (*WorkflowExecutionNodeDetail) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{44}
+	return file_product_workflow_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *WorkflowExecutionNodeDetail) GetFlowId() string {
@@ -4279,7 +4408,7 @@ type WorkflowExecutionNodeRun struct {
 
 func (x *WorkflowExecutionNodeRun) Reset() {
 	*x = WorkflowExecutionNodeRun{}
-	mi := &file_product_workflow_proto_msgTypes[45]
+	mi := &file_product_workflow_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4291,7 +4420,7 @@ func (x *WorkflowExecutionNodeRun) String() string {
 func (*WorkflowExecutionNodeRun) ProtoMessage() {}
 
 func (x *WorkflowExecutionNodeRun) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[45]
+	mi := &file_product_workflow_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4304,7 +4433,7 @@ func (x *WorkflowExecutionNodeRun) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowExecutionNodeRun.ProtoReflect.Descriptor instead.
 func (*WorkflowExecutionNodeRun) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{45}
+	return file_product_workflow_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *WorkflowExecutionNodeRun) GetStatus() string {
@@ -4403,7 +4532,7 @@ type DeveloperLogs struct {
 
 func (x *DeveloperLogs) Reset() {
 	*x = DeveloperLogs{}
-	mi := &file_product_workflow_proto_msgTypes[46]
+	mi := &file_product_workflow_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4415,7 +4544,7 @@ func (x *DeveloperLogs) String() string {
 func (*DeveloperLogs) ProtoMessage() {}
 
 func (x *DeveloperLogs) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[46]
+	mi := &file_product_workflow_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4428,7 +4557,7 @@ func (x *DeveloperLogs) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeveloperLogs.ProtoReflect.Descriptor instead.
 func (*DeveloperLogs) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{46}
+	return file_product_workflow_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *DeveloperLogs) GetStdout() string {
@@ -4517,7 +4646,7 @@ type WorkflowRerunPlanEnvelope struct {
 
 func (x *WorkflowRerunPlanEnvelope) Reset() {
 	*x = WorkflowRerunPlanEnvelope{}
-	mi := &file_product_workflow_proto_msgTypes[47]
+	mi := &file_product_workflow_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4529,7 +4658,7 @@ func (x *WorkflowRerunPlanEnvelope) String() string {
 func (*WorkflowRerunPlanEnvelope) ProtoMessage() {}
 
 func (x *WorkflowRerunPlanEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[47]
+	mi := &file_product_workflow_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4542,7 +4671,7 @@ func (x *WorkflowRerunPlanEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowRerunPlanEnvelope.ProtoReflect.Descriptor instead.
 func (*WorkflowRerunPlanEnvelope) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{47}
+	return file_product_workflow_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *WorkflowRerunPlanEnvelope) GetPlan() *WorkflowRerunPlan {
@@ -4574,7 +4703,7 @@ type WorkflowRerunPlan struct {
 
 func (x *WorkflowRerunPlan) Reset() {
 	*x = WorkflowRerunPlan{}
-	mi := &file_product_workflow_proto_msgTypes[48]
+	mi := &file_product_workflow_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4586,7 +4715,7 @@ func (x *WorkflowRerunPlan) String() string {
 func (*WorkflowRerunPlan) ProtoMessage() {}
 
 func (x *WorkflowRerunPlan) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[48]
+	mi := &file_product_workflow_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4599,7 +4728,7 @@ func (x *WorkflowRerunPlan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowRerunPlan.ProtoReflect.Descriptor instead.
 func (*WorkflowRerunPlan) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{48}
+	return file_product_workflow_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *WorkflowRerunPlan) GetWorkflowId() string {
@@ -4710,7 +4839,7 @@ type WorkflowRerunAffectedNode struct {
 
 func (x *WorkflowRerunAffectedNode) Reset() {
 	*x = WorkflowRerunAffectedNode{}
-	mi := &file_product_workflow_proto_msgTypes[49]
+	mi := &file_product_workflow_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4722,7 +4851,7 @@ func (x *WorkflowRerunAffectedNode) String() string {
 func (*WorkflowRerunAffectedNode) ProtoMessage() {}
 
 func (x *WorkflowRerunAffectedNode) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[49]
+	mi := &file_product_workflow_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4735,7 +4864,7 @@ func (x *WorkflowRerunAffectedNode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowRerunAffectedNode.ProtoReflect.Descriptor instead.
 func (*WorkflowRerunAffectedNode) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{49}
+	return file_product_workflow_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *WorkflowRerunAffectedNode) GetNodeKey() string {
@@ -4764,7 +4893,7 @@ type WorkflowRerunPlanValidation struct {
 
 func (x *WorkflowRerunPlanValidation) Reset() {
 	*x = WorkflowRerunPlanValidation{}
-	mi := &file_product_workflow_proto_msgTypes[50]
+	mi := &file_product_workflow_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4776,7 +4905,7 @@ func (x *WorkflowRerunPlanValidation) String() string {
 func (*WorkflowRerunPlanValidation) ProtoMessage() {}
 
 func (x *WorkflowRerunPlanValidation) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[50]
+	mi := &file_product_workflow_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4789,7 +4918,7 @@ func (x *WorkflowRerunPlanValidation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowRerunPlanValidation.ProtoReflect.Descriptor instead.
 func (*WorkflowRerunPlanValidation) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{50}
+	return file_product_workflow_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *WorkflowRerunPlanValidation) GetOk() bool {
@@ -4835,7 +4964,7 @@ type WorkflowRerunNodeExecutionCandidate struct {
 
 func (x *WorkflowRerunNodeExecutionCandidate) Reset() {
 	*x = WorkflowRerunNodeExecutionCandidate{}
-	mi := &file_product_workflow_proto_msgTypes[51]
+	mi := &file_product_workflow_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4847,7 +4976,7 @@ func (x *WorkflowRerunNodeExecutionCandidate) String() string {
 func (*WorkflowRerunNodeExecutionCandidate) ProtoMessage() {}
 
 func (x *WorkflowRerunNodeExecutionCandidate) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[51]
+	mi := &file_product_workflow_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4860,7 +4989,7 @@ func (x *WorkflowRerunNodeExecutionCandidate) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use WorkflowRerunNodeExecutionCandidate.ProtoReflect.Descriptor instead.
 func (*WorkflowRerunNodeExecutionCandidate) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{51}
+	return file_product_workflow_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *WorkflowRerunNodeExecutionCandidate) GetSourceNodeExecutionId() string {
@@ -4923,7 +5052,7 @@ type WorkflowRerunEnvelope struct {
 
 func (x *WorkflowRerunEnvelope) Reset() {
 	*x = WorkflowRerunEnvelope{}
-	mi := &file_product_workflow_proto_msgTypes[52]
+	mi := &file_product_workflow_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4935,7 +5064,7 @@ func (x *WorkflowRerunEnvelope) String() string {
 func (*WorkflowRerunEnvelope) ProtoMessage() {}
 
 func (x *WorkflowRerunEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[52]
+	mi := &file_product_workflow_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4948,7 +5077,7 @@ func (x *WorkflowRerunEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowRerunEnvelope.ProtoReflect.Descriptor instead.
 func (*WorkflowRerunEnvelope) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{52}
+	return file_product_workflow_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *WorkflowRerunEnvelope) GetRerun() *WorkflowRerunBranch {
@@ -4981,7 +5110,7 @@ type WorkflowRerunBranchListEnvelope struct {
 
 func (x *WorkflowRerunBranchListEnvelope) Reset() {
 	*x = WorkflowRerunBranchListEnvelope{}
-	mi := &file_product_workflow_proto_msgTypes[53]
+	mi := &file_product_workflow_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4993,7 +5122,7 @@ func (x *WorkflowRerunBranchListEnvelope) String() string {
 func (*WorkflowRerunBranchListEnvelope) ProtoMessage() {}
 
 func (x *WorkflowRerunBranchListEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[53]
+	mi := &file_product_workflow_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5006,7 +5135,7 @@ func (x *WorkflowRerunBranchListEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowRerunBranchListEnvelope.ProtoReflect.Descriptor instead.
 func (*WorkflowRerunBranchListEnvelope) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{53}
+	return file_product_workflow_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *WorkflowRerunBranchListEnvelope) GetReruns() []*WorkflowRerunBranch {
@@ -5038,7 +5167,7 @@ type WorkflowRerunBranch struct {
 
 func (x *WorkflowRerunBranch) Reset() {
 	*x = WorkflowRerunBranch{}
-	mi := &file_product_workflow_proto_msgTypes[54]
+	mi := &file_product_workflow_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5050,7 +5179,7 @@ func (x *WorkflowRerunBranch) String() string {
 func (*WorkflowRerunBranch) ProtoMessage() {}
 
 func (x *WorkflowRerunBranch) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[54]
+	mi := &file_product_workflow_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5063,7 +5192,7 @@ func (x *WorkflowRerunBranch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowRerunBranch.ProtoReflect.Descriptor instead.
 func (*WorkflowRerunBranch) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{54}
+	return file_product_workflow_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *WorkflowRerunBranch) GetRerunId() string {
@@ -5195,7 +5324,7 @@ type CustomOperator struct {
 
 func (x *CustomOperator) Reset() {
 	*x = CustomOperator{}
-	mi := &file_product_workflow_proto_msgTypes[55]
+	mi := &file_product_workflow_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5207,7 +5336,7 @@ func (x *CustomOperator) String() string {
 func (*CustomOperator) ProtoMessage() {}
 
 func (x *CustomOperator) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[55]
+	mi := &file_product_workflow_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5220,7 +5349,7 @@ func (x *CustomOperator) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomOperator.ProtoReflect.Descriptor instead.
 func (*CustomOperator) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{55}
+	return file_product_workflow_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *CustomOperator) GetId() int64 {
@@ -5395,7 +5524,7 @@ type CustomOperatorListEnvelope struct {
 
 func (x *CustomOperatorListEnvelope) Reset() {
 	*x = CustomOperatorListEnvelope{}
-	mi := &file_product_workflow_proto_msgTypes[56]
+	mi := &file_product_workflow_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5407,7 +5536,7 @@ func (x *CustomOperatorListEnvelope) String() string {
 func (*CustomOperatorListEnvelope) ProtoMessage() {}
 
 func (x *CustomOperatorListEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[56]
+	mi := &file_product_workflow_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5420,7 +5549,7 @@ func (x *CustomOperatorListEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomOperatorListEnvelope.ProtoReflect.Descriptor instead.
 func (*CustomOperatorListEnvelope) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{56}
+	return file_product_workflow_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *CustomOperatorListEnvelope) GetItems() []*CustomOperator {
@@ -5453,7 +5582,7 @@ type CustomOperatorCodeEnvelope struct {
 
 func (x *CustomOperatorCodeEnvelope) Reset() {
 	*x = CustomOperatorCodeEnvelope{}
-	mi := &file_product_workflow_proto_msgTypes[57]
+	mi := &file_product_workflow_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5465,7 +5594,7 @@ func (x *CustomOperatorCodeEnvelope) String() string {
 func (*CustomOperatorCodeEnvelope) ProtoMessage() {}
 
 func (x *CustomOperatorCodeEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[57]
+	mi := &file_product_workflow_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5478,7 +5607,7 @@ func (x *CustomOperatorCodeEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomOperatorCodeEnvelope.ProtoReflect.Descriptor instead.
 func (*CustomOperatorCodeEnvelope) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{57}
+	return file_product_workflow_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *CustomOperatorCodeEnvelope) GetSource() string {
@@ -5504,7 +5633,7 @@ type CustomOperatorSourceEnvelope struct {
 
 func (x *CustomOperatorSourceEnvelope) Reset() {
 	*x = CustomOperatorSourceEnvelope{}
-	mi := &file_product_workflow_proto_msgTypes[58]
+	mi := &file_product_workflow_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5516,7 +5645,7 @@ func (x *CustomOperatorSourceEnvelope) String() string {
 func (*CustomOperatorSourceEnvelope) ProtoMessage() {}
 
 func (x *CustomOperatorSourceEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[58]
+	mi := &file_product_workflow_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5529,7 +5658,7 @@ func (x *CustomOperatorSourceEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomOperatorSourceEnvelope.ProtoReflect.Descriptor instead.
 func (*CustomOperatorSourceEnvelope) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{58}
+	return file_product_workflow_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *CustomOperatorSourceEnvelope) GetSource() string {
@@ -5597,7 +5726,7 @@ type CustomOperatorTestEnvelope struct {
 
 func (x *CustomOperatorTestEnvelope) Reset() {
 	*x = CustomOperatorTestEnvelope{}
-	mi := &file_product_workflow_proto_msgTypes[59]
+	mi := &file_product_workflow_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5609,7 +5738,7 @@ func (x *CustomOperatorTestEnvelope) String() string {
 func (*CustomOperatorTestEnvelope) ProtoMessage() {}
 
 func (x *CustomOperatorTestEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[59]
+	mi := &file_product_workflow_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5622,7 +5751,7 @@ func (x *CustomOperatorTestEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomOperatorTestEnvelope.ProtoReflect.Descriptor instead.
 func (*CustomOperatorTestEnvelope) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{59}
+	return file_product_workflow_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *CustomOperatorTestEnvelope) GetTestRun() *CustomOperatorTestResult {
@@ -5653,7 +5782,7 @@ type CustomOperatorTestResult struct {
 
 func (x *CustomOperatorTestResult) Reset() {
 	*x = CustomOperatorTestResult{}
-	mi := &file_product_workflow_proto_msgTypes[60]
+	mi := &file_product_workflow_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5665,7 +5794,7 @@ func (x *CustomOperatorTestResult) String() string {
 func (*CustomOperatorTestResult) ProtoMessage() {}
 
 func (x *CustomOperatorTestResult) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[60]
+	mi := &file_product_workflow_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5678,7 +5807,7 @@ func (x *CustomOperatorTestResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomOperatorTestResult.ProtoReflect.Descriptor instead.
 func (*CustomOperatorTestResult) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{60}
+	return file_product_workflow_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *CustomOperatorTestResult) GetOperatorId() int64 {
@@ -5781,7 +5910,7 @@ type WorkflowTemplateList struct {
 
 func (x *WorkflowTemplateList) Reset() {
 	*x = WorkflowTemplateList{}
-	mi := &file_product_workflow_proto_msgTypes[61]
+	mi := &file_product_workflow_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5793,7 +5922,7 @@ func (x *WorkflowTemplateList) String() string {
 func (*WorkflowTemplateList) ProtoMessage() {}
 
 func (x *WorkflowTemplateList) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[61]
+	mi := &file_product_workflow_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5806,7 +5935,7 @@ func (x *WorkflowTemplateList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowTemplateList.ProtoReflect.Descriptor instead.
 func (*WorkflowTemplateList) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{61}
+	return file_product_workflow_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *WorkflowTemplateList) GetTemplates() []*WorkflowTemplate {
@@ -5839,7 +5968,7 @@ type WorkflowTemplate struct {
 
 func (x *WorkflowTemplate) Reset() {
 	*x = WorkflowTemplate{}
-	mi := &file_product_workflow_proto_msgTypes[62]
+	mi := &file_product_workflow_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5851,7 +5980,7 @@ func (x *WorkflowTemplate) String() string {
 func (*WorkflowTemplate) ProtoMessage() {}
 
 func (x *WorkflowTemplate) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[62]
+	mi := &file_product_workflow_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5864,7 +5993,7 @@ func (x *WorkflowTemplate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowTemplate.ProtoReflect.Descriptor instead.
 func (*WorkflowTemplate) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{62}
+	return file_product_workflow_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *WorkflowTemplate) GetId() uint64 {
@@ -5981,7 +6110,7 @@ type WorkflowTemplateDeleteEnvelope struct {
 
 func (x *WorkflowTemplateDeleteEnvelope) Reset() {
 	*x = WorkflowTemplateDeleteEnvelope{}
-	mi := &file_product_workflow_proto_msgTypes[63]
+	mi := &file_product_workflow_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5993,7 +6122,7 @@ func (x *WorkflowTemplateDeleteEnvelope) String() string {
 func (*WorkflowTemplateDeleteEnvelope) ProtoMessage() {}
 
 func (x *WorkflowTemplateDeleteEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[63]
+	mi := &file_product_workflow_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6006,7 +6135,7 @@ func (x *WorkflowTemplateDeleteEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowTemplateDeleteEnvelope.ProtoReflect.Descriptor instead.
 func (*WorkflowTemplateDeleteEnvelope) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{63}
+	return file_product_workflow_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *WorkflowTemplateDeleteEnvelope) GetMessage() string {
@@ -6029,7 +6158,7 @@ type LineageWorkflowOverview struct {
 
 func (x *LineageWorkflowOverview) Reset() {
 	*x = LineageWorkflowOverview{}
-	mi := &file_product_workflow_proto_msgTypes[64]
+	mi := &file_product_workflow_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6041,7 +6170,7 @@ func (x *LineageWorkflowOverview) String() string {
 func (*LineageWorkflowOverview) ProtoMessage() {}
 
 func (x *LineageWorkflowOverview) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[64]
+	mi := &file_product_workflow_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6054,7 +6183,7 @@ func (x *LineageWorkflowOverview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LineageWorkflowOverview.ProtoReflect.Descriptor instead.
 func (*LineageWorkflowOverview) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{64}
+	return file_product_workflow_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *LineageWorkflowOverview) GetWorkflowVersionId() string {
@@ -6111,7 +6240,7 @@ type LineageTopologyNode struct {
 
 func (x *LineageTopologyNode) Reset() {
 	*x = LineageTopologyNode{}
-	mi := &file_product_workflow_proto_msgTypes[65]
+	mi := &file_product_workflow_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6123,7 +6252,7 @@ func (x *LineageTopologyNode) String() string {
 func (*LineageTopologyNode) ProtoMessage() {}
 
 func (x *LineageTopologyNode) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[65]
+	mi := &file_product_workflow_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6136,7 +6265,7 @@ func (x *LineageTopologyNode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LineageTopologyNode.ProtoReflect.Descriptor instead.
 func (*LineageTopologyNode) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{65}
+	return file_product_workflow_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *LineageTopologyNode) GetNodeId() string {
@@ -6226,7 +6355,7 @@ type LineageTopologyEdge struct {
 
 func (x *LineageTopologyEdge) Reset() {
 	*x = LineageTopologyEdge{}
-	mi := &file_product_workflow_proto_msgTypes[66]
+	mi := &file_product_workflow_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6238,7 +6367,7 @@ func (x *LineageTopologyEdge) String() string {
 func (*LineageTopologyEdge) ProtoMessage() {}
 
 func (x *LineageTopologyEdge) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[66]
+	mi := &file_product_workflow_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6251,7 +6380,7 @@ func (x *LineageTopologyEdge) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LineageTopologyEdge.ProtoReflect.Descriptor instead.
 func (*LineageTopologyEdge) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{66}
+	return file_product_workflow_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *LineageTopologyEdge) GetSourceNodeId() string {
@@ -6283,7 +6412,7 @@ type LineageNodeRunDetail struct {
 
 func (x *LineageNodeRunDetail) Reset() {
 	*x = LineageNodeRunDetail{}
-	mi := &file_product_workflow_proto_msgTypes[67]
+	mi := &file_product_workflow_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6295,7 +6424,7 @@ func (x *LineageNodeRunDetail) String() string {
 func (*LineageNodeRunDetail) ProtoMessage() {}
 
 func (x *LineageNodeRunDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[67]
+	mi := &file_product_workflow_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6308,7 +6437,7 @@ func (x *LineageNodeRunDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LineageNodeRunDetail.ProtoReflect.Descriptor instead.
 func (*LineageNodeRunDetail) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{67}
+	return file_product_workflow_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *LineageNodeRunDetail) GetConfig() *structpb.Value {
@@ -6373,7 +6502,7 @@ type LineageArtifactCaseCandidate struct {
 
 func (x *LineageArtifactCaseCandidate) Reset() {
 	*x = LineageArtifactCaseCandidate{}
-	mi := &file_product_workflow_proto_msgTypes[68]
+	mi := &file_product_workflow_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6385,7 +6514,7 @@ func (x *LineageArtifactCaseCandidate) String() string {
 func (*LineageArtifactCaseCandidate) ProtoMessage() {}
 
 func (x *LineageArtifactCaseCandidate) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[68]
+	mi := &file_product_workflow_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6398,7 +6527,7 @@ func (x *LineageArtifactCaseCandidate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LineageArtifactCaseCandidate.ProtoReflect.Descriptor instead.
 func (*LineageArtifactCaseCandidate) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{68}
+	return file_product_workflow_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *LineageArtifactCaseCandidate) GetCaseId() string {
@@ -6464,7 +6593,7 @@ type LineageArtifactOverview struct {
 
 func (x *LineageArtifactOverview) Reset() {
 	*x = LineageArtifactOverview{}
-	mi := &file_product_workflow_proto_msgTypes[69]
+	mi := &file_product_workflow_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6476,7 +6605,7 @@ func (x *LineageArtifactOverview) String() string {
 func (*LineageArtifactOverview) ProtoMessage() {}
 
 func (x *LineageArtifactOverview) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[69]
+	mi := &file_product_workflow_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6489,7 +6618,7 @@ func (x *LineageArtifactOverview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LineageArtifactOverview.ProtoReflect.Descriptor instead.
 func (*LineageArtifactOverview) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{69}
+	return file_product_workflow_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *LineageArtifactOverview) GetArtifactId() string {
@@ -6628,7 +6757,7 @@ type LineageWorkflowInvocation struct {
 
 func (x *LineageWorkflowInvocation) Reset() {
 	*x = LineageWorkflowInvocation{}
-	mi := &file_product_workflow_proto_msgTypes[70]
+	mi := &file_product_workflow_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6640,7 +6769,7 @@ func (x *LineageWorkflowInvocation) String() string {
 func (*LineageWorkflowInvocation) ProtoMessage() {}
 
 func (x *LineageWorkflowInvocation) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[70]
+	mi := &file_product_workflow_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6653,7 +6782,7 @@ func (x *LineageWorkflowInvocation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LineageWorkflowInvocation.ProtoReflect.Descriptor instead.
 func (*LineageWorkflowInvocation) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{70}
+	return file_product_workflow_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *LineageWorkflowInvocation) GetInput() *structpb.Value {
@@ -6681,7 +6810,7 @@ type LineageArtifactTopologyOverview struct {
 
 func (x *LineageArtifactTopologyOverview) Reset() {
 	*x = LineageArtifactTopologyOverview{}
-	mi := &file_product_workflow_proto_msgTypes[71]
+	mi := &file_product_workflow_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6693,7 +6822,7 @@ func (x *LineageArtifactTopologyOverview) String() string {
 func (*LineageArtifactTopologyOverview) ProtoMessage() {}
 
 func (x *LineageArtifactTopologyOverview) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[71]
+	mi := &file_product_workflow_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6706,7 +6835,7 @@ func (x *LineageArtifactTopologyOverview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LineageArtifactTopologyOverview.ProtoReflect.Descriptor instead.
 func (*LineageArtifactTopologyOverview) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{71}
+	return file_product_workflow_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *LineageArtifactTopologyOverview) GetNodes() []*LineageTopologyNode {
@@ -6740,7 +6869,7 @@ type LineageEntry struct {
 
 func (x *LineageEntry) Reset() {
 	*x = LineageEntry{}
-	mi := &file_product_workflow_proto_msgTypes[72]
+	mi := &file_product_workflow_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6752,7 +6881,7 @@ func (x *LineageEntry) String() string {
 func (*LineageEntry) ProtoMessage() {}
 
 func (x *LineageEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[72]
+	mi := &file_product_workflow_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6765,7 +6894,7 @@ func (x *LineageEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LineageEntry.ProtoReflect.Descriptor instead.
 func (*LineageEntry) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{72}
+	return file_product_workflow_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *LineageEntry) GetCatalogFileId() string {
@@ -6795,7 +6924,7 @@ type LineageOverview struct {
 
 func (x *LineageOverview) Reset() {
 	*x = LineageOverview{}
-	mi := &file_product_workflow_proto_msgTypes[73]
+	mi := &file_product_workflow_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6807,7 +6936,7 @@ func (x *LineageOverview) String() string {
 func (*LineageOverview) ProtoMessage() {}
 
 func (x *LineageOverview) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[73]
+	mi := &file_product_workflow_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6820,7 +6949,7 @@ func (x *LineageOverview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LineageOverview.ProtoReflect.Descriptor instead.
 func (*LineageOverview) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{73}
+	return file_product_workflow_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *LineageOverview) GetArtifact() *LineageArtifactOverview {
@@ -6872,7 +7001,7 @@ type LineageArtifactNodeSnapshot struct {
 
 func (x *LineageArtifactNodeSnapshot) Reset() {
 	*x = LineageArtifactNodeSnapshot{}
-	mi := &file_product_workflow_proto_msgTypes[74]
+	mi := &file_product_workflow_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6884,7 +7013,7 @@ func (x *LineageArtifactNodeSnapshot) String() string {
 func (*LineageArtifactNodeSnapshot) ProtoMessage() {}
 
 func (x *LineageArtifactNodeSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[74]
+	mi := &file_product_workflow_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6897,7 +7026,7 @@ func (x *LineageArtifactNodeSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LineageArtifactNodeSnapshot.ProtoReflect.Descriptor instead.
 func (*LineageArtifactNodeSnapshot) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{74}
+	return file_product_workflow_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *LineageArtifactNodeSnapshot) GetNodeId() string {
@@ -6953,7 +7082,7 @@ type LineageArtifactNode struct {
 
 func (x *LineageArtifactNode) Reset() {
 	*x = LineageArtifactNode{}
-	mi := &file_product_workflow_proto_msgTypes[75]
+	mi := &file_product_workflow_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6965,7 +7094,7 @@ func (x *LineageArtifactNode) String() string {
 func (*LineageArtifactNode) ProtoMessage() {}
 
 func (x *LineageArtifactNode) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[75]
+	mi := &file_product_workflow_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6978,7 +7107,7 @@ func (x *LineageArtifactNode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LineageArtifactNode.ProtoReflect.Descriptor instead.
 func (*LineageArtifactNode) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{75}
+	return file_product_workflow_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *LineageArtifactNode) GetWorkflow() *LineageWorkflowOverview {
@@ -7015,7 +7144,7 @@ type LineageOutputBlocks struct {
 
 func (x *LineageOutputBlocks) Reset() {
 	*x = LineageOutputBlocks{}
-	mi := &file_product_workflow_proto_msgTypes[76]
+	mi := &file_product_workflow_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7027,7 +7156,7 @@ func (x *LineageOutputBlocks) String() string {
 func (*LineageOutputBlocks) ProtoMessage() {}
 
 func (x *LineageOutputBlocks) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[76]
+	mi := &file_product_workflow_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7040,7 +7169,7 @@ func (x *LineageOutputBlocks) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LineageOutputBlocks.ProtoReflect.Descriptor instead.
 func (*LineageOutputBlocks) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{76}
+	return file_product_workflow_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *LineageOutputBlocks) GetArtifactId() string {
@@ -7092,7 +7221,7 @@ type LineageBlockRevisions struct {
 
 func (x *LineageBlockRevisions) Reset() {
 	*x = LineageBlockRevisions{}
-	mi := &file_product_workflow_proto_msgTypes[77]
+	mi := &file_product_workflow_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7104,7 +7233,7 @@ func (x *LineageBlockRevisions) String() string {
 func (*LineageBlockRevisions) ProtoMessage() {}
 
 func (x *LineageBlockRevisions) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[77]
+	mi := &file_product_workflow_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7117,7 +7246,7 @@ func (x *LineageBlockRevisions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LineageBlockRevisions.ProtoReflect.Descriptor instead.
 func (*LineageBlockRevisions) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{77}
+	return file_product_workflow_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *LineageBlockRevisions) GetArtifactId() string {
@@ -7176,7 +7305,7 @@ type LineageBlockRevision struct {
 
 func (x *LineageBlockRevision) Reset() {
 	*x = LineageBlockRevision{}
-	mi := &file_product_workflow_proto_msgTypes[78]
+	mi := &file_product_workflow_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7188,7 +7317,7 @@ func (x *LineageBlockRevision) String() string {
 func (*LineageBlockRevision) ProtoMessage() {}
 
 func (x *LineageBlockRevision) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[78]
+	mi := &file_product_workflow_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7201,7 +7330,7 @@ func (x *LineageBlockRevision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LineageBlockRevision.ProtoReflect.Descriptor instead.
 func (*LineageBlockRevision) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{78}
+	return file_product_workflow_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *LineageBlockRevision) GetArtifactId() string {
@@ -7259,7 +7388,7 @@ type LineageEffectiveRevisions struct {
 
 func (x *LineageEffectiveRevisions) Reset() {
 	*x = LineageEffectiveRevisions{}
-	mi := &file_product_workflow_proto_msgTypes[79]
+	mi := &file_product_workflow_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7271,7 +7400,7 @@ func (x *LineageEffectiveRevisions) String() string {
 func (*LineageEffectiveRevisions) ProtoMessage() {}
 
 func (x *LineageEffectiveRevisions) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[79]
+	mi := &file_product_workflow_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7284,7 +7413,7 @@ func (x *LineageEffectiveRevisions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LineageEffectiveRevisions.ProtoReflect.Descriptor instead.
 func (*LineageEffectiveRevisions) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{79}
+	return file_product_workflow_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *LineageEffectiveRevisions) GetArtifactId() string {
@@ -7337,7 +7466,7 @@ type LineageRerun struct {
 
 func (x *LineageRerun) Reset() {
 	*x = LineageRerun{}
-	mi := &file_product_workflow_proto_msgTypes[80]
+	mi := &file_product_workflow_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7349,7 +7478,7 @@ func (x *LineageRerun) String() string {
 func (*LineageRerun) ProtoMessage() {}
 
 func (x *LineageRerun) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[80]
+	mi := &file_product_workflow_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7362,7 +7491,7 @@ func (x *LineageRerun) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LineageRerun.ProtoReflect.Descriptor instead.
 func (*LineageRerun) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{80}
+	return file_product_workflow_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *LineageRerun) GetArtifactId() string {
@@ -7424,7 +7553,7 @@ type WorkitemCatalogList struct {
 
 func (x *WorkitemCatalogList) Reset() {
 	*x = WorkitemCatalogList{}
-	mi := &file_product_workflow_proto_msgTypes[81]
+	mi := &file_product_workflow_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7436,7 +7565,7 @@ func (x *WorkitemCatalogList) String() string {
 func (*WorkitemCatalogList) ProtoMessage() {}
 
 func (x *WorkitemCatalogList) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[81]
+	mi := &file_product_workflow_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7449,7 +7578,7 @@ func (x *WorkitemCatalogList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkitemCatalogList.ProtoReflect.Descriptor instead.
 func (*WorkitemCatalogList) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{81}
+	return file_product_workflow_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *WorkitemCatalogList) GetItems() []*WorkitemCatalogItem {
@@ -7484,7 +7613,7 @@ type WorkitemCatalogItem struct {
 
 func (x *WorkitemCatalogItem) Reset() {
 	*x = WorkitemCatalogItem{}
-	mi := &file_product_workflow_proto_msgTypes[82]
+	mi := &file_product_workflow_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7496,7 +7625,7 @@ func (x *WorkitemCatalogItem) String() string {
 func (*WorkitemCatalogItem) ProtoMessage() {}
 
 func (x *WorkitemCatalogItem) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[82]
+	mi := &file_product_workflow_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7509,7 +7638,7 @@ func (x *WorkitemCatalogItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkitemCatalogItem.ProtoReflect.Descriptor instead.
 func (*WorkitemCatalogItem) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{82}
+	return file_product_workflow_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *WorkitemCatalogItem) GetNodeId() string {
@@ -7591,7 +7720,7 @@ type WorkitemCatalogDetail struct {
 
 func (x *WorkitemCatalogDetail) Reset() {
 	*x = WorkitemCatalogDetail{}
-	mi := &file_product_workflow_proto_msgTypes[83]
+	mi := &file_product_workflow_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7603,7 +7732,7 @@ func (x *WorkitemCatalogDetail) String() string {
 func (*WorkitemCatalogDetail) ProtoMessage() {}
 
 func (x *WorkitemCatalogDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[83]
+	mi := &file_product_workflow_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7616,7 +7745,7 @@ func (x *WorkitemCatalogDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkitemCatalogDetail.ProtoReflect.Descriptor instead.
 func (*WorkitemCatalogDetail) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{83}
+	return file_product_workflow_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *WorkitemCatalogDetail) GetItem() *structpb.Struct {
@@ -7635,7 +7764,7 @@ type WorkitemAPIServiceEnvelope struct {
 
 func (x *WorkitemAPIServiceEnvelope) Reset() {
 	*x = WorkitemAPIServiceEnvelope{}
-	mi := &file_product_workflow_proto_msgTypes[84]
+	mi := &file_product_workflow_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7647,7 +7776,7 @@ func (x *WorkitemAPIServiceEnvelope) String() string {
 func (*WorkitemAPIServiceEnvelope) ProtoMessage() {}
 
 func (x *WorkitemAPIServiceEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[84]
+	mi := &file_product_workflow_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7660,7 +7789,7 @@ func (x *WorkitemAPIServiceEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkitemAPIServiceEnvelope.ProtoReflect.Descriptor instead.
 func (*WorkitemAPIServiceEnvelope) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{84}
+	return file_product_workflow_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *WorkitemAPIServiceEnvelope) GetService() *WorkitemAPIService {
@@ -7700,7 +7829,7 @@ type WorkitemAPIService struct {
 
 func (x *WorkitemAPIService) Reset() {
 	*x = WorkitemAPIService{}
-	mi := &file_product_workflow_proto_msgTypes[85]
+	mi := &file_product_workflow_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7712,7 +7841,7 @@ func (x *WorkitemAPIService) String() string {
 func (*WorkitemAPIService) ProtoMessage() {}
 
 func (x *WorkitemAPIService) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[85]
+	mi := &file_product_workflow_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7725,7 +7854,7 @@ func (x *WorkitemAPIService) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkitemAPIService.ProtoReflect.Descriptor instead.
 func (*WorkitemAPIService) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{85}
+	return file_product_workflow_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *WorkitemAPIService) GetOperatorId() int64 {
@@ -7887,7 +8016,7 @@ type WorkitemAPIServiceInvokeInfo struct {
 
 func (x *WorkitemAPIServiceInvokeInfo) Reset() {
 	*x = WorkitemAPIServiceInvokeInfo{}
-	mi := &file_product_workflow_proto_msgTypes[86]
+	mi := &file_product_workflow_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7899,7 +8028,7 @@ func (x *WorkitemAPIServiceInvokeInfo) String() string {
 func (*WorkitemAPIServiceInvokeInfo) ProtoMessage() {}
 
 func (x *WorkitemAPIServiceInvokeInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[86]
+	mi := &file_product_workflow_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7912,7 +8041,7 @@ func (x *WorkitemAPIServiceInvokeInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkitemAPIServiceInvokeInfo.ProtoReflect.Descriptor instead.
 func (*WorkitemAPIServiceInvokeInfo) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{86}
+	return file_product_workflow_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *WorkitemAPIServiceInvokeInfo) GetMethod() string {
@@ -7952,7 +8081,7 @@ type WorkitemAPIServiceInvokeEnvelope struct {
 
 func (x *WorkitemAPIServiceInvokeEnvelope) Reset() {
 	*x = WorkitemAPIServiceInvokeEnvelope{}
-	mi := &file_product_workflow_proto_msgTypes[87]
+	mi := &file_product_workflow_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7964,7 +8093,7 @@ func (x *WorkitemAPIServiceInvokeEnvelope) String() string {
 func (*WorkitemAPIServiceInvokeEnvelope) ProtoMessage() {}
 
 func (x *WorkitemAPIServiceInvokeEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[87]
+	mi := &file_product_workflow_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7977,7 +8106,7 @@ func (x *WorkitemAPIServiceInvokeEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkitemAPIServiceInvokeEnvelope.ProtoReflect.Descriptor instead.
 func (*WorkitemAPIServiceInvokeEnvelope) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{87}
+	return file_product_workflow_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *WorkitemAPIServiceInvokeEnvelope) GetResult() *WorkitemAPIServiceInvokeResult {
@@ -7999,7 +8128,7 @@ type WorkitemAPIServiceInvokeResult struct {
 
 func (x *WorkitemAPIServiceInvokeResult) Reset() {
 	*x = WorkitemAPIServiceInvokeResult{}
-	mi := &file_product_workflow_proto_msgTypes[88]
+	mi := &file_product_workflow_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8011,7 +8140,7 @@ func (x *WorkitemAPIServiceInvokeResult) String() string {
 func (*WorkitemAPIServiceInvokeResult) ProtoMessage() {}
 
 func (x *WorkitemAPIServiceInvokeResult) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[88]
+	mi := &file_product_workflow_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8024,7 +8153,7 @@ func (x *WorkitemAPIServiceInvokeResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkitemAPIServiceInvokeResult.ProtoReflect.Descriptor instead.
 func (*WorkitemAPIServiceInvokeResult) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{88}
+	return file_product_workflow_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *WorkitemAPIServiceInvokeResult) GetCaseId() string {
@@ -8069,7 +8198,7 @@ type WorkflowHistoryEntry struct {
 
 func (x *WorkflowHistoryEntry) Reset() {
 	*x = WorkflowHistoryEntry{}
-	mi := &file_product_workflow_proto_msgTypes[89]
+	mi := &file_product_workflow_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8081,7 +8210,7 @@ func (x *WorkflowHistoryEntry) String() string {
 func (*WorkflowHistoryEntry) ProtoMessage() {}
 
 func (x *WorkflowHistoryEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[89]
+	mi := &file_product_workflow_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8094,7 +8223,7 @@ func (x *WorkflowHistoryEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowHistoryEntry.ProtoReflect.Descriptor instead.
 func (*WorkflowHistoryEntry) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{89}
+	return file_product_workflow_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *WorkflowHistoryEntry) GetId() string {
@@ -8153,7 +8282,7 @@ type WorkflowHistoryPage struct {
 
 func (x *WorkflowHistoryPage) Reset() {
 	*x = WorkflowHistoryPage{}
-	mi := &file_product_workflow_proto_msgTypes[90]
+	mi := &file_product_workflow_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8165,7 +8294,7 @@ func (x *WorkflowHistoryPage) String() string {
 func (*WorkflowHistoryPage) ProtoMessage() {}
 
 func (x *WorkflowHistoryPage) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[90]
+	mi := &file_product_workflow_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8178,7 +8307,7 @@ func (x *WorkflowHistoryPage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowHistoryPage.ProtoReflect.Descriptor instead.
 func (*WorkflowHistoryPage) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{90}
+	return file_product_workflow_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *WorkflowHistoryPage) GetItems() []*WorkflowHistoryEntry {
@@ -8235,7 +8364,7 @@ type WorkflowHistoryRestoreRequest struct {
 
 func (x *WorkflowHistoryRestoreRequest) Reset() {
 	*x = WorkflowHistoryRestoreRequest{}
-	mi := &file_product_workflow_proto_msgTypes[91]
+	mi := &file_product_workflow_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8247,7 +8376,7 @@ func (x *WorkflowHistoryRestoreRequest) String() string {
 func (*WorkflowHistoryRestoreRequest) ProtoMessage() {}
 
 func (x *WorkflowHistoryRestoreRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[91]
+	mi := &file_product_workflow_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8260,7 +8389,7 @@ func (x *WorkflowHistoryRestoreRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowHistoryRestoreRequest.ProtoReflect.Descriptor instead.
 func (*WorkflowHistoryRestoreRequest) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{91}
+	return file_product_workflow_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *WorkflowHistoryRestoreRequest) GetContextId() string {
@@ -8303,7 +8432,7 @@ type WorkflowRuntimeFormRevisionRef struct {
 
 func (x *WorkflowRuntimeFormRevisionRef) Reset() {
 	*x = WorkflowRuntimeFormRevisionRef{}
-	mi := &file_product_workflow_proto_msgTypes[92]
+	mi := &file_product_workflow_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8315,7 +8444,7 @@ func (x *WorkflowRuntimeFormRevisionRef) String() string {
 func (*WorkflowRuntimeFormRevisionRef) ProtoMessage() {}
 
 func (x *WorkflowRuntimeFormRevisionRef) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[92]
+	mi := &file_product_workflow_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8328,7 +8457,7 @@ func (x *WorkflowRuntimeFormRevisionRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowRuntimeFormRevisionRef.ProtoReflect.Descriptor instead.
 func (*WorkflowRuntimeFormRevisionRef) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{92}
+	return file_product_workflow_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *WorkflowRuntimeFormRevisionRef) GetKind() string {
@@ -8379,7 +8508,7 @@ type WorkflowRuntimeValues struct {
 
 func (x *WorkflowRuntimeValues) Reset() {
 	*x = WorkflowRuntimeValues{}
-	mi := &file_product_workflow_proto_msgTypes[93]
+	mi := &file_product_workflow_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8391,7 +8520,7 @@ func (x *WorkflowRuntimeValues) String() string {
 func (*WorkflowRuntimeValues) ProtoMessage() {}
 
 func (x *WorkflowRuntimeValues) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[93]
+	mi := &file_product_workflow_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8404,7 +8533,7 @@ func (x *WorkflowRuntimeValues) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowRuntimeValues.ProtoReflect.Descriptor instead.
 func (*WorkflowRuntimeValues) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{93}
+	return file_product_workflow_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *WorkflowRuntimeValues) GetOk() bool {
@@ -8504,7 +8633,7 @@ type WorkflowAuthoringScope struct {
 
 func (x *WorkflowAuthoringScope) Reset() {
 	*x = WorkflowAuthoringScope{}
-	mi := &file_product_workflow_proto_msgTypes[94]
+	mi := &file_product_workflow_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8516,7 +8645,7 @@ func (x *WorkflowAuthoringScope) String() string {
 func (*WorkflowAuthoringScope) ProtoMessage() {}
 
 func (x *WorkflowAuthoringScope) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[94]
+	mi := &file_product_workflow_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8529,7 +8658,7 @@ func (x *WorkflowAuthoringScope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowAuthoringScope.ProtoReflect.Descriptor instead.
 func (*WorkflowAuthoringScope) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{94}
+	return file_product_workflow_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *WorkflowAuthoringScope) GetWorkspaceId() string {
@@ -8583,7 +8712,7 @@ type WorkflowCandidateSubmitRequest struct {
 
 func (x *WorkflowCandidateSubmitRequest) Reset() {
 	*x = WorkflowCandidateSubmitRequest{}
-	mi := &file_product_workflow_proto_msgTypes[95]
+	mi := &file_product_workflow_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8595,7 +8724,7 @@ func (x *WorkflowCandidateSubmitRequest) String() string {
 func (*WorkflowCandidateSubmitRequest) ProtoMessage() {}
 
 func (x *WorkflowCandidateSubmitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[95]
+	mi := &file_product_workflow_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8608,7 +8737,7 @@ func (x *WorkflowCandidateSubmitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowCandidateSubmitRequest.ProtoReflect.Descriptor instead.
 func (*WorkflowCandidateSubmitRequest) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{95}
+	return file_product_workflow_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *WorkflowCandidateSubmitRequest) GetScope() *WorkflowAuthoringScope {
@@ -8681,7 +8810,7 @@ type WorkflowScratchScope struct {
 
 func (x *WorkflowScratchScope) Reset() {
 	*x = WorkflowScratchScope{}
-	mi := &file_product_workflow_proto_msgTypes[96]
+	mi := &file_product_workflow_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8693,7 +8822,7 @@ func (x *WorkflowScratchScope) String() string {
 func (*WorkflowScratchScope) ProtoMessage() {}
 
 func (x *WorkflowScratchScope) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[96]
+	mi := &file_product_workflow_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8706,7 +8835,7 @@ func (x *WorkflowScratchScope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowScratchScope.ProtoReflect.Descriptor instead.
 func (*WorkflowScratchScope) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{96}
+	return file_product_workflow_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *WorkflowScratchScope) GetWorkspaceId() string {
@@ -8771,7 +8900,7 @@ type WorkflowScratchLease struct {
 
 func (x *WorkflowScratchLease) Reset() {
 	*x = WorkflowScratchLease{}
-	mi := &file_product_workflow_proto_msgTypes[97]
+	mi := &file_product_workflow_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8783,7 +8912,7 @@ func (x *WorkflowScratchLease) String() string {
 func (*WorkflowScratchLease) ProtoMessage() {}
 
 func (x *WorkflowScratchLease) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[97]
+	mi := &file_product_workflow_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8796,7 +8925,7 @@ func (x *WorkflowScratchLease) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowScratchLease.ProtoReflect.Descriptor instead.
 func (*WorkflowScratchLease) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{97}
+	return file_product_workflow_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *WorkflowScratchLease) GetWorkspaceId() string {
@@ -8895,7 +9024,7 @@ type WorkflowScratchObservation struct {
 
 func (x *WorkflowScratchObservation) Reset() {
 	*x = WorkflowScratchObservation{}
-	mi := &file_product_workflow_proto_msgTypes[98]
+	mi := &file_product_workflow_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8907,7 +9036,7 @@ func (x *WorkflowScratchObservation) String() string {
 func (*WorkflowScratchObservation) ProtoMessage() {}
 
 func (x *WorkflowScratchObservation) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[98]
+	mi := &file_product_workflow_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8920,7 +9049,7 @@ func (x *WorkflowScratchObservation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowScratchObservation.ProtoReflect.Descriptor instead.
 func (*WorkflowScratchObservation) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{98}
+	return file_product_workflow_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *WorkflowScratchObservation) GetScope() string {
@@ -8960,7 +9089,7 @@ type WorkflowScratchResetResult struct {
 
 func (x *WorkflowScratchResetResult) Reset() {
 	*x = WorkflowScratchResetResult{}
-	mi := &file_product_workflow_proto_msgTypes[99]
+	mi := &file_product_workflow_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8972,7 +9101,7 @@ func (x *WorkflowScratchResetResult) String() string {
 func (*WorkflowScratchResetResult) ProtoMessage() {}
 
 func (x *WorkflowScratchResetResult) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[99]
+	mi := &file_product_workflow_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8985,7 +9114,7 @@ func (x *WorkflowScratchResetResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowScratchResetResult.ProtoReflect.Descriptor instead.
 func (*WorkflowScratchResetResult) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{99}
+	return file_product_workflow_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *WorkflowScratchResetResult) GetState() string {
@@ -9017,7 +9146,7 @@ type WorkflowCandidateTestRequest struct {
 
 func (x *WorkflowCandidateTestRequest) Reset() {
 	*x = WorkflowCandidateTestRequest{}
-	mi := &file_product_workflow_proto_msgTypes[100]
+	mi := &file_product_workflow_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9029,7 +9158,7 @@ func (x *WorkflowCandidateTestRequest) String() string {
 func (*WorkflowCandidateTestRequest) ProtoMessage() {}
 
 func (x *WorkflowCandidateTestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[100]
+	mi := &file_product_workflow_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9042,7 +9171,7 @@ func (x *WorkflowCandidateTestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowCandidateTestRequest.ProtoReflect.Descriptor instead.
 func (*WorkflowCandidateTestRequest) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{100}
+	return file_product_workflow_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *WorkflowCandidateTestRequest) GetRequest() *structpb.Value {
@@ -9160,7 +9289,7 @@ type WorkflowCandidateTestWorkItem struct {
 
 func (x *WorkflowCandidateTestWorkItem) Reset() {
 	*x = WorkflowCandidateTestWorkItem{}
-	mi := &file_product_workflow_proto_msgTypes[101]
+	mi := &file_product_workflow_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9172,7 +9301,7 @@ func (x *WorkflowCandidateTestWorkItem) String() string {
 func (*WorkflowCandidateTestWorkItem) ProtoMessage() {}
 
 func (x *WorkflowCandidateTestWorkItem) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[101]
+	mi := &file_product_workflow_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9185,7 +9314,7 @@ func (x *WorkflowCandidateTestWorkItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowCandidateTestWorkItem.ProtoReflect.Descriptor instead.
 func (*WorkflowCandidateTestWorkItem) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{101}
+	return file_product_workflow_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *WorkflowCandidateTestWorkItem) GetId() string {
@@ -9269,7 +9398,7 @@ type WorkflowCandidateTestReport struct {
 
 func (x *WorkflowCandidateTestReport) Reset() {
 	*x = WorkflowCandidateTestReport{}
-	mi := &file_product_workflow_proto_msgTypes[102]
+	mi := &file_product_workflow_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9281,7 +9410,7 @@ func (x *WorkflowCandidateTestReport) String() string {
 func (*WorkflowCandidateTestReport) ProtoMessage() {}
 
 func (x *WorkflowCandidateTestReport) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[102]
+	mi := &file_product_workflow_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9294,7 +9423,7 @@ func (x *WorkflowCandidateTestReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowCandidateTestReport.ProtoReflect.Descriptor instead.
 func (*WorkflowCandidateTestReport) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{102}
+	return file_product_workflow_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *WorkflowCandidateTestReport) GetStatus() string {
@@ -9392,7 +9521,7 @@ type WorkflowVersion struct {
 
 func (x *WorkflowVersion) Reset() {
 	*x = WorkflowVersion{}
-	mi := &file_product_workflow_proto_msgTypes[103]
+	mi := &file_product_workflow_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9404,7 +9533,7 @@ func (x *WorkflowVersion) String() string {
 func (*WorkflowVersion) ProtoMessage() {}
 
 func (x *WorkflowVersion) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[103]
+	mi := &file_product_workflow_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9417,7 +9546,7 @@ func (x *WorkflowVersion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowVersion.ProtoReflect.Descriptor instead.
 func (*WorkflowVersion) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{103}
+	return file_product_workflow_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *WorkflowVersion) GetId() string {
@@ -9541,7 +9670,7 @@ type WorkflowVersionList struct {
 
 func (x *WorkflowVersionList) Reset() {
 	*x = WorkflowVersionList{}
-	mi := &file_product_workflow_proto_msgTypes[104]
+	mi := &file_product_workflow_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9553,7 +9682,7 @@ func (x *WorkflowVersionList) String() string {
 func (*WorkflowVersionList) ProtoMessage() {}
 
 func (x *WorkflowVersionList) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[104]
+	mi := &file_product_workflow_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9566,7 +9695,7 @@ func (x *WorkflowVersionList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowVersionList.ProtoReflect.Descriptor instead.
 func (*WorkflowVersionList) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{104}
+	return file_product_workflow_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *WorkflowVersionList) GetItems() []*WorkflowVersion {
@@ -9586,7 +9715,7 @@ type WorkflowVersionCreateRequest struct {
 
 func (x *WorkflowVersionCreateRequest) Reset() {
 	*x = WorkflowVersionCreateRequest{}
-	mi := &file_product_workflow_proto_msgTypes[105]
+	mi := &file_product_workflow_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9598,7 +9727,7 @@ func (x *WorkflowVersionCreateRequest) String() string {
 func (*WorkflowVersionCreateRequest) ProtoMessage() {}
 
 func (x *WorkflowVersionCreateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_product_workflow_proto_msgTypes[105]
+	mi := &file_product_workflow_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9611,7 +9740,7 @@ func (x *WorkflowVersionCreateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowVersionCreateRequest.ProtoReflect.Descriptor instead.
 func (*WorkflowVersionCreateRequest) Descriptor() ([]byte, []int) {
-	return file_product_workflow_proto_rawDescGZIP(), []int{105}
+	return file_product_workflow_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *WorkflowVersionCreateRequest) GetWorkflow() string {
@@ -9882,7 +10011,14 @@ const file_product_workflow_proto_rawDesc = "" +
 	"\x05total\x18\x01 \x01(\x05R\x05total\x12Q\n" +
 	"\n" +
 	"executions\x18\x02 \x03(\v21.matrixflow.sdk.product.WorkflowExecutionListItemR\n" +
-	"executions\"\xd5\x06\n" +
+	"executions\"\xbd\x01\n" +
+	"\x17EmbeddingUpdateProgress\x12\x14\n" +
+	"\x05phase\x18\x01 \x01(\tR\x05phase\x12D\n" +
+	"\x04text\x18\x02 \x01(\v20.matrixflow.sdk.product.EmbeddingSegmentProgressR\x04text\x12F\n" +
+	"\x05image\x18\x03 \x01(\v20.matrixflow.sdk.product.EmbeddingSegmentProgressR\x05image\"D\n" +
+	"\x18EmbeddingSegmentProgress\x12\x12\n" +
+	"\x04done\x18\x01 \x01(\x03R\x04done\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\"\xc4\a\n" +
 	"\x19WorkflowExecutionListItem\x12\"\n" +
 	"\fexecution_id\x18\x01 \x01(\tR\fexecution_id\x12 \n" +
 	"\vworkflow_id\x18\x02 \x01(\tR\vworkflow_id\x12$\n" +
@@ -9910,9 +10046,10 @@ const file_product_workflow_proto_rawDesc = "" +
 	"updated_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"updated_at\x12 \n" +
 	"\vpause_scope\x18\x13 \x01(\tR\vpause_scope\x12(\n" +
-	"\x0fdispatch_job_id\x18\x14 \x01(\tR\x0fdispatch_job_id\"j\n" +
+	"\x0fdispatch_job_id\x18\x14 \x01(\tR\x0fdispatch_job_id\x12m\n" +
+	"\x19embedding_update_progress\x18\x15 \x01(\v2/.matrixflow.sdk.product.EmbeddingUpdateProgressR\x19embedding_update_progress\"j\n" +
 	"\x19WorkflowExecutionEnvelope\x12M\n" +
-	"\texecution\x18\x01 \x01(\v2/.matrixflow.sdk.product.WorkflowExecutionDetailR\texecution\"\xf1\x06\n" +
+	"\texecution\x18\x01 \x01(\v2/.matrixflow.sdk.product.WorkflowExecutionDetailR\texecution\"\xe0\a\n" +
 	"\x17WorkflowExecutionDetail\x12\"\n" +
 	"\fexecution_id\x18\x01 \x01(\tR\fexecution_id\x12 \n" +
 	"\vworkflow_id\x18\x02 \x01(\tR\vworkflow_id\x12\x16\n" +
@@ -9939,7 +10076,8 @@ const file_product_workflow_proto_rawDesc = "" +
 	"updated_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"updated_at\x12 \n" +
 	"\vpause_scope\x18\x12 \x01(\tR\vpause_scope\x12(\n" +
-	"\x0fdispatch_job_id\x18\x13 \x01(\tR\x0fdispatch_job_id\"p\n" +
+	"\x0fdispatch_job_id\x18\x13 \x01(\tR\x0fdispatch_job_id\x12m\n" +
+	"\x19embedding_update_progress\x18\x14 \x01(\v2/.matrixflow.sdk.product.EmbeddingUpdateProgressR\x19embedding_update_progress\"p\n" +
 	"\x1fWorkflowExecutionResultEnvelope\x12M\n" +
 	"\x06result\x18\x01 \x01(\v25.matrixflow.sdk.product.WorkflowExecutionResultDetailR\x06result\"\xd2\x04\n" +
 	"\x1dWorkflowExecutionResultDetail\x12\"\n" +
@@ -10649,7 +10787,7 @@ func file_product_workflow_proto_rawDescGZIP() []byte {
 	return file_product_workflow_proto_rawDescData
 }
 
-var file_product_workflow_proto_msgTypes = make([]protoimpl.MessageInfo, 111)
+var file_product_workflow_proto_msgTypes = make([]protoimpl.MessageInfo, 113)
 var file_product_workflow_proto_goTypes = []any{
 	(*WorkflowSummary)(nil),                     // 0: matrixflow.sdk.product.WorkflowSummary
 	(*WorkflowDeploymentEnvelope)(nil),          // 1: matrixflow.sdk.product.WorkflowDeploymentEnvelope
@@ -10678,107 +10816,109 @@ var file_product_workflow_proto_goTypes = []any{
 	(*WorkflowDispatchJobEnvelope)(nil),         // 24: matrixflow.sdk.product.WorkflowDispatchJobEnvelope
 	(*WorkflowDispatchJob)(nil),                 // 25: matrixflow.sdk.product.WorkflowDispatchJob
 	(*WorkflowExecutionListEnvelope)(nil),       // 26: matrixflow.sdk.product.WorkflowExecutionListEnvelope
-	(*WorkflowExecutionListItem)(nil),           // 27: matrixflow.sdk.product.WorkflowExecutionListItem
-	(*WorkflowExecutionEnvelope)(nil),           // 28: matrixflow.sdk.product.WorkflowExecutionEnvelope
-	(*WorkflowExecutionDetail)(nil),             // 29: matrixflow.sdk.product.WorkflowExecutionDetail
-	(*WorkflowExecutionResultEnvelope)(nil),     // 30: matrixflow.sdk.product.WorkflowExecutionResultEnvelope
-	(*WorkflowExecutionResultDetail)(nil),       // 31: matrixflow.sdk.product.WorkflowExecutionResultDetail
-	(*WorkflowExecutionNodeState)(nil),          // 32: matrixflow.sdk.product.WorkflowExecutionNodeState
-	(*WorkflowFileExecutionList)(nil),           // 33: matrixflow.sdk.product.WorkflowFileExecutionList
-	(*WorkflowFileExecution)(nil),               // 34: matrixflow.sdk.product.WorkflowFileExecution
-	(*WorkflowImportContextEnvelope)(nil),       // 35: matrixflow.sdk.product.WorkflowImportContextEnvelope
-	(*WorkflowImportContext)(nil),               // 36: matrixflow.sdk.product.WorkflowImportContext
-	(*WorkflowImportFileListEnvelope)(nil),      // 37: matrixflow.sdk.product.WorkflowImportFileListEnvelope
-	(*WorkflowWorkerTaskCreateRequest)(nil),     // 38: matrixflow.sdk.product.WorkflowWorkerTaskCreateRequest
-	(*WorkflowWorkerTaskCreateEnvelope)(nil),    // 39: matrixflow.sdk.product.WorkflowWorkerTaskCreateEnvelope
-	(*WorkflowWorkerTask)(nil),                  // 40: matrixflow.sdk.product.WorkflowWorkerTask
-	(*WorkflowWorkerTaskEnvelope)(nil),          // 41: matrixflow.sdk.product.WorkflowWorkerTaskEnvelope
-	(*WorkflowImportFile)(nil),                  // 42: matrixflow.sdk.product.WorkflowImportFile
-	(*WorkflowExecutionNodeDetailEnvelope)(nil), // 43: matrixflow.sdk.product.WorkflowExecutionNodeDetailEnvelope
-	(*WorkflowExecutionNodeDetail)(nil),         // 44: matrixflow.sdk.product.WorkflowExecutionNodeDetail
-	(*WorkflowExecutionNodeRun)(nil),            // 45: matrixflow.sdk.product.WorkflowExecutionNodeRun
-	(*DeveloperLogs)(nil),                       // 46: matrixflow.sdk.product.DeveloperLogs
-	(*WorkflowRerunPlanEnvelope)(nil),           // 47: matrixflow.sdk.product.WorkflowRerunPlanEnvelope
-	(*WorkflowRerunPlan)(nil),                   // 48: matrixflow.sdk.product.WorkflowRerunPlan
-	(*WorkflowRerunAffectedNode)(nil),           // 49: matrixflow.sdk.product.WorkflowRerunAffectedNode
-	(*WorkflowRerunPlanValidation)(nil),         // 50: matrixflow.sdk.product.WorkflowRerunPlanValidation
-	(*WorkflowRerunNodeExecutionCandidate)(nil), // 51: matrixflow.sdk.product.WorkflowRerunNodeExecutionCandidate
-	(*WorkflowRerunEnvelope)(nil),               // 52: matrixflow.sdk.product.WorkflowRerunEnvelope
-	(*WorkflowRerunBranchListEnvelope)(nil),     // 53: matrixflow.sdk.product.WorkflowRerunBranchListEnvelope
-	(*WorkflowRerunBranch)(nil),                 // 54: matrixflow.sdk.product.WorkflowRerunBranch
-	(*CustomOperator)(nil),                      // 55: matrixflow.sdk.product.CustomOperator
-	(*CustomOperatorListEnvelope)(nil),          // 56: matrixflow.sdk.product.CustomOperatorListEnvelope
-	(*CustomOperatorCodeEnvelope)(nil),          // 57: matrixflow.sdk.product.CustomOperatorCodeEnvelope
-	(*CustomOperatorSourceEnvelope)(nil),        // 58: matrixflow.sdk.product.CustomOperatorSourceEnvelope
-	(*CustomOperatorTestEnvelope)(nil),          // 59: matrixflow.sdk.product.CustomOperatorTestEnvelope
-	(*CustomOperatorTestResult)(nil),            // 60: matrixflow.sdk.product.CustomOperatorTestResult
-	(*WorkflowTemplateList)(nil),                // 61: matrixflow.sdk.product.WorkflowTemplateList
-	(*WorkflowTemplate)(nil),                    // 62: matrixflow.sdk.product.WorkflowTemplate
-	(*WorkflowTemplateDeleteEnvelope)(nil),      // 63: matrixflow.sdk.product.WorkflowTemplateDeleteEnvelope
-	(*LineageWorkflowOverview)(nil),             // 64: matrixflow.sdk.product.LineageWorkflowOverview
-	(*LineageTopologyNode)(nil),                 // 65: matrixflow.sdk.product.LineageTopologyNode
-	(*LineageTopologyEdge)(nil),                 // 66: matrixflow.sdk.product.LineageTopologyEdge
-	(*LineageNodeRunDetail)(nil),                // 67: matrixflow.sdk.product.LineageNodeRunDetail
-	(*LineageArtifactCaseCandidate)(nil),        // 68: matrixflow.sdk.product.LineageArtifactCaseCandidate
-	(*LineageArtifactOverview)(nil),             // 69: matrixflow.sdk.product.LineageArtifactOverview
-	(*LineageWorkflowInvocation)(nil),           // 70: matrixflow.sdk.product.LineageWorkflowInvocation
-	(*LineageArtifactTopologyOverview)(nil),     // 71: matrixflow.sdk.product.LineageArtifactTopologyOverview
-	(*LineageEntry)(nil),                        // 72: matrixflow.sdk.product.LineageEntry
-	(*LineageOverview)(nil),                     // 73: matrixflow.sdk.product.LineageOverview
-	(*LineageArtifactNodeSnapshot)(nil),         // 74: matrixflow.sdk.product.LineageArtifactNodeSnapshot
-	(*LineageArtifactNode)(nil),                 // 75: matrixflow.sdk.product.LineageArtifactNode
-	(*LineageOutputBlocks)(nil),                 // 76: matrixflow.sdk.product.LineageOutputBlocks
-	(*LineageBlockRevisions)(nil),               // 77: matrixflow.sdk.product.LineageBlockRevisions
-	(*LineageBlockRevision)(nil),                // 78: matrixflow.sdk.product.LineageBlockRevision
-	(*LineageEffectiveRevisions)(nil),           // 79: matrixflow.sdk.product.LineageEffectiveRevisions
-	(*LineageRerun)(nil),                        // 80: matrixflow.sdk.product.LineageRerun
-	(*WorkitemCatalogList)(nil),                 // 81: matrixflow.sdk.product.WorkitemCatalogList
-	(*WorkitemCatalogItem)(nil),                 // 82: matrixflow.sdk.product.WorkitemCatalogItem
-	(*WorkitemCatalogDetail)(nil),               // 83: matrixflow.sdk.product.WorkitemCatalogDetail
-	(*WorkitemAPIServiceEnvelope)(nil),          // 84: matrixflow.sdk.product.WorkitemAPIServiceEnvelope
-	(*WorkitemAPIService)(nil),                  // 85: matrixflow.sdk.product.WorkitemAPIService
-	(*WorkitemAPIServiceInvokeInfo)(nil),        // 86: matrixflow.sdk.product.WorkitemAPIServiceInvokeInfo
-	(*WorkitemAPIServiceInvokeEnvelope)(nil),    // 87: matrixflow.sdk.product.WorkitemAPIServiceInvokeEnvelope
-	(*WorkitemAPIServiceInvokeResult)(nil),      // 88: matrixflow.sdk.product.WorkitemAPIServiceInvokeResult
-	(*WorkflowHistoryEntry)(nil),                // 89: matrixflow.sdk.product.WorkflowHistoryEntry
-	(*WorkflowHistoryPage)(nil),                 // 90: matrixflow.sdk.product.WorkflowHistoryPage
-	(*WorkflowHistoryRestoreRequest)(nil),       // 91: matrixflow.sdk.product.WorkflowHistoryRestoreRequest
-	(*WorkflowRuntimeFormRevisionRef)(nil),      // 92: matrixflow.sdk.product.WorkflowRuntimeFormRevisionRef
-	(*WorkflowRuntimeValues)(nil),               // 93: matrixflow.sdk.product.WorkflowRuntimeValues
-	(*WorkflowAuthoringScope)(nil),              // 94: matrixflow.sdk.product.WorkflowAuthoringScope
-	(*WorkflowCandidateSubmitRequest)(nil),      // 95: matrixflow.sdk.product.WorkflowCandidateSubmitRequest
-	(*WorkflowScratchScope)(nil),                // 96: matrixflow.sdk.product.WorkflowScratchScope
-	(*WorkflowScratchLease)(nil),                // 97: matrixflow.sdk.product.WorkflowScratchLease
-	(*WorkflowScratchObservation)(nil),          // 98: matrixflow.sdk.product.WorkflowScratchObservation
-	(*WorkflowScratchResetResult)(nil),          // 99: matrixflow.sdk.product.WorkflowScratchResetResult
-	(*WorkflowCandidateTestRequest)(nil),        // 100: matrixflow.sdk.product.WorkflowCandidateTestRequest
-	(*WorkflowCandidateTestWorkItem)(nil),       // 101: matrixflow.sdk.product.WorkflowCandidateTestWorkItem
-	(*WorkflowCandidateTestReport)(nil),         // 102: matrixflow.sdk.product.WorkflowCandidateTestReport
-	(*WorkflowVersion)(nil),                     // 103: matrixflow.sdk.product.WorkflowVersion
-	(*WorkflowVersionList)(nil),                 // 104: matrixflow.sdk.product.WorkflowVersionList
-	(*WorkflowVersionCreateRequest)(nil),        // 105: matrixflow.sdk.product.WorkflowVersionCreateRequest
-	nil,                                         // 106: matrixflow.sdk.product.WorkflowExecutionNodeRun.MetricsEntry
-	nil,                                         // 107: matrixflow.sdk.product.WorkflowRerunPlan.CurrentConfigEntry
-	nil,                                         // 108: matrixflow.sdk.product.LineageArtifactOverview.SelectionMetadataEntry
-	nil,                                         // 109: matrixflow.sdk.product.WorkflowCandidateSubmitRequest.ProjectFilesEntry
-	nil,                                         // 110: matrixflow.sdk.product.WorkflowCandidateTestRequest.ProjectFilesEntry
-	(*structpb.Struct)(nil),                     // 111: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),               // 112: google.protobuf.Timestamp
-	(*structpb.Value)(nil),                      // 113: google.protobuf.Value
+	(*EmbeddingUpdateProgress)(nil),             // 27: matrixflow.sdk.product.EmbeddingUpdateProgress
+	(*EmbeddingSegmentProgress)(nil),            // 28: matrixflow.sdk.product.EmbeddingSegmentProgress
+	(*WorkflowExecutionListItem)(nil),           // 29: matrixflow.sdk.product.WorkflowExecutionListItem
+	(*WorkflowExecutionEnvelope)(nil),           // 30: matrixflow.sdk.product.WorkflowExecutionEnvelope
+	(*WorkflowExecutionDetail)(nil),             // 31: matrixflow.sdk.product.WorkflowExecutionDetail
+	(*WorkflowExecutionResultEnvelope)(nil),     // 32: matrixflow.sdk.product.WorkflowExecutionResultEnvelope
+	(*WorkflowExecutionResultDetail)(nil),       // 33: matrixflow.sdk.product.WorkflowExecutionResultDetail
+	(*WorkflowExecutionNodeState)(nil),          // 34: matrixflow.sdk.product.WorkflowExecutionNodeState
+	(*WorkflowFileExecutionList)(nil),           // 35: matrixflow.sdk.product.WorkflowFileExecutionList
+	(*WorkflowFileExecution)(nil),               // 36: matrixflow.sdk.product.WorkflowFileExecution
+	(*WorkflowImportContextEnvelope)(nil),       // 37: matrixflow.sdk.product.WorkflowImportContextEnvelope
+	(*WorkflowImportContext)(nil),               // 38: matrixflow.sdk.product.WorkflowImportContext
+	(*WorkflowImportFileListEnvelope)(nil),      // 39: matrixflow.sdk.product.WorkflowImportFileListEnvelope
+	(*WorkflowWorkerTaskCreateRequest)(nil),     // 40: matrixflow.sdk.product.WorkflowWorkerTaskCreateRequest
+	(*WorkflowWorkerTaskCreateEnvelope)(nil),    // 41: matrixflow.sdk.product.WorkflowWorkerTaskCreateEnvelope
+	(*WorkflowWorkerTask)(nil),                  // 42: matrixflow.sdk.product.WorkflowWorkerTask
+	(*WorkflowWorkerTaskEnvelope)(nil),          // 43: matrixflow.sdk.product.WorkflowWorkerTaskEnvelope
+	(*WorkflowImportFile)(nil),                  // 44: matrixflow.sdk.product.WorkflowImportFile
+	(*WorkflowExecutionNodeDetailEnvelope)(nil), // 45: matrixflow.sdk.product.WorkflowExecutionNodeDetailEnvelope
+	(*WorkflowExecutionNodeDetail)(nil),         // 46: matrixflow.sdk.product.WorkflowExecutionNodeDetail
+	(*WorkflowExecutionNodeRun)(nil),            // 47: matrixflow.sdk.product.WorkflowExecutionNodeRun
+	(*DeveloperLogs)(nil),                       // 48: matrixflow.sdk.product.DeveloperLogs
+	(*WorkflowRerunPlanEnvelope)(nil),           // 49: matrixflow.sdk.product.WorkflowRerunPlanEnvelope
+	(*WorkflowRerunPlan)(nil),                   // 50: matrixflow.sdk.product.WorkflowRerunPlan
+	(*WorkflowRerunAffectedNode)(nil),           // 51: matrixflow.sdk.product.WorkflowRerunAffectedNode
+	(*WorkflowRerunPlanValidation)(nil),         // 52: matrixflow.sdk.product.WorkflowRerunPlanValidation
+	(*WorkflowRerunNodeExecutionCandidate)(nil), // 53: matrixflow.sdk.product.WorkflowRerunNodeExecutionCandidate
+	(*WorkflowRerunEnvelope)(nil),               // 54: matrixflow.sdk.product.WorkflowRerunEnvelope
+	(*WorkflowRerunBranchListEnvelope)(nil),     // 55: matrixflow.sdk.product.WorkflowRerunBranchListEnvelope
+	(*WorkflowRerunBranch)(nil),                 // 56: matrixflow.sdk.product.WorkflowRerunBranch
+	(*CustomOperator)(nil),                      // 57: matrixflow.sdk.product.CustomOperator
+	(*CustomOperatorListEnvelope)(nil),          // 58: matrixflow.sdk.product.CustomOperatorListEnvelope
+	(*CustomOperatorCodeEnvelope)(nil),          // 59: matrixflow.sdk.product.CustomOperatorCodeEnvelope
+	(*CustomOperatorSourceEnvelope)(nil),        // 60: matrixflow.sdk.product.CustomOperatorSourceEnvelope
+	(*CustomOperatorTestEnvelope)(nil),          // 61: matrixflow.sdk.product.CustomOperatorTestEnvelope
+	(*CustomOperatorTestResult)(nil),            // 62: matrixflow.sdk.product.CustomOperatorTestResult
+	(*WorkflowTemplateList)(nil),                // 63: matrixflow.sdk.product.WorkflowTemplateList
+	(*WorkflowTemplate)(nil),                    // 64: matrixflow.sdk.product.WorkflowTemplate
+	(*WorkflowTemplateDeleteEnvelope)(nil),      // 65: matrixflow.sdk.product.WorkflowTemplateDeleteEnvelope
+	(*LineageWorkflowOverview)(nil),             // 66: matrixflow.sdk.product.LineageWorkflowOverview
+	(*LineageTopologyNode)(nil),                 // 67: matrixflow.sdk.product.LineageTopologyNode
+	(*LineageTopologyEdge)(nil),                 // 68: matrixflow.sdk.product.LineageTopologyEdge
+	(*LineageNodeRunDetail)(nil),                // 69: matrixflow.sdk.product.LineageNodeRunDetail
+	(*LineageArtifactCaseCandidate)(nil),        // 70: matrixflow.sdk.product.LineageArtifactCaseCandidate
+	(*LineageArtifactOverview)(nil),             // 71: matrixflow.sdk.product.LineageArtifactOverview
+	(*LineageWorkflowInvocation)(nil),           // 72: matrixflow.sdk.product.LineageWorkflowInvocation
+	(*LineageArtifactTopologyOverview)(nil),     // 73: matrixflow.sdk.product.LineageArtifactTopologyOverview
+	(*LineageEntry)(nil),                        // 74: matrixflow.sdk.product.LineageEntry
+	(*LineageOverview)(nil),                     // 75: matrixflow.sdk.product.LineageOverview
+	(*LineageArtifactNodeSnapshot)(nil),         // 76: matrixflow.sdk.product.LineageArtifactNodeSnapshot
+	(*LineageArtifactNode)(nil),                 // 77: matrixflow.sdk.product.LineageArtifactNode
+	(*LineageOutputBlocks)(nil),                 // 78: matrixflow.sdk.product.LineageOutputBlocks
+	(*LineageBlockRevisions)(nil),               // 79: matrixflow.sdk.product.LineageBlockRevisions
+	(*LineageBlockRevision)(nil),                // 80: matrixflow.sdk.product.LineageBlockRevision
+	(*LineageEffectiveRevisions)(nil),           // 81: matrixflow.sdk.product.LineageEffectiveRevisions
+	(*LineageRerun)(nil),                        // 82: matrixflow.sdk.product.LineageRerun
+	(*WorkitemCatalogList)(nil),                 // 83: matrixflow.sdk.product.WorkitemCatalogList
+	(*WorkitemCatalogItem)(nil),                 // 84: matrixflow.sdk.product.WorkitemCatalogItem
+	(*WorkitemCatalogDetail)(nil),               // 85: matrixflow.sdk.product.WorkitemCatalogDetail
+	(*WorkitemAPIServiceEnvelope)(nil),          // 86: matrixflow.sdk.product.WorkitemAPIServiceEnvelope
+	(*WorkitemAPIService)(nil),                  // 87: matrixflow.sdk.product.WorkitemAPIService
+	(*WorkitemAPIServiceInvokeInfo)(nil),        // 88: matrixflow.sdk.product.WorkitemAPIServiceInvokeInfo
+	(*WorkitemAPIServiceInvokeEnvelope)(nil),    // 89: matrixflow.sdk.product.WorkitemAPIServiceInvokeEnvelope
+	(*WorkitemAPIServiceInvokeResult)(nil),      // 90: matrixflow.sdk.product.WorkitemAPIServiceInvokeResult
+	(*WorkflowHistoryEntry)(nil),                // 91: matrixflow.sdk.product.WorkflowHistoryEntry
+	(*WorkflowHistoryPage)(nil),                 // 92: matrixflow.sdk.product.WorkflowHistoryPage
+	(*WorkflowHistoryRestoreRequest)(nil),       // 93: matrixflow.sdk.product.WorkflowHistoryRestoreRequest
+	(*WorkflowRuntimeFormRevisionRef)(nil),      // 94: matrixflow.sdk.product.WorkflowRuntimeFormRevisionRef
+	(*WorkflowRuntimeValues)(nil),               // 95: matrixflow.sdk.product.WorkflowRuntimeValues
+	(*WorkflowAuthoringScope)(nil),              // 96: matrixflow.sdk.product.WorkflowAuthoringScope
+	(*WorkflowCandidateSubmitRequest)(nil),      // 97: matrixflow.sdk.product.WorkflowCandidateSubmitRequest
+	(*WorkflowScratchScope)(nil),                // 98: matrixflow.sdk.product.WorkflowScratchScope
+	(*WorkflowScratchLease)(nil),                // 99: matrixflow.sdk.product.WorkflowScratchLease
+	(*WorkflowScratchObservation)(nil),          // 100: matrixflow.sdk.product.WorkflowScratchObservation
+	(*WorkflowScratchResetResult)(nil),          // 101: matrixflow.sdk.product.WorkflowScratchResetResult
+	(*WorkflowCandidateTestRequest)(nil),        // 102: matrixflow.sdk.product.WorkflowCandidateTestRequest
+	(*WorkflowCandidateTestWorkItem)(nil),       // 103: matrixflow.sdk.product.WorkflowCandidateTestWorkItem
+	(*WorkflowCandidateTestReport)(nil),         // 104: matrixflow.sdk.product.WorkflowCandidateTestReport
+	(*WorkflowVersion)(nil),                     // 105: matrixflow.sdk.product.WorkflowVersion
+	(*WorkflowVersionList)(nil),                 // 106: matrixflow.sdk.product.WorkflowVersionList
+	(*WorkflowVersionCreateRequest)(nil),        // 107: matrixflow.sdk.product.WorkflowVersionCreateRequest
+	nil,                                         // 108: matrixflow.sdk.product.WorkflowExecutionNodeRun.MetricsEntry
+	nil,                                         // 109: matrixflow.sdk.product.WorkflowRerunPlan.CurrentConfigEntry
+	nil,                                         // 110: matrixflow.sdk.product.LineageArtifactOverview.SelectionMetadataEntry
+	nil,                                         // 111: matrixflow.sdk.product.WorkflowCandidateSubmitRequest.ProjectFilesEntry
+	nil,                                         // 112: matrixflow.sdk.product.WorkflowCandidateTestRequest.ProjectFilesEntry
+	(*structpb.Struct)(nil),                     // 113: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),               // 114: google.protobuf.Timestamp
+	(*structpb.Value)(nil),                      // 115: google.protobuf.Value
 }
 var file_product_workflow_proto_depIdxs = []int32{
 	0,   // 0: matrixflow.sdk.product.WorkflowDeploymentEnvelope.workflow:type_name -> matrixflow.sdk.product.WorkflowSummary
-	111, // 1: matrixflow.sdk.product.WorkflowDeploymentEnvelope.deployment:type_name -> google.protobuf.Struct
-	111, // 2: matrixflow.sdk.product.WorkflowCandidateDiagnostic.evidence:type_name -> google.protobuf.Struct
-	111, // 3: matrixflow.sdk.product.WorkflowCandidateBundle.workflow:type_name -> google.protobuf.Struct
-	111, // 4: matrixflow.sdk.product.WorkflowCandidateBundle.runtime_fields:type_name -> google.protobuf.Struct
-	111, // 5: matrixflow.sdk.product.WorkflowCandidateBundle.runtime_layout:type_name -> google.protobuf.Struct
+	113, // 1: matrixflow.sdk.product.WorkflowDeploymentEnvelope.deployment:type_name -> google.protobuf.Struct
+	113, // 2: matrixflow.sdk.product.WorkflowCandidateDiagnostic.evidence:type_name -> google.protobuf.Struct
+	113, // 3: matrixflow.sdk.product.WorkflowCandidateBundle.workflow:type_name -> google.protobuf.Struct
+	113, // 4: matrixflow.sdk.product.WorkflowCandidateBundle.runtime_fields:type_name -> google.protobuf.Struct
+	113, // 5: matrixflow.sdk.product.WorkflowCandidateBundle.runtime_layout:type_name -> google.protobuf.Struct
 	3,   // 6: matrixflow.sdk.product.WorkflowCandidateBundle.diagnostics:type_name -> matrixflow.sdk.product.WorkflowCandidateDiagnostic
 	4,   // 7: matrixflow.sdk.product.WorkflowCandidateBundle.custom_operators:type_name -> matrixflow.sdk.product.WorkflowCandidateCustomOperator
 	2,   // 8: matrixflow.sdk.product.WorkflowCandidateBundle.parent_ref:type_name -> matrixflow.sdk.product.WorkflowCandidateRef
 	2,   // 9: matrixflow.sdk.product.WorkflowCandidateBundle.restored_from:type_name -> matrixflow.sdk.product.WorkflowCandidateRef
 	5,   // 10: matrixflow.sdk.product.WorkflowCandidateBundle.intent:type_name -> matrixflow.sdk.product.WorkflowCandidateIntent
-	111, // 11: matrixflow.sdk.product.WorkflowCandidateBundle.test_result:type_name -> google.protobuf.Struct
+	113, // 11: matrixflow.sdk.product.WorkflowCandidateBundle.test_result:type_name -> google.protobuf.Struct
 	7,   // 12: matrixflow.sdk.product.WorkflowCandidateBundle.step_notes:type_name -> matrixflow.sdk.product.WorkflowCandidateStepNote
 	2,   // 13: matrixflow.sdk.product.WorkflowCandidateAcceptance.candidate_ref:type_name -> matrixflow.sdk.product.WorkflowCandidateRef
 	6,   // 14: matrixflow.sdk.product.WorkflowCandidateAcceptance.candidate:type_name -> matrixflow.sdk.product.WorkflowCandidateBundle
@@ -10786,143 +10926,147 @@ var file_product_workflow_proto_depIdxs = []int32{
 	11,  // 16: matrixflow.sdk.product.WorkflowListItem.parameter_summary:type_name -> matrixflow.sdk.product.WorkflowParameterSummary
 	12,  // 17: matrixflow.sdk.product.WorkflowListItem.execution_summary:type_name -> matrixflow.sdk.product.WorkflowExecutionSummary
 	13,  // 18: matrixflow.sdk.product.WorkflowListItem.trigger_summary:type_name -> matrixflow.sdk.product.WorkflowTriggerSummary
-	112, // 19: matrixflow.sdk.product.WorkflowListItem.created_at:type_name -> google.protobuf.Timestamp
-	112, // 20: matrixflow.sdk.product.WorkflowListItem.updated_at:type_name -> google.protobuf.Timestamp
+	114, // 19: matrixflow.sdk.product.WorkflowListItem.created_at:type_name -> google.protobuf.Timestamp
+	114, // 20: matrixflow.sdk.product.WorkflowListItem.updated_at:type_name -> google.protobuf.Timestamp
 	15,  // 21: matrixflow.sdk.product.WorkflowListEnvelope.workflows:type_name -> matrixflow.sdk.product.WorkflowListItem
-	111, // 22: matrixflow.sdk.product.WorkflowDetail.run_context:type_name -> google.protobuf.Struct
-	111, // 23: matrixflow.sdk.product.WorkflowDetail.input_form:type_name -> google.protobuf.Struct
-	111, // 24: matrixflow.sdk.product.WorkflowDetail.form_layout:type_name -> google.protobuf.Struct
-	111, // 25: matrixflow.sdk.product.WorkflowDetail.default_values:type_name -> google.protobuf.Struct
+	113, // 22: matrixflow.sdk.product.WorkflowDetail.run_context:type_name -> google.protobuf.Struct
+	113, // 23: matrixflow.sdk.product.WorkflowDetail.input_form:type_name -> google.protobuf.Struct
+	113, // 24: matrixflow.sdk.product.WorkflowDetail.form_layout:type_name -> google.protobuf.Struct
+	113, // 25: matrixflow.sdk.product.WorkflowDetail.default_values:type_name -> google.protobuf.Struct
 	14,  // 26: matrixflow.sdk.product.WorkflowDetail.compute_resource_bindings:type_name -> matrixflow.sdk.product.WorkflowComputeResourceBinding
-	112, // 27: matrixflow.sdk.product.WorkflowDetail.created_at:type_name -> google.protobuf.Timestamp
-	112, // 28: matrixflow.sdk.product.WorkflowDetail.updated_at:type_name -> google.protobuf.Timestamp
+	114, // 27: matrixflow.sdk.product.WorkflowDetail.created_at:type_name -> google.protobuf.Timestamp
+	114, // 28: matrixflow.sdk.product.WorkflowDetail.updated_at:type_name -> google.protobuf.Timestamp
 	12,  // 29: matrixflow.sdk.product.WorkflowDetail.execution_summary:type_name -> matrixflow.sdk.product.WorkflowExecutionSummary
 	13,  // 30: matrixflow.sdk.product.WorkflowDetail.trigger_summary:type_name -> matrixflow.sdk.product.WorkflowTriggerSummary
-	111, // 31: matrixflow.sdk.product.WorkflowDetail.workflow:type_name -> google.protobuf.Struct
-	111, // 32: matrixflow.sdk.product.WorkflowDetail.notification_config:type_name -> google.protobuf.Struct
-	111, // 33: matrixflow.sdk.product.WorkflowDetail.design_graph:type_name -> google.protobuf.Struct
+	113, // 31: matrixflow.sdk.product.WorkflowDetail.workflow:type_name -> google.protobuf.Struct
+	113, // 32: matrixflow.sdk.product.WorkflowDetail.notification_config:type_name -> google.protobuf.Struct
+	113, // 33: matrixflow.sdk.product.WorkflowDetail.design_graph:type_name -> google.protobuf.Struct
 	17,  // 34: matrixflow.sdk.product.WorkflowDetail.ui_resource:type_name -> matrixflow.sdk.product.WorkflowUIResource
 	18,  // 35: matrixflow.sdk.product.WorkflowEnvelope.workflow:type_name -> matrixflow.sdk.product.WorkflowDetail
 	23,  // 36: matrixflow.sdk.product.WorkflowRunEnvelope.workflow_run:type_name -> matrixflow.sdk.product.WorkflowRunResult
 	25,  // 37: matrixflow.sdk.product.WorkflowDispatchJobEnvelope.dispatch_job:type_name -> matrixflow.sdk.product.WorkflowDispatchJob
-	27,  // 38: matrixflow.sdk.product.WorkflowExecutionListEnvelope.executions:type_name -> matrixflow.sdk.product.WorkflowExecutionListItem
-	112, // 39: matrixflow.sdk.product.WorkflowExecutionListItem.started_at:type_name -> google.protobuf.Timestamp
-	112, // 40: matrixflow.sdk.product.WorkflowExecutionListItem.ended_at:type_name -> google.protobuf.Timestamp
-	112, // 41: matrixflow.sdk.product.WorkflowExecutionListItem.created_at:type_name -> google.protobuf.Timestamp
-	112, // 42: matrixflow.sdk.product.WorkflowExecutionListItem.updated_at:type_name -> google.protobuf.Timestamp
-	29,  // 43: matrixflow.sdk.product.WorkflowExecutionEnvelope.execution:type_name -> matrixflow.sdk.product.WorkflowExecutionDetail
-	111, // 44: matrixflow.sdk.product.WorkflowExecutionDetail.input_payload:type_name -> google.protobuf.Struct
-	111, // 45: matrixflow.sdk.product.WorkflowExecutionDetail.vars_payload:type_name -> google.protobuf.Struct
-	112, // 46: matrixflow.sdk.product.WorkflowExecutionDetail.started_at:type_name -> google.protobuf.Timestamp
-	112, // 47: matrixflow.sdk.product.WorkflowExecutionDetail.ended_at:type_name -> google.protobuf.Timestamp
-	112, // 48: matrixflow.sdk.product.WorkflowExecutionDetail.created_at:type_name -> google.protobuf.Timestamp
-	112, // 49: matrixflow.sdk.product.WorkflowExecutionDetail.updated_at:type_name -> google.protobuf.Timestamp
-	31,  // 50: matrixflow.sdk.product.WorkflowExecutionResultEnvelope.result:type_name -> matrixflow.sdk.product.WorkflowExecutionResultDetail
-	111, // 51: matrixflow.sdk.product.WorkflowExecutionResultDetail.rerun_context:type_name -> google.protobuf.Struct
-	111, // 52: matrixflow.sdk.product.WorkflowExecutionResultDetail.trace:type_name -> google.protobuf.Struct
-	32,  // 53: matrixflow.sdk.product.WorkflowExecutionResultDetail.node_states:type_name -> matrixflow.sdk.product.WorkflowExecutionNodeState
-	111, // 54: matrixflow.sdk.product.WorkflowExecutionResultDetail.job_summary:type_name -> google.protobuf.Struct
-	34,  // 55: matrixflow.sdk.product.WorkflowFileExecutionList.executions:type_name -> matrixflow.sdk.product.WorkflowFileExecution
-	36,  // 56: matrixflow.sdk.product.WorkflowImportContextEnvelope.import_context:type_name -> matrixflow.sdk.product.WorkflowImportContext
-	36,  // 57: matrixflow.sdk.product.WorkflowImportFileListEnvelope.import_context:type_name -> matrixflow.sdk.product.WorkflowImportContext
-	42,  // 58: matrixflow.sdk.product.WorkflowImportFileListEnvelope.files:type_name -> matrixflow.sdk.product.WorkflowImportFile
-	38,  // 59: matrixflow.sdk.product.WorkflowWorkerTaskCreateEnvelope.task:type_name -> matrixflow.sdk.product.WorkflowWorkerTaskCreateRequest
-	40,  // 60: matrixflow.sdk.product.WorkflowWorkerTaskEnvelope.task:type_name -> matrixflow.sdk.product.WorkflowWorkerTask
-	44,  // 61: matrixflow.sdk.product.WorkflowExecutionNodeDetailEnvelope.node:type_name -> matrixflow.sdk.product.WorkflowExecutionNodeDetail
-	45,  // 62: matrixflow.sdk.product.WorkflowExecutionNodeDetailEnvelope.run:type_name -> matrixflow.sdk.product.WorkflowExecutionNodeRun
-	113, // 63: matrixflow.sdk.product.WorkflowExecutionNodeRun.runtime_input:type_name -> google.protobuf.Value
-	113, // 64: matrixflow.sdk.product.WorkflowExecutionNodeRun.runtime_output:type_name -> google.protobuf.Value
-	113, // 65: matrixflow.sdk.product.WorkflowExecutionNodeRun.runtime_vars:type_name -> google.protobuf.Value
-	113, // 66: matrixflow.sdk.product.WorkflowExecutionNodeRun.config:type_name -> google.protobuf.Value
-	106, // 67: matrixflow.sdk.product.WorkflowExecutionNodeRun.metrics:type_name -> matrixflow.sdk.product.WorkflowExecutionNodeRun.MetricsEntry
-	46,  // 68: matrixflow.sdk.product.WorkflowExecutionNodeRun.developer_logs:type_name -> matrixflow.sdk.product.DeveloperLogs
-	48,  // 69: matrixflow.sdk.product.WorkflowRerunPlanEnvelope.plan:type_name -> matrixflow.sdk.product.WorkflowRerunPlan
-	111, // 70: matrixflow.sdk.product.WorkflowRerunPlan.overrideable_config_schema:type_name -> google.protobuf.Struct
-	107, // 71: matrixflow.sdk.product.WorkflowRerunPlan.current_config:type_name -> matrixflow.sdk.product.WorkflowRerunPlan.CurrentConfigEntry
-	49,  // 72: matrixflow.sdk.product.WorkflowRerunPlan.affected_downstream_nodes:type_name -> matrixflow.sdk.product.WorkflowRerunAffectedNode
-	50,  // 73: matrixflow.sdk.product.WorkflowRerunPlan.validation:type_name -> matrixflow.sdk.product.WorkflowRerunPlanValidation
-	51,  // 74: matrixflow.sdk.product.WorkflowRerunPlan.candidates:type_name -> matrixflow.sdk.product.WorkflowRerunNodeExecutionCandidate
-	54,  // 75: matrixflow.sdk.product.WorkflowRerunEnvelope.rerun:type_name -> matrixflow.sdk.product.WorkflowRerunBranch
-	54,  // 76: matrixflow.sdk.product.WorkflowRerunBranchListEnvelope.reruns:type_name -> matrixflow.sdk.product.WorkflowRerunBranch
-	55,  // 77: matrixflow.sdk.product.CustomOperatorListEnvelope.items:type_name -> matrixflow.sdk.product.CustomOperator
-	60,  // 78: matrixflow.sdk.product.CustomOperatorTestEnvelope.test_run:type_name -> matrixflow.sdk.product.CustomOperatorTestResult
-	43,  // 79: matrixflow.sdk.product.CustomOperatorTestResult.node_detail:type_name -> matrixflow.sdk.product.WorkflowExecutionNodeDetailEnvelope
-	113, // 80: matrixflow.sdk.product.CustomOperatorTestResult.runtime_input:type_name -> google.protobuf.Value
-	113, // 81: matrixflow.sdk.product.CustomOperatorTestResult.runtime_output:type_name -> google.protobuf.Value
-	46,  // 82: matrixflow.sdk.product.CustomOperatorTestResult.developer_logs:type_name -> matrixflow.sdk.product.DeveloperLogs
-	62,  // 83: matrixflow.sdk.product.WorkflowTemplateList.templates:type_name -> matrixflow.sdk.product.WorkflowTemplate
-	112, // 84: matrixflow.sdk.product.WorkflowTemplate.created_at:type_name -> google.protobuf.Timestamp
-	112, // 85: matrixflow.sdk.product.WorkflowTemplate.updated_at:type_name -> google.protobuf.Timestamp
-	111, // 86: matrixflow.sdk.product.WorkflowTemplate.workflow:type_name -> google.protobuf.Struct
-	111, // 87: matrixflow.sdk.product.LineageTopologyNode.metrics:type_name -> google.protobuf.Struct
-	113, // 88: matrixflow.sdk.product.LineageNodeRunDetail.config:type_name -> google.protobuf.Value
-	113, // 89: matrixflow.sdk.product.LineageNodeRunDetail.runtime_input:type_name -> google.protobuf.Value
-	113, // 90: matrixflow.sdk.product.LineageNodeRunDetail.runtime_vars:type_name -> google.protobuf.Value
-	113, // 91: matrixflow.sdk.product.LineageNodeRunDetail.runtime_output:type_name -> google.protobuf.Value
-	108, // 92: matrixflow.sdk.product.LineageArtifactOverview.selection_metadata:type_name -> matrixflow.sdk.product.LineageArtifactOverview.SelectionMetadataEntry
-	68,  // 93: matrixflow.sdk.product.LineageArtifactOverview.case_candidates:type_name -> matrixflow.sdk.product.LineageArtifactCaseCandidate
-	113, // 94: matrixflow.sdk.product.LineageWorkflowInvocation.input:type_name -> google.protobuf.Value
-	113, // 95: matrixflow.sdk.product.LineageWorkflowInvocation.vars:type_name -> google.protobuf.Value
-	65,  // 96: matrixflow.sdk.product.LineageArtifactTopologyOverview.nodes:type_name -> matrixflow.sdk.product.LineageTopologyNode
-	66,  // 97: matrixflow.sdk.product.LineageArtifactTopologyOverview.edges:type_name -> matrixflow.sdk.product.LineageTopologyEdge
-	69,  // 98: matrixflow.sdk.product.LineageOverview.artifact:type_name -> matrixflow.sdk.product.LineageArtifactOverview
-	64,  // 99: matrixflow.sdk.product.LineageOverview.workflow:type_name -> matrixflow.sdk.product.LineageWorkflowOverview
-	70,  // 100: matrixflow.sdk.product.LineageOverview.workflow_invocation:type_name -> matrixflow.sdk.product.LineageWorkflowInvocation
-	71,  // 101: matrixflow.sdk.product.LineageOverview.topology:type_name -> matrixflow.sdk.product.LineageArtifactTopologyOverview
-	72,  // 102: matrixflow.sdk.product.LineageOverview.entry:type_name -> matrixflow.sdk.product.LineageEntry
-	64,  // 103: matrixflow.sdk.product.LineageArtifactNode.workflow:type_name -> matrixflow.sdk.product.LineageWorkflowOverview
-	74,  // 104: matrixflow.sdk.product.LineageArtifactNode.node:type_name -> matrixflow.sdk.product.LineageArtifactNodeSnapshot
-	67,  // 105: matrixflow.sdk.product.LineageArtifactNode.run:type_name -> matrixflow.sdk.product.LineageNodeRunDetail
-	113, // 106: matrixflow.sdk.product.LineageOutputBlocks.blocks:type_name -> google.protobuf.Value
-	113, // 107: matrixflow.sdk.product.LineageBlockRevisions.revisions:type_name -> google.protobuf.Value
-	113, // 108: matrixflow.sdk.product.LineageBlockRevision.revision:type_name -> google.protobuf.Value
-	82,  // 109: matrixflow.sdk.product.WorkitemCatalogList.items:type_name -> matrixflow.sdk.product.WorkitemCatalogItem
-	111, // 110: matrixflow.sdk.product.WorkitemCatalogDetail.item:type_name -> google.protobuf.Struct
-	85,  // 111: matrixflow.sdk.product.WorkitemAPIServiceEnvelope.service:type_name -> matrixflow.sdk.product.WorkitemAPIService
-	86,  // 112: matrixflow.sdk.product.WorkitemAPIService.invoke:type_name -> matrixflow.sdk.product.WorkitemAPIServiceInvokeInfo
-	111, // 113: matrixflow.sdk.product.WorkitemAPIService.deployment:type_name -> google.protobuf.Struct
-	111, // 114: matrixflow.sdk.product.WorkitemAPIServiceInvokeInfo.body_example:type_name -> google.protobuf.Struct
-	88,  // 115: matrixflow.sdk.product.WorkitemAPIServiceInvokeEnvelope.result:type_name -> matrixflow.sdk.product.WorkitemAPIServiceInvokeResult
-	113, // 116: matrixflow.sdk.product.WorkitemAPIServiceInvokeResult.result:type_name -> google.protobuf.Value
-	2,   // 117: matrixflow.sdk.product.WorkflowHistoryEntry.candidate_ref:type_name -> matrixflow.sdk.product.WorkflowCandidateRef
-	6,   // 118: matrixflow.sdk.product.WorkflowHistoryEntry.candidate:type_name -> matrixflow.sdk.product.WorkflowCandidateBundle
-	89,  // 119: matrixflow.sdk.product.WorkflowHistoryPage.items:type_name -> matrixflow.sdk.product.WorkflowHistoryEntry
-	10,  // 120: matrixflow.sdk.product.WorkflowHistoryPage.current:type_name -> matrixflow.sdk.product.WorkflowCandidateAcceptance
-	92,  // 121: matrixflow.sdk.product.WorkflowHistoryPage.saved_workflow:type_name -> matrixflow.sdk.product.WorkflowRuntimeFormRevisionRef
-	2,   // 122: matrixflow.sdk.product.WorkflowHistoryRestoreRequest.candidate_ref:type_name -> matrixflow.sdk.product.WorkflowCandidateRef
-	2,   // 123: matrixflow.sdk.product.WorkflowHistoryRestoreRequest.parent_ref:type_name -> matrixflow.sdk.product.WorkflowCandidateRef
-	2,   // 124: matrixflow.sdk.product.WorkflowRuntimeFormRevisionRef.candidate_ref:type_name -> matrixflow.sdk.product.WorkflowCandidateRef
-	92,  // 125: matrixflow.sdk.product.WorkflowRuntimeValues.runtime_form_revision_ref:type_name -> matrixflow.sdk.product.WorkflowRuntimeFormRevisionRef
-	111, // 126: matrixflow.sdk.product.WorkflowRuntimeValues.runtime_fields:type_name -> google.protobuf.Struct
-	111, // 127: matrixflow.sdk.product.WorkflowRuntimeValues.before_values:type_name -> google.protobuf.Struct
-	111, // 128: matrixflow.sdk.product.WorkflowRuntimeValues.submitted_values:type_name -> google.protobuf.Struct
-	2,   // 129: matrixflow.sdk.product.WorkflowRuntimeValues.restored_from:type_name -> matrixflow.sdk.product.WorkflowCandidateRef
-	94,  // 130: matrixflow.sdk.product.WorkflowCandidateSubmitRequest.scope:type_name -> matrixflow.sdk.product.WorkflowAuthoringScope
-	5,   // 131: matrixflow.sdk.product.WorkflowCandidateSubmitRequest.intent:type_name -> matrixflow.sdk.product.WorkflowCandidateIntent
-	111, // 132: matrixflow.sdk.product.WorkflowCandidateSubmitRequest.test_result:type_name -> google.protobuf.Struct
-	109, // 133: matrixflow.sdk.product.WorkflowCandidateSubmitRequest.project_files:type_name -> matrixflow.sdk.product.WorkflowCandidateSubmitRequest.ProjectFilesEntry
-	111, // 134: matrixflow.sdk.product.WorkflowScratchObservation.volumes:type_name -> google.protobuf.Struct
-	111, // 135: matrixflow.sdk.product.WorkflowScratchObservation.tables:type_name -> google.protobuf.Struct
-	113, // 136: matrixflow.sdk.product.WorkflowCandidateTestRequest.request:type_name -> google.protobuf.Value
-	96,  // 137: matrixflow.sdk.product.WorkflowCandidateTestRequest.scratch:type_name -> matrixflow.sdk.product.WorkflowScratchScope
-	113, // 138: matrixflow.sdk.product.WorkflowCandidateTestRequest.workflow:type_name -> google.protobuf.Value
-	113, // 139: matrixflow.sdk.product.WorkflowCandidateTestRequest.runtime_fields:type_name -> google.protobuf.Value
-	113, // 140: matrixflow.sdk.product.WorkflowCandidateTestRequest.custom_operators:type_name -> google.protobuf.Value
-	110, // 141: matrixflow.sdk.product.WorkflowCandidateTestRequest.project_files:type_name -> matrixflow.sdk.product.WorkflowCandidateTestRequest.ProjectFilesEntry
-	113, // 142: matrixflow.sdk.product.WorkflowCandidateTestReport.result:type_name -> google.protobuf.Value
-	111, // 143: matrixflow.sdk.product.WorkflowCandidateTestReport.execution_coverage:type_name -> google.protobuf.Struct
-	101, // 144: matrixflow.sdk.product.WorkflowCandidateTestReport.workitems:type_name -> matrixflow.sdk.product.WorkflowCandidateTestWorkItem
-	111, // 145: matrixflow.sdk.product.WorkflowCandidateTestReport.scratch:type_name -> google.protobuf.Struct
-	111, // 146: matrixflow.sdk.product.WorkflowCandidateTestReport.verification:type_name -> google.protobuf.Struct
-	111, // 147: matrixflow.sdk.product.WorkflowCandidateTestReport.fault:type_name -> google.protobuf.Struct
-	103, // 148: matrixflow.sdk.product.WorkflowVersionList.items:type_name -> matrixflow.sdk.product.WorkflowVersion
-	113, // 149: matrixflow.sdk.product.WorkflowExecutionNodeRun.MetricsEntry.value:type_name -> google.protobuf.Value
-	113, // 150: matrixflow.sdk.product.WorkflowRerunPlan.CurrentConfigEntry.value:type_name -> google.protobuf.Value
-	151, // [151:151] is the sub-list for method output_type
-	151, // [151:151] is the sub-list for method input_type
-	151, // [151:151] is the sub-list for extension type_name
-	151, // [151:151] is the sub-list for extension extendee
-	0,   // [0:151] is the sub-list for field type_name
+	29,  // 38: matrixflow.sdk.product.WorkflowExecutionListEnvelope.executions:type_name -> matrixflow.sdk.product.WorkflowExecutionListItem
+	28,  // 39: matrixflow.sdk.product.EmbeddingUpdateProgress.text:type_name -> matrixflow.sdk.product.EmbeddingSegmentProgress
+	28,  // 40: matrixflow.sdk.product.EmbeddingUpdateProgress.image:type_name -> matrixflow.sdk.product.EmbeddingSegmentProgress
+	114, // 41: matrixflow.sdk.product.WorkflowExecutionListItem.started_at:type_name -> google.protobuf.Timestamp
+	114, // 42: matrixflow.sdk.product.WorkflowExecutionListItem.ended_at:type_name -> google.protobuf.Timestamp
+	114, // 43: matrixflow.sdk.product.WorkflowExecutionListItem.created_at:type_name -> google.protobuf.Timestamp
+	114, // 44: matrixflow.sdk.product.WorkflowExecutionListItem.updated_at:type_name -> google.protobuf.Timestamp
+	27,  // 45: matrixflow.sdk.product.WorkflowExecutionListItem.embedding_update_progress:type_name -> matrixflow.sdk.product.EmbeddingUpdateProgress
+	31,  // 46: matrixflow.sdk.product.WorkflowExecutionEnvelope.execution:type_name -> matrixflow.sdk.product.WorkflowExecutionDetail
+	113, // 47: matrixflow.sdk.product.WorkflowExecutionDetail.input_payload:type_name -> google.protobuf.Struct
+	113, // 48: matrixflow.sdk.product.WorkflowExecutionDetail.vars_payload:type_name -> google.protobuf.Struct
+	114, // 49: matrixflow.sdk.product.WorkflowExecutionDetail.started_at:type_name -> google.protobuf.Timestamp
+	114, // 50: matrixflow.sdk.product.WorkflowExecutionDetail.ended_at:type_name -> google.protobuf.Timestamp
+	114, // 51: matrixflow.sdk.product.WorkflowExecutionDetail.created_at:type_name -> google.protobuf.Timestamp
+	114, // 52: matrixflow.sdk.product.WorkflowExecutionDetail.updated_at:type_name -> google.protobuf.Timestamp
+	27,  // 53: matrixflow.sdk.product.WorkflowExecutionDetail.embedding_update_progress:type_name -> matrixflow.sdk.product.EmbeddingUpdateProgress
+	33,  // 54: matrixflow.sdk.product.WorkflowExecutionResultEnvelope.result:type_name -> matrixflow.sdk.product.WorkflowExecutionResultDetail
+	113, // 55: matrixflow.sdk.product.WorkflowExecutionResultDetail.rerun_context:type_name -> google.protobuf.Struct
+	113, // 56: matrixflow.sdk.product.WorkflowExecutionResultDetail.trace:type_name -> google.protobuf.Struct
+	34,  // 57: matrixflow.sdk.product.WorkflowExecutionResultDetail.node_states:type_name -> matrixflow.sdk.product.WorkflowExecutionNodeState
+	113, // 58: matrixflow.sdk.product.WorkflowExecutionResultDetail.job_summary:type_name -> google.protobuf.Struct
+	36,  // 59: matrixflow.sdk.product.WorkflowFileExecutionList.executions:type_name -> matrixflow.sdk.product.WorkflowFileExecution
+	38,  // 60: matrixflow.sdk.product.WorkflowImportContextEnvelope.import_context:type_name -> matrixflow.sdk.product.WorkflowImportContext
+	38,  // 61: matrixflow.sdk.product.WorkflowImportFileListEnvelope.import_context:type_name -> matrixflow.sdk.product.WorkflowImportContext
+	44,  // 62: matrixflow.sdk.product.WorkflowImportFileListEnvelope.files:type_name -> matrixflow.sdk.product.WorkflowImportFile
+	40,  // 63: matrixflow.sdk.product.WorkflowWorkerTaskCreateEnvelope.task:type_name -> matrixflow.sdk.product.WorkflowWorkerTaskCreateRequest
+	42,  // 64: matrixflow.sdk.product.WorkflowWorkerTaskEnvelope.task:type_name -> matrixflow.sdk.product.WorkflowWorkerTask
+	46,  // 65: matrixflow.sdk.product.WorkflowExecutionNodeDetailEnvelope.node:type_name -> matrixflow.sdk.product.WorkflowExecutionNodeDetail
+	47,  // 66: matrixflow.sdk.product.WorkflowExecutionNodeDetailEnvelope.run:type_name -> matrixflow.sdk.product.WorkflowExecutionNodeRun
+	115, // 67: matrixflow.sdk.product.WorkflowExecutionNodeRun.runtime_input:type_name -> google.protobuf.Value
+	115, // 68: matrixflow.sdk.product.WorkflowExecutionNodeRun.runtime_output:type_name -> google.protobuf.Value
+	115, // 69: matrixflow.sdk.product.WorkflowExecutionNodeRun.runtime_vars:type_name -> google.protobuf.Value
+	115, // 70: matrixflow.sdk.product.WorkflowExecutionNodeRun.config:type_name -> google.protobuf.Value
+	108, // 71: matrixflow.sdk.product.WorkflowExecutionNodeRun.metrics:type_name -> matrixflow.sdk.product.WorkflowExecutionNodeRun.MetricsEntry
+	48,  // 72: matrixflow.sdk.product.WorkflowExecutionNodeRun.developer_logs:type_name -> matrixflow.sdk.product.DeveloperLogs
+	50,  // 73: matrixflow.sdk.product.WorkflowRerunPlanEnvelope.plan:type_name -> matrixflow.sdk.product.WorkflowRerunPlan
+	113, // 74: matrixflow.sdk.product.WorkflowRerunPlan.overrideable_config_schema:type_name -> google.protobuf.Struct
+	109, // 75: matrixflow.sdk.product.WorkflowRerunPlan.current_config:type_name -> matrixflow.sdk.product.WorkflowRerunPlan.CurrentConfigEntry
+	51,  // 76: matrixflow.sdk.product.WorkflowRerunPlan.affected_downstream_nodes:type_name -> matrixflow.sdk.product.WorkflowRerunAffectedNode
+	52,  // 77: matrixflow.sdk.product.WorkflowRerunPlan.validation:type_name -> matrixflow.sdk.product.WorkflowRerunPlanValidation
+	53,  // 78: matrixflow.sdk.product.WorkflowRerunPlan.candidates:type_name -> matrixflow.sdk.product.WorkflowRerunNodeExecutionCandidate
+	56,  // 79: matrixflow.sdk.product.WorkflowRerunEnvelope.rerun:type_name -> matrixflow.sdk.product.WorkflowRerunBranch
+	56,  // 80: matrixflow.sdk.product.WorkflowRerunBranchListEnvelope.reruns:type_name -> matrixflow.sdk.product.WorkflowRerunBranch
+	57,  // 81: matrixflow.sdk.product.CustomOperatorListEnvelope.items:type_name -> matrixflow.sdk.product.CustomOperator
+	62,  // 82: matrixflow.sdk.product.CustomOperatorTestEnvelope.test_run:type_name -> matrixflow.sdk.product.CustomOperatorTestResult
+	45,  // 83: matrixflow.sdk.product.CustomOperatorTestResult.node_detail:type_name -> matrixflow.sdk.product.WorkflowExecutionNodeDetailEnvelope
+	115, // 84: matrixflow.sdk.product.CustomOperatorTestResult.runtime_input:type_name -> google.protobuf.Value
+	115, // 85: matrixflow.sdk.product.CustomOperatorTestResult.runtime_output:type_name -> google.protobuf.Value
+	48,  // 86: matrixflow.sdk.product.CustomOperatorTestResult.developer_logs:type_name -> matrixflow.sdk.product.DeveloperLogs
+	64,  // 87: matrixflow.sdk.product.WorkflowTemplateList.templates:type_name -> matrixflow.sdk.product.WorkflowTemplate
+	114, // 88: matrixflow.sdk.product.WorkflowTemplate.created_at:type_name -> google.protobuf.Timestamp
+	114, // 89: matrixflow.sdk.product.WorkflowTemplate.updated_at:type_name -> google.protobuf.Timestamp
+	113, // 90: matrixflow.sdk.product.WorkflowTemplate.workflow:type_name -> google.protobuf.Struct
+	113, // 91: matrixflow.sdk.product.LineageTopologyNode.metrics:type_name -> google.protobuf.Struct
+	115, // 92: matrixflow.sdk.product.LineageNodeRunDetail.config:type_name -> google.protobuf.Value
+	115, // 93: matrixflow.sdk.product.LineageNodeRunDetail.runtime_input:type_name -> google.protobuf.Value
+	115, // 94: matrixflow.sdk.product.LineageNodeRunDetail.runtime_vars:type_name -> google.protobuf.Value
+	115, // 95: matrixflow.sdk.product.LineageNodeRunDetail.runtime_output:type_name -> google.protobuf.Value
+	110, // 96: matrixflow.sdk.product.LineageArtifactOverview.selection_metadata:type_name -> matrixflow.sdk.product.LineageArtifactOverview.SelectionMetadataEntry
+	70,  // 97: matrixflow.sdk.product.LineageArtifactOverview.case_candidates:type_name -> matrixflow.sdk.product.LineageArtifactCaseCandidate
+	115, // 98: matrixflow.sdk.product.LineageWorkflowInvocation.input:type_name -> google.protobuf.Value
+	115, // 99: matrixflow.sdk.product.LineageWorkflowInvocation.vars:type_name -> google.protobuf.Value
+	67,  // 100: matrixflow.sdk.product.LineageArtifactTopologyOverview.nodes:type_name -> matrixflow.sdk.product.LineageTopologyNode
+	68,  // 101: matrixflow.sdk.product.LineageArtifactTopologyOverview.edges:type_name -> matrixflow.sdk.product.LineageTopologyEdge
+	71,  // 102: matrixflow.sdk.product.LineageOverview.artifact:type_name -> matrixflow.sdk.product.LineageArtifactOverview
+	66,  // 103: matrixflow.sdk.product.LineageOverview.workflow:type_name -> matrixflow.sdk.product.LineageWorkflowOverview
+	72,  // 104: matrixflow.sdk.product.LineageOverview.workflow_invocation:type_name -> matrixflow.sdk.product.LineageWorkflowInvocation
+	73,  // 105: matrixflow.sdk.product.LineageOverview.topology:type_name -> matrixflow.sdk.product.LineageArtifactTopologyOverview
+	74,  // 106: matrixflow.sdk.product.LineageOverview.entry:type_name -> matrixflow.sdk.product.LineageEntry
+	66,  // 107: matrixflow.sdk.product.LineageArtifactNode.workflow:type_name -> matrixflow.sdk.product.LineageWorkflowOverview
+	76,  // 108: matrixflow.sdk.product.LineageArtifactNode.node:type_name -> matrixflow.sdk.product.LineageArtifactNodeSnapshot
+	69,  // 109: matrixflow.sdk.product.LineageArtifactNode.run:type_name -> matrixflow.sdk.product.LineageNodeRunDetail
+	115, // 110: matrixflow.sdk.product.LineageOutputBlocks.blocks:type_name -> google.protobuf.Value
+	115, // 111: matrixflow.sdk.product.LineageBlockRevisions.revisions:type_name -> google.protobuf.Value
+	115, // 112: matrixflow.sdk.product.LineageBlockRevision.revision:type_name -> google.protobuf.Value
+	84,  // 113: matrixflow.sdk.product.WorkitemCatalogList.items:type_name -> matrixflow.sdk.product.WorkitemCatalogItem
+	113, // 114: matrixflow.sdk.product.WorkitemCatalogDetail.item:type_name -> google.protobuf.Struct
+	87,  // 115: matrixflow.sdk.product.WorkitemAPIServiceEnvelope.service:type_name -> matrixflow.sdk.product.WorkitemAPIService
+	88,  // 116: matrixflow.sdk.product.WorkitemAPIService.invoke:type_name -> matrixflow.sdk.product.WorkitemAPIServiceInvokeInfo
+	113, // 117: matrixflow.sdk.product.WorkitemAPIService.deployment:type_name -> google.protobuf.Struct
+	113, // 118: matrixflow.sdk.product.WorkitemAPIServiceInvokeInfo.body_example:type_name -> google.protobuf.Struct
+	90,  // 119: matrixflow.sdk.product.WorkitemAPIServiceInvokeEnvelope.result:type_name -> matrixflow.sdk.product.WorkitemAPIServiceInvokeResult
+	115, // 120: matrixflow.sdk.product.WorkitemAPIServiceInvokeResult.result:type_name -> google.protobuf.Value
+	2,   // 121: matrixflow.sdk.product.WorkflowHistoryEntry.candidate_ref:type_name -> matrixflow.sdk.product.WorkflowCandidateRef
+	6,   // 122: matrixflow.sdk.product.WorkflowHistoryEntry.candidate:type_name -> matrixflow.sdk.product.WorkflowCandidateBundle
+	91,  // 123: matrixflow.sdk.product.WorkflowHistoryPage.items:type_name -> matrixflow.sdk.product.WorkflowHistoryEntry
+	10,  // 124: matrixflow.sdk.product.WorkflowHistoryPage.current:type_name -> matrixflow.sdk.product.WorkflowCandidateAcceptance
+	94,  // 125: matrixflow.sdk.product.WorkflowHistoryPage.saved_workflow:type_name -> matrixflow.sdk.product.WorkflowRuntimeFormRevisionRef
+	2,   // 126: matrixflow.sdk.product.WorkflowHistoryRestoreRequest.candidate_ref:type_name -> matrixflow.sdk.product.WorkflowCandidateRef
+	2,   // 127: matrixflow.sdk.product.WorkflowHistoryRestoreRequest.parent_ref:type_name -> matrixflow.sdk.product.WorkflowCandidateRef
+	2,   // 128: matrixflow.sdk.product.WorkflowRuntimeFormRevisionRef.candidate_ref:type_name -> matrixflow.sdk.product.WorkflowCandidateRef
+	94,  // 129: matrixflow.sdk.product.WorkflowRuntimeValues.runtime_form_revision_ref:type_name -> matrixflow.sdk.product.WorkflowRuntimeFormRevisionRef
+	113, // 130: matrixflow.sdk.product.WorkflowRuntimeValues.runtime_fields:type_name -> google.protobuf.Struct
+	113, // 131: matrixflow.sdk.product.WorkflowRuntimeValues.before_values:type_name -> google.protobuf.Struct
+	113, // 132: matrixflow.sdk.product.WorkflowRuntimeValues.submitted_values:type_name -> google.protobuf.Struct
+	2,   // 133: matrixflow.sdk.product.WorkflowRuntimeValues.restored_from:type_name -> matrixflow.sdk.product.WorkflowCandidateRef
+	96,  // 134: matrixflow.sdk.product.WorkflowCandidateSubmitRequest.scope:type_name -> matrixflow.sdk.product.WorkflowAuthoringScope
+	5,   // 135: matrixflow.sdk.product.WorkflowCandidateSubmitRequest.intent:type_name -> matrixflow.sdk.product.WorkflowCandidateIntent
+	113, // 136: matrixflow.sdk.product.WorkflowCandidateSubmitRequest.test_result:type_name -> google.protobuf.Struct
+	111, // 137: matrixflow.sdk.product.WorkflowCandidateSubmitRequest.project_files:type_name -> matrixflow.sdk.product.WorkflowCandidateSubmitRequest.ProjectFilesEntry
+	113, // 138: matrixflow.sdk.product.WorkflowScratchObservation.volumes:type_name -> google.protobuf.Struct
+	113, // 139: matrixflow.sdk.product.WorkflowScratchObservation.tables:type_name -> google.protobuf.Struct
+	115, // 140: matrixflow.sdk.product.WorkflowCandidateTestRequest.request:type_name -> google.protobuf.Value
+	98,  // 141: matrixflow.sdk.product.WorkflowCandidateTestRequest.scratch:type_name -> matrixflow.sdk.product.WorkflowScratchScope
+	115, // 142: matrixflow.sdk.product.WorkflowCandidateTestRequest.workflow:type_name -> google.protobuf.Value
+	115, // 143: matrixflow.sdk.product.WorkflowCandidateTestRequest.runtime_fields:type_name -> google.protobuf.Value
+	115, // 144: matrixflow.sdk.product.WorkflowCandidateTestRequest.custom_operators:type_name -> google.protobuf.Value
+	112, // 145: matrixflow.sdk.product.WorkflowCandidateTestRequest.project_files:type_name -> matrixflow.sdk.product.WorkflowCandidateTestRequest.ProjectFilesEntry
+	115, // 146: matrixflow.sdk.product.WorkflowCandidateTestReport.result:type_name -> google.protobuf.Value
+	113, // 147: matrixflow.sdk.product.WorkflowCandidateTestReport.execution_coverage:type_name -> google.protobuf.Struct
+	103, // 148: matrixflow.sdk.product.WorkflowCandidateTestReport.workitems:type_name -> matrixflow.sdk.product.WorkflowCandidateTestWorkItem
+	113, // 149: matrixflow.sdk.product.WorkflowCandidateTestReport.scratch:type_name -> google.protobuf.Struct
+	113, // 150: matrixflow.sdk.product.WorkflowCandidateTestReport.verification:type_name -> google.protobuf.Struct
+	113, // 151: matrixflow.sdk.product.WorkflowCandidateTestReport.fault:type_name -> google.protobuf.Struct
+	105, // 152: matrixflow.sdk.product.WorkflowVersionList.items:type_name -> matrixflow.sdk.product.WorkflowVersion
+	115, // 153: matrixflow.sdk.product.WorkflowExecutionNodeRun.MetricsEntry.value:type_name -> google.protobuf.Value
+	115, // 154: matrixflow.sdk.product.WorkflowRerunPlan.CurrentConfigEntry.value:type_name -> google.protobuf.Value
+	155, // [155:155] is the sub-list for method output_type
+	155, // [155:155] is the sub-list for method input_type
+	155, // [155:155] is the sub-list for extension type_name
+	155, // [155:155] is the sub-list for extension extendee
+	0,   // [0:155] is the sub-list for field type_name
 }
 
 func init() { file_product_workflow_proto_init() }
@@ -10936,7 +11080,7 @@ func file_product_workflow_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_product_workflow_proto_rawDesc), len(file_product_workflow_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   111,
+			NumMessages:   113,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

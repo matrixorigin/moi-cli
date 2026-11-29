@@ -426,6 +426,10 @@ type ImportTaskUpdateSpec struct {
 	LoadModeConfig   map[string]any
 	FileFilterConfig map[string]any
 	URIs             []string
+	// These fields opt into saving and running an edited connector definition.
+	StructuredLoadConfig  map[string]any
+	ExpectedConfigVersion string
+	ReplaceExistingTarget bool
 }
 
 // SourceConfig returns the product source_config for a file import task.
@@ -476,6 +480,13 @@ func (s ImportTaskUpdateSpec) Updates() (map[string]any, error) {
 			return nil, ErrURLRequired
 		}
 		updates["uris"] = s.URIs
+	}
+	if s.StructuredLoadConfig != nil {
+		updates["structured_load_config"] = s.StructuredLoadConfig
+		updates["expected_config_version"] = s.ExpectedConfigVersion
+		if s.ReplaceExistingTarget {
+			updates["replace_existing_target"] = true
+		}
 	}
 	if len(updates) == 0 {
 		return nil, ErrSourceConfigRequired

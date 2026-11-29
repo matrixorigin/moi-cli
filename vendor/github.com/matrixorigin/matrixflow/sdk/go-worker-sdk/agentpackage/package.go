@@ -846,11 +846,11 @@ func InspectCustomTool(files map[string][]byte, dir string) (CustomToolSpec, err
 	manifestPath := CustomToolArtifactManifestPath(dir)
 	artifact, ok := files[artifactPath]
 	if !ok {
-		return CustomToolSpec{}, fmt.Errorf("%w: custom tool %s is missing built artifact %s; run core-cli agent build before load", ErrInvalidPackage, dir, artifactPath)
+		return CustomToolSpec{}, fmt.Errorf("%w: custom tool %s is missing built artifact %s", ErrInvalidPackage, dir, artifactPath)
 	}
 	manifestBody, ok := files[manifestPath]
 	if !ok {
-		return CustomToolSpec{}, fmt.Errorf("%w: custom tool %s is missing built artifact manifest %s; run core-cli agent build before load", ErrInvalidPackage, dir, manifestPath)
+		return CustomToolSpec{}, fmt.Errorf("%w: custom tool %s is missing built artifact manifest %s", ErrInvalidPackage, dir, manifestPath)
 	}
 	manifest, err := ParseCustomToolArtifactManifest(manifestBody)
 	if err != nil {

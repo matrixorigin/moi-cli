@@ -214,7 +214,9 @@ func main() {
 		fmt.Fprintf(os.Stderr, "Error: endpoint is required (use -endpoint or set in ~/.moi-cli.json)\n")
 		os.Exit(1)
 	}
-	machineCredentialCommand := command == "runtime-gateway" || (command == "system" && len(commandArgs) > 0 && (commandArgs[0] == "service-account-workspaces" || commandArgs[0] == "service-account-assignable-roles"))
+	machineCredentialCommand := command == "runtime-gateway" ||
+		(command == "system" && len(commandArgs) > 0 && (commandArgs[0] == "service-account-workspaces" || commandArgs[0] == "service-account-assignable-roles")) ||
+		(command == "dashboard" && len(commandArgs) > 0 && (commandArgs[0] == "get-public-data-dashboard" || commandArgs[0] == "get-public-data-dashboard-chart-result"))
 	if *apiKey == "" && !machineCredentialCommand {
 		fmt.Fprintf(os.Stderr, "Error: api-key is required (use -api-key or set in ~/.moi-cli.json)\n")
 		os.Exit(1)

@@ -566,8 +566,10 @@ type CatalogTreeNode struct {
 	TriggerBinding       *CatalogTreeTriggerBinding `protobuf:"bytes,12,opt,name=trigger_binding,json=triggerBinding,proto3" json:"trigger_binding,omitempty"`
 	Id                   *structpb.Value            `protobuf:"bytes,13,opt,name=id,proto3" json:"id,omitempty"`
 	AllowedActions       []string                   `protobuf:"bytes,14,rep,name=allowed_actions,json=allowedActions,proto3" json:"allowed_actions,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Set for views and external tables.
+	RelationType  string `protobuf:"bytes,15,opt,name=relation_type,proto3" json:"relation_type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CatalogTreeNode) Reset() {
@@ -689,6 +691,13 @@ func (x *CatalogTreeNode) GetAllowedActions() []string {
 		return x.AllowedActions
 	}
 	return nil
+}
+
+func (x *CatalogTreeNode) GetRelationType() string {
+	if x != nil {
+		return x.RelationType
+	}
+	return ""
 }
 
 type CatalogTreeResult struct {
@@ -1556,8 +1565,10 @@ type DatabaseChild struct {
 	DisplayName        string                 `protobuf:"bytes,14,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	DisplayDescription string                 `protobuf:"bytes,15,opt,name=display_description,json=displayDescription,proto3" json:"display_description,omitempty"`
 	AllowedActions     []string               `protobuf:"bytes,16,rep,name=allowed_actions,json=allowedActions,proto3" json:"allowed_actions,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Set for views and external tables.
+	RelationType  string `protobuf:"bytes,17,opt,name=relation_type,proto3" json:"relation_type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DatabaseChild) Reset() {
@@ -1700,6 +1711,13 @@ func (x *DatabaseChild) GetAllowedActions() []string {
 		return x.AllowedActions
 	}
 	return nil
+}
+
+func (x *DatabaseChild) GetRelationType() string {
+	if x != nil {
+		return x.RelationType
+	}
+	return ""
 }
 
 type DatabaseChildrenResult struct {
@@ -2271,20 +2289,23 @@ func (x *CatalogTableStatistic) GetMinValue() string {
 }
 
 type CatalogTableInfoResult struct {
-	state         protoimpl.MessageState   `protogen:"open.v1"`
-	Name          string                   `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Lines         int64                    `protobuf:"varint,2,opt,name=lines,proto3" json:"lines,omitempty"`
-	Size          int64                    `protobuf:"varint,3,opt,name=size,proto3" json:"size,omitempty"`
-	CreatedAt     int64                    `protobuf:"varint,4,opt,name=created_at,proto3" json:"created_at,omitempty"`
-	UpdatedAt     int64                    `protobuf:"varint,5,opt,name=updated_at,proto3" json:"updated_at,omitempty"`
-	CreatedBy     string                   `protobuf:"bytes,6,opt,name=created_by,proto3" json:"created_by,omitempty"`
-	Description   string                   `protobuf:"bytes,7,opt,name=description,proto3" json:"description,omitempty"`
-	Comment       string                   `protobuf:"bytes,8,opt,name=comment,proto3" json:"comment,omitempty"`
-	Columns       []*CatalogTableColumn    `protobuf:"bytes,9,rep,name=columns,proto3" json:"columns,omitempty"`
-	CreateSql     string                   `protobuf:"bytes,10,opt,name=create_sql,proto3" json:"create_sql,omitempty"`
-	Stats         []*CatalogTableStatistic `protobuf:"bytes,11,rep,name=stats,proto3" json:"stats,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state       protoimpl.MessageState   `protogen:"open.v1"`
+	Name        string                   `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Lines       int64                    `protobuf:"varint,2,opt,name=lines,proto3" json:"lines,omitempty"`
+	Size        int64                    `protobuf:"varint,3,opt,name=size,proto3" json:"size,omitempty"`
+	CreatedAt   int64                    `protobuf:"varint,4,opt,name=created_at,proto3" json:"created_at,omitempty"`
+	UpdatedAt   int64                    `protobuf:"varint,5,opt,name=updated_at,proto3" json:"updated_at,omitempty"`
+	CreatedBy   string                   `protobuf:"bytes,6,opt,name=created_by,proto3" json:"created_by,omitempty"`
+	Description string                   `protobuf:"bytes,7,opt,name=description,proto3" json:"description,omitempty"`
+	Comment     string                   `protobuf:"bytes,8,opt,name=comment,proto3" json:"comment,omitempty"`
+	Columns     []*CatalogTableColumn    `protobuf:"bytes,9,rep,name=columns,proto3" json:"columns,omitempty"`
+	CreateSql   string                   `protobuf:"bytes,10,opt,name=create_sql,proto3" json:"create_sql,omitempty"`
+	Stats       []*CatalogTableStatistic `protobuf:"bytes,11,rep,name=stats,proto3" json:"stats,omitempty"`
+	// Set for views and external tables.
+	RelationType   string                 `protobuf:"bytes,12,opt,name=relation_type,proto3" json:"relation_type,omitempty"`
+	ExternalSource *CatalogExternalSource `protobuf:"bytes,13,opt,name=external_source,proto3" json:"external_source,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *CatalogTableInfoResult) Reset() {
@@ -2390,6 +2411,20 @@ func (x *CatalogTableInfoResult) GetCreateSql() string {
 func (x *CatalogTableInfoResult) GetStats() []*CatalogTableStatistic {
 	if x != nil {
 		return x.Stats
+	}
+	return nil
+}
+
+func (x *CatalogTableInfoResult) GetRelationType() string {
+	if x != nil {
+		return x.RelationType
+	}
+	return ""
+}
+
+func (x *CatalogTableInfoResult) GetExternalSource() *CatalogExternalSource {
+	if x != nil {
+		return x.ExternalSource
 	}
 	return nil
 }
@@ -3211,6 +3246,66 @@ func (x *WorkspaceTableOverviewResult) GetTables() []*WorkspaceTableOverviewItem
 	return nil
 }
 
+type CatalogExternalSource struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Format        string                 `protobuf:"bytes,2,opt,name=format,proto3" json:"format,omitempty"`
+	Compression   string                 `protobuf:"bytes,3,opt,name=compression,proto3" json:"compression,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CatalogExternalSource) Reset() {
+	*x = CatalogExternalSource{}
+	mi := &file_product_catalog_common_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CatalogExternalSource) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CatalogExternalSource) ProtoMessage() {}
+
+func (x *CatalogExternalSource) ProtoReflect() protoreflect.Message {
+	mi := &file_product_catalog_common_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CatalogExternalSource.ProtoReflect.Descriptor instead.
+func (*CatalogExternalSource) Descriptor() ([]byte, []int) {
+	return file_product_catalog_common_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *CatalogExternalSource) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *CatalogExternalSource) GetFormat() string {
+	if x != nil {
+		return x.Format
+	}
+	return ""
+}
+
+func (x *CatalogExternalSource) GetCompression() string {
+	if x != nil {
+		return x.Compression
+	}
+	return ""
+}
+
 var File_product_catalog_common_proto protoreflect.FileDescriptor
 
 const file_product_catalog_common_proto_rawDesc = "" +
@@ -3250,7 +3345,7 @@ const file_product_catalog_common_proto_rawDesc = "" +
 	"\acolumns\x18\x01 \x03(\tR\acolumns\x12.\n" +
 	"\x04rows\x18\x02 \x03(\v2\x1a.google.protobuf.ListValueR\x04rows\"&\n" +
 	"\fHealthResult\x12\x16\n" +
-	"\x06status\x18\x01 \x01(\tR\x06status\"\xa9\x04\n" +
+	"\x06status\x18\x01 \x01(\tR\x06status\"\xcf\x04\n" +
 	"\x0fCatalogTreeNode\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12 \n" +
@@ -3265,7 +3360,8 @@ const file_product_catalog_common_proto_rawDesc = "" +
 	"\x13display_description\x18\v \x01(\tR\x12displayDescription\x12Z\n" +
 	"\x0ftrigger_binding\x18\f \x01(\v21.matrixflow.sdk.product.CatalogTreeTriggerBindingR\x0etriggerBinding\x12&\n" +
 	"\x02id\x18\r \x01(\v2\x16.google.protobuf.ValueR\x02id\x12'\n" +
-	"\x0fallowed_actions\x18\x0e \x03(\tR\x0eallowedActionsJ\x04\b\x01\x10\x02\"z\n" +
+	"\x0fallowed_actions\x18\x0e \x03(\tR\x0eallowedActions\x12$\n" +
+	"\rrelation_type\x18\x0f \x01(\tR\rrelation_typeJ\x04\b\x01\x10\x02\"z\n" +
 	"\x11CatalogTreeResult\x12;\n" +
 	"\x04tree\x18\x01 \x03(\v2'.matrixflow.sdk.product.CatalogTreeNodeR\x04tree\x12(\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\x0fnext_page_token\"\xc6\x01\n" +
@@ -3352,7 +3448,7 @@ const file_product_catalog_common_proto_rawDesc = "" +
 	"\fdisplay_name\x18\x04 \x01(\tR\vdisplayName\x12/\n" +
 	"\x13display_description\x18\x05 \x01(\tR\x12displayDescription\"V\n" +
 	"\x12DatabaseInfoResult\x12@\n" +
-	"\bdatabase\x18\x01 \x01(\v2$.matrixflow.sdk.product.DatabaseInfoR\bdatabase\"\xe7\x03\n" +
+	"\bdatabase\x18\x01 \x01(\v2$.matrixflow.sdk.product.DatabaseInfoR\bdatabase\"\x8d\x04\n" +
 	"\rDatabaseChild\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -3374,7 +3470,8 @@ const file_product_catalog_common_proto_rawDesc = "" +
 	"\x06is_sub\x18\r \x01(\bR\x05isSub\x12!\n" +
 	"\fdisplay_name\x18\x0e \x01(\tR\vdisplayName\x12/\n" +
 	"\x13display_description\x18\x0f \x01(\tR\x12displayDescription\x12'\n" +
-	"\x0fallowed_actions\x18\x10 \x03(\tR\x0eallowedActions\"}\n" +
+	"\x0fallowed_actions\x18\x10 \x03(\tR\x0eallowedActions\x12$\n" +
+	"\rrelation_type\x18\x11 \x01(\tR\rrelation_type\"}\n" +
 	"\x16DatabaseChildrenResult\x129\n" +
 	"\x04list\x18\x01 \x03(\v2%.matrixflow.sdk.product.DatabaseChildR\x04list\x12(\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\x0fnext_page_token\"\xb1\x01\n" +
@@ -3441,7 +3538,7 @@ const file_product_catalog_common_proto_rawDesc = "" +
 	"\tmin_value\x18\a \x01(\tR\tmin_valueB\b\n" +
 	"\x06_is_pkB\n" +
 	"\n" +
-	"\b_default\"\x9d\x03\n" +
+	"\b_default\"\x9c\x04\n" +
 	"\x16CatalogTableInfoResult\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05lines\x18\x02 \x01(\x03R\x05lines\x12\x12\n" +
@@ -3462,7 +3559,9 @@ const file_product_catalog_common_proto_rawDesc = "" +
 	"create_sql\x18\n" +
 	" \x01(\tR\n" +
 	"create_sql\x12C\n" +
-	"\x05stats\x18\v \x03(\v2-.matrixflow.sdk.product.CatalogTableStatisticR\x05stats\"e\n" +
+	"\x05stats\x18\v \x03(\v2-.matrixflow.sdk.product.CatalogTableStatisticR\x05stats\x12$\n" +
+	"\rrelation_type\x18\f \x01(\tR\rrelation_type\x12W\n" +
+	"\x0fexternal_source\x18\r \x01(\v2-.matrixflow.sdk.product.CatalogExternalSourceR\x0fexternal_source\"e\n" +
 	"\x1bCatalogMultiTableInfoResult\x12F\n" +
 	"\x06tables\x18\x01 \x03(\v2..matrixflow.sdk.product.CatalogTableInfoResultR\x06tables\"@\n" +
 	"\x16CatalogTableDataColumn\x12\x12\n" +
@@ -3526,7 +3625,11 @@ const file_product_catalog_common_proto_rawDesc = "" +
 	"table_name\x18\x02 \x01(\tR\ttableName\x12\x1b\n" +
 	"\tcol_names\x18\x03 \x03(\tR\bcolNames\"j\n" +
 	"\x1cWorkspaceTableOverviewResult\x12J\n" +
-	"\x06tables\x18\x01 \x03(\v22.matrixflow.sdk.product.WorkspaceTableOverviewItemR\x06tablesB/Z-github.com/matrixorigin/moi-go-sdk/v5/productb\x06proto3"
+	"\x06tables\x18\x01 \x03(\v22.matrixflow.sdk.product.WorkspaceTableOverviewItemR\x06tables\"e\n" +
+	"\x15CatalogExternalSource\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x16\n" +
+	"\x06format\x18\x02 \x01(\tR\x06format\x12 \n" +
+	"\vcompression\x18\x03 \x01(\tR\vcompressionB/Z-github.com/matrixorigin/moi-go-sdk/v5/productb\x06proto3"
 
 var (
 	file_product_catalog_common_proto_rawDescOnce sync.Once
@@ -3540,7 +3643,7 @@ func file_product_catalog_common_proto_rawDescGZIP() []byte {
 	return file_product_catalog_common_proto_rawDescData
 }
 
-var file_product_catalog_common_proto_msgTypes = make([]protoimpl.MessageInfo, 46)
+var file_product_catalog_common_proto_msgTypes = make([]protoimpl.MessageInfo, 47)
 var file_product_catalog_common_proto_goTypes = []any{
 	(*RefItem)(nil),                         // 0: matrixflow.sdk.product.RefItem
 	(*RefListResult)(nil),                   // 1: matrixflow.sdk.product.RefListResult
@@ -3588,16 +3691,17 @@ var file_product_catalog_common_proto_goTypes = []any{
 	(*WorkspaceTableColumnsRequest)(nil),    // 43: matrixflow.sdk.product.WorkspaceTableColumnsRequest
 	(*WorkspaceTableOverviewItem)(nil),      // 44: matrixflow.sdk.product.WorkspaceTableOverviewItem
 	(*WorkspaceTableOverviewResult)(nil),    // 45: matrixflow.sdk.product.WorkspaceTableOverviewResult
-	(*structpb.ListValue)(nil),              // 46: google.protobuf.ListValue
-	(*structpb.Value)(nil),                  // 47: google.protobuf.Value
+	(*CatalogExternalSource)(nil),           // 46: matrixflow.sdk.product.CatalogExternalSource
+	(*structpb.ListValue)(nil),              // 47: google.protobuf.ListValue
+	(*structpb.Value)(nil),                  // 48: google.protobuf.Value
 }
 var file_product_catalog_common_proto_depIdxs = []int32{
 	0,  // 0: matrixflow.sdk.product.RefListResult.list:type_name -> matrixflow.sdk.product.RefItem
 	3,  // 1: matrixflow.sdk.product.DataTagListResult.tag_list:type_name -> matrixflow.sdk.product.DataTag
-	46, // 2: matrixflow.sdk.product.CatalogNL2SQLRunResult.rows:type_name -> google.protobuf.ListValue
+	47, // 2: matrixflow.sdk.product.CatalogNL2SQLRunResult.rows:type_name -> google.protobuf.ListValue
 	10, // 3: matrixflow.sdk.product.CatalogTreeNode.node_list:type_name -> matrixflow.sdk.product.CatalogTreeNode
 	12, // 4: matrixflow.sdk.product.CatalogTreeNode.trigger_binding:type_name -> matrixflow.sdk.product.CatalogTreeTriggerBinding
-	47, // 5: matrixflow.sdk.product.CatalogTreeNode.id:type_name -> google.protobuf.Value
+	48, // 5: matrixflow.sdk.product.CatalogTreeNode.id:type_name -> google.protobuf.Value
 	10, // 6: matrixflow.sdk.product.CatalogTreeResult.tree:type_name -> matrixflow.sdk.product.CatalogTreeNode
 	13, // 7: matrixflow.sdk.product.CatalogListResult.list:type_name -> matrixflow.sdk.product.CatalogDTO
 	16, // 8: matrixflow.sdk.product.CatalogInfoResult.catalog:type_name -> matrixflow.sdk.product.CatalogInfo
@@ -3608,18 +3712,19 @@ var file_product_catalog_common_proto_depIdxs = []int32{
 	26, // 13: matrixflow.sdk.product.VolumeInfoResult.volume:type_name -> matrixflow.sdk.product.VolumeInfo
 	29, // 14: matrixflow.sdk.product.CatalogTableInfoResult.columns:type_name -> matrixflow.sdk.product.CatalogTableColumn
 	30, // 15: matrixflow.sdk.product.CatalogTableInfoResult.stats:type_name -> matrixflow.sdk.product.CatalogTableStatistic
-	31, // 16: matrixflow.sdk.product.CatalogMultiTableInfoResult.tables:type_name -> matrixflow.sdk.product.CatalogTableInfoResult
-	46, // 17: matrixflow.sdk.product.CatalogTableDataResult.data:type_name -> google.protobuf.ListValue
-	33, // 18: matrixflow.sdk.product.CatalogTableDataResult.columns:type_name -> matrixflow.sdk.product.CatalogTableDataColumn
-	35, // 19: matrixflow.sdk.product.CatalogTableOverviewResult.tables:type_name -> matrixflow.sdk.product.CatalogTableOverviewItem
-	37, // 20: matrixflow.sdk.product.DataDashboardTableSearchResult.items:type_name -> matrixflow.sdk.product.DataDashboardTableSearchItem
-	39, // 21: matrixflow.sdk.product.CatalogAllowedActionsResult.items:type_name -> matrixflow.sdk.product.CatalogResourceAllowedActions
-	44, // 22: matrixflow.sdk.product.WorkspaceTableOverviewResult.tables:type_name -> matrixflow.sdk.product.WorkspaceTableOverviewItem
-	23, // [23:23] is the sub-list for method output_type
-	23, // [23:23] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	46, // 16: matrixflow.sdk.product.CatalogTableInfoResult.external_source:type_name -> matrixflow.sdk.product.CatalogExternalSource
+	31, // 17: matrixflow.sdk.product.CatalogMultiTableInfoResult.tables:type_name -> matrixflow.sdk.product.CatalogTableInfoResult
+	47, // 18: matrixflow.sdk.product.CatalogTableDataResult.data:type_name -> google.protobuf.ListValue
+	33, // 19: matrixflow.sdk.product.CatalogTableDataResult.columns:type_name -> matrixflow.sdk.product.CatalogTableDataColumn
+	35, // 20: matrixflow.sdk.product.CatalogTableOverviewResult.tables:type_name -> matrixflow.sdk.product.CatalogTableOverviewItem
+	37, // 21: matrixflow.sdk.product.DataDashboardTableSearchResult.items:type_name -> matrixflow.sdk.product.DataDashboardTableSearchItem
+	39, // 22: matrixflow.sdk.product.CatalogAllowedActionsResult.items:type_name -> matrixflow.sdk.product.CatalogResourceAllowedActions
+	44, // 23: matrixflow.sdk.product.WorkspaceTableOverviewResult.tables:type_name -> matrixflow.sdk.product.WorkspaceTableOverviewItem
+	24, // [24:24] is the sub-list for method output_type
+	24, // [24:24] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_product_catalog_common_proto_init() }
@@ -3637,7 +3742,7 @@ func file_product_catalog_common_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_product_catalog_common_proto_rawDesc), len(file_product_catalog_common_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   46,
+			NumMessages:   47,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

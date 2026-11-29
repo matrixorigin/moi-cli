@@ -73,6 +73,24 @@ func (s *AccountService) CheckinStatus(ctx context.Context) (*ProductData, error
 	return result, err
 }
 
+// ListBillingAccounts reads the browser account's Billing Center accounts.
+func (s *AccountService) ListBillingAccounts(ctx context.Context) (*ProductData, error) {
+	result := &ProductData{}
+	err := s.client.do(ctx, http.MethodGet, "/billing/accounts/current", "", nil, result)
+	return result, err
+}
+
+// ListUsageAggregates reads grouped usage details for one Billing Center account.
+func (s *AccountService) ListUsageAggregates(ctx context.Context, accountID string, opts ...QueryOption) (*ProductData, error) {
+	escapedID, err := pathID(accountID)
+	if err != nil {
+		return nil, err
+	}
+	result := &ProductData{}
+	err = s.client.do(ctx, http.MethodGet, withQuery("/billing/accounts/"+escapedID+"/usage-aggregates", opts), "", nil, result)
+	return result, err
+}
+
 func (s *AccountService) RegistrationInvite(ctx context.Context) (*ProductData, error) {
 	result := &ProductData{}
 	err := s.client.do(ctx, http.MethodGet, "/user/me/registration-invite", "", nil, result)

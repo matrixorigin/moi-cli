@@ -193,6 +193,7 @@ type StructuredSourceCapabilities struct {
 }
 
 type StructuredSourceDescriptor struct {
+	RequiresSchema        bool                         `json:"requires_schema"`
 	ConnectorID           string                       `json:"connector_id"`
 	ConnectorName         string                       `json:"connector_name"`
 	SourceType            string                       `json:"source_type"`
@@ -243,6 +244,7 @@ type StructuredSourceObjectsResult struct {
 }
 
 type StructuredSourceSchemaRequest struct {
+	DatabaseImport   bool                       `json:"database_import,omitempty"`
 	ConnectorID      string                     `json:"connector_id"`
 	Source           StructuredSourceRef        `json:"source"`
 	MongoSampleLimit *int32                     `json:"mongo_sample_limit,omitempty"`
@@ -278,15 +280,16 @@ type StructuredSourceSchemaResult struct {
 }
 
 type StructuredSourceCapabilityResult struct {
-	CapabilityProfileHash       string   `json:"capability_profile_hash"`
-	MysqlCDCAvailable           bool     `json:"mysql_cdc_available"`
-	DorisCDCAvailable           bool     `json:"doris_cdc_available"`
-	DisabledReasons             []string `json:"disabled_reasons"`
-	DorisFlightSQLReadAvailable bool     `json:"doris_flight_sql_read_available"`
-	DorisThriftReadAvailable    bool     `json:"doris_thrift_read_available"`
-	DorisJDBCReadAvailable      bool     `json:"doris_jdbc_read_available"`
-	DorisReadMode               string   `json:"doris_read_mode"`
-	DorisReadDisabledReasons    []string `json:"doris_read_disabled_reasons"`
+	DatabaseImportModes         []*product.ConnectorImportModeCapability `json:"database_import_modes"`
+	CapabilityProfileHash       string                                   `json:"capability_profile_hash"`
+	MysqlCDCAvailable           bool                                     `json:"mysql_cdc_available"`
+	DorisCDCAvailable           bool                                     `json:"doris_cdc_available"`
+	DisabledReasons             []string                                 `json:"disabled_reasons"`
+	DorisFlightSQLReadAvailable bool                                     `json:"doris_flight_sql_read_available"`
+	DorisThriftReadAvailable    bool                                     `json:"doris_thrift_read_available"`
+	DorisJDBCReadAvailable      bool                                     `json:"doris_jdbc_read_available"`
+	DorisReadMode               string                                   `json:"doris_read_mode"`
+	DorisReadDisabledReasons    []string                                 `json:"doris_read_disabled_reasons"`
 }
 
 type StructuredSourceSampleResult struct {
@@ -545,6 +548,10 @@ type SemanticModelEmptyResult = product.SemanticModelEmptyResult
 type SemanticModelAppendSourcesResult = product.SemanticModelAppendSourcesResult
 type SemanticModelSourceListResult = product.SemanticModelSourceListResult
 type SemanticModelSourceSelectionPreviewResult = product.SemanticModelSourceSelectionPreviewResult
+type KnowledgeEmbeddingSetting = product.KnowledgeEmbeddingSetting
+type KnowledgeEmbeddingSettings = product.KnowledgeEmbeddingSettings
+type KnowledgeEmbeddingUpdateRequest = product.KnowledgeEmbeddingUpdateRequest
+type KnowledgeEmbeddingUpdateResult = product.KnowledgeEmbeddingUpdateResult
 type SemanticModelSourceJobListResult = product.SemanticModelSourceJobListResult
 type SemanticModelSourceExistenceResult = product.SemanticModelSourceExistenceResult
 type SemanticModelSourcePreview = product.SemanticModelSourcePreview
@@ -846,6 +853,7 @@ func (s *AgentService) ResourcePatch(ctx context.Context, resource string, tailP
 }
 
 // ResourceDelete is a route-aligned Agent resource proxy escape hatch. Prefer AgentHandle A2A helpers for user-facing workflows.
+// Workspace Agent conversations do not publish DELETE; archive them with ResourcePatch and {"status":"archived"}.
 func (s *AgentService) ResourceDelete(ctx context.Context, resource string, tailPath string, opts ...QueryOption) (*ProductData, error) {
 	return s.resource(ctx, http.MethodDelete, resource, tailPath, nil, opts...)
 }
@@ -976,7 +984,7 @@ func (s *CatalogService) Health(ctx context.Context) (*HealthResult, error) {
 
 // Tree returns the UI catalog tree.
 func (s *CatalogService) Tree(ctx context.Context, opts ...CatalogTreeOption) (*CatalogTreeResult, error) {
-	options := catalogTreeOptions{}
+	options := catalogTreeOptions{IncludeRelationType: true}
 	for _, opt := range opts {
 		opt(&options)
 	}
@@ -1319,7 +1327,7 @@ func (s *CatalogService) DatabaseChildren(ctx context.Context, databaseID int, o
 	if databaseID == 0 {
 		return nil, ErrIDRequired
 	}
-	body := map[string]any{"id": databaseID}
+	body := map[string]any{"id": databaseID, "include_relation_type": true}
 	addCatalogListOptions(body, opts)
 	var out DatabaseChildrenResult
 	err := s.do(ctx, http.MethodPost, "/catalog/database/children", body, &out)
@@ -1466,6 +1474,7 @@ func (s *CatalogService) CreateTable(ctx context.Context, databaseID int, name s
 // TableInfo returns table metadata.
 func (s *CatalogService) TableInfo(ctx context.Context, tableID int, opts ...TableLookupOption) (*CatalogTableInfoResult, error) {
 	body := tableLookupBody(tableID, opts...)
+	body["include_relation_type"] = true
 	var out CatalogTableInfoResult
 	err := s.do(ctx, http.MethodPost, "/catalog/table/info", body, &out)
 	return &out, err
@@ -1474,7 +1483,7 @@ func (s *CatalogService) TableInfo(ctx context.Context, tableID int, opts ...Tab
 // MultiTableInfo returns metadata for multiple tables.
 func (s *CatalogService) MultiTableInfo(ctx context.Context, tableIDs ...int) (*CatalogMultiTableInfoResult, error) {
 	var out CatalogMultiTableInfoResult
-	err := s.do(ctx, http.MethodPost, "/catalog/table/multi_info", map[string]any{"ids": tableIDs}, &out)
+	err := s.do(ctx, http.MethodPost, "/catalog/table/multi_info", map[string]any{"ids": tableIDs, "include_relation_type": true}, &out)
 	return &out, err
 }
 
@@ -1571,6 +1580,9 @@ func tableLookupBody(tableID int, opts ...TableLookupOption) map[string]any {
 	}
 	if options.includeStats != nil {
 		body["include_stats"] = *options.includeStats
+	}
+	if options.includeExternalSource {
+		body["include_external_source"] = true
 	}
 	return body
 }
@@ -3861,6 +3873,9 @@ func (s *ConnectorService) StructuredSourceCapability(ctx context.Context, conne
 		return nil, ErrTableRequired
 	}
 	source := StructuredSourceRef{ConnectorID: connectorID, SourceType: sourceType, Database: database, Table: table, Schema: schema}
+	if strings.EqualFold(sourceType, "mongodb") || strings.EqualFold(sourceType, "SOURCE_TYPE_MONGODB") {
+		source.Collection, source.Table = table, ""
+	}
 	var out StructuredSourceCapabilityResult
 	err := s.do(ctx, http.MethodPost, "/connectors/structured/v1/source/capabilities", map[string]any{"connector_id": connectorID, "source": source}, &out)
 	return &out, err
@@ -5834,6 +5849,28 @@ func (s *KnowledgeService) ReembedSegments(ctx context.Context, modelID, sourceI
 	}
 	var out SemanticModelSegmentMutationResult
 	err = s.do(ctx, http.MethodPost, "/semantic-models/"+modelPath+"/sources/"+sourcePath+"/segments/re-embedding", semanticModelSegmentBaseBody(base), &out)
+	return &out, err
+}
+
+// GetEmbeddingSettings returns the current text and image models configured on the knowledge base.
+func (s *KnowledgeService) GetEmbeddingSettings(ctx context.Context, modelID string) (*KnowledgeEmbeddingSettings, error) {
+	id, err := pathID(modelID)
+	if err != nil {
+		return nil, err
+	}
+	var out KnowledgeEmbeddingSettings
+	err = s.do(ctx, http.MethodGet, "/semantic-models/"+id+"/embedding-settings", nil, &out)
+	return &out, err
+}
+
+// SubmitEmbeddingUpdate starts a one-shot workflow. Retry the same request ID to recover its execution ID.
+func (s *KnowledgeService) SubmitEmbeddingUpdate(ctx context.Context, modelID string, request *KnowledgeEmbeddingUpdateRequest) (*KnowledgeEmbeddingUpdateResult, error) {
+	id, err := pathID(modelID)
+	if err != nil {
+		return nil, err
+	}
+	var out KnowledgeEmbeddingUpdateResult
+	err = s.do(ctx, http.MethodPost, "/semantic-models/"+id+"/embedding-updates", request, &out)
 	return &out, err
 }
 

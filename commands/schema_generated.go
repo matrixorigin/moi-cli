@@ -88,6 +88,7 @@ var commandJSONTypes = map[string]map[string]reflect.Type{
 	"dashboard download-drill-through":                     {"json": reflect.TypeFor[sdk.DataDashboardDrillThroughRequest]()},
 	"dashboard drill-through":                              {"json": reflect.TypeFor[sdk.DataDashboardDrillThroughRequest]()},
 	"dashboard list":                                       {"json": reflect.TypeFor[sdk.DataDashboardListRequest]()},
+	"dashboard publish-data-dashboard":                     {"json": reflect.TypeFor[sdk.DataDashboardPublishRequest]()},
 	"dashboard update":                                     {"json": reflect.TypeFor[sdk.DataDashboardMutationRequest]()},
 	"dashboard update-chart":                               {"json": reflect.TypeFor[sdk.DataDashboardChartMutationRequest]()},
 	"dashboard update-chart-order":                         {"json": reflect.TypeFor[sdk.DataDashboardChartOrderRequest]()},

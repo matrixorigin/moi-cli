@@ -26,7 +26,7 @@
     "path": "/newmoi/connectors/structured/v1/source/capabilities",
     "input": {"connector_id": "mysql-1", "source_type": "SOURCE_TYPE_MYSQL", "database": "sales", "table": "orders", "schema": ""},
     "request": {"connector_id": "mysql-1", "source": {"connector_id": "mysql-1", "source_type": "SOURCE_TYPE_MYSQL", "database": "sales", "table": "orders"}},
-    "response": {"code": "OK", "msg": "success", "data": {"capability_profile_hash": "profile-1", "mysql_cdc_available": false, "doris_cdc_available": false, "disabled_reasons": [], "doris_flight_sql_read_available": true, "doris_thrift_read_available": false, "doris_jdbc_read_available": false, "doris_read_mode": "flight_sql", "doris_read_disabled_reasons": ["DORIS_THRIFT_READ_UNAVAILABLE"]}},
+    "response": {"code": "OK", "msg": "success", "data": {"database_import_modes": [{"run_mode":"once","available":true,"reader":"jdbc","reader_name":"MySQL JDBC"}], "capability_profile_hash": "profile-1", "mysql_cdc_available": false, "doris_cdc_available": false, "disabled_reasons": [], "doris_flight_sql_read_available": true, "doris_thrift_read_available": false, "doris_jdbc_read_available": false, "doris_read_mode": "flight_sql", "doris_read_disabled_reasons": ["DORIS_THRIFT_READ_UNAVAILABLE"]}},
     "status": 200
   }
 ]

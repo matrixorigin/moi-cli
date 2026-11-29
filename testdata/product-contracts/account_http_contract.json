@@ -21,6 +21,27 @@
     "status": 200
   },
   {
+    "name": "billing accounts preserve raw browser data",
+    "operation": "list-billing-accounts",
+    "method": "GET",
+    "path": "/newmoi/billing/accounts/current",
+    "input": {},
+    "request": null,
+    "response": {"code": "OK", "msg": "success", "data": {"items": [{"id": "account-1", "owner_id": "uc-user-1", "display_name": "Alice"}], "total": 1}},
+    "status": 200
+  },
+  {
+    "name": "usage aggregates preserve the account path and query",
+    "operation": "list-usage-aggregates",
+    "method": "GET",
+    "path": "/newmoi/billing/accounts/account-1/usage-aggregates",
+    "query": {"dimension": "user"},
+    "input": {"account_id": "account-1", "dimension": "user"},
+    "request": null,
+    "response": {"code": "OK", "msg": "success", "data": {"items": [], "total": 0}},
+    "status": 200
+  },
+  {
     "name": "browser login preserves the return target without following redirects",
     "operation": "begin-browser-login",
     "method": "GET",
@@ -169,6 +190,48 @@
     "input": {"source": ""},
     "request": {"source": ""},
     "response": {"code": "OK", "msg": "success", "data": {"accepted": true, "amount": 0}},
+    "status": 200
+  },
+  {
+    "name": "browser session decodes opt-in UC role super_admin",
+    "operation": "browser-session",
+    "method": "GET",
+    "path": "/newmoi/auth/me",
+    "input": {},
+    "request": null,
+    "response": {
+      "code": "OK",
+      "msg": "success",
+      "data": {
+        "uc_sub": "uc-user-1",
+        "uid": "user-1",
+        "email": "alice@example.test",
+        "display_name": "Alice",
+        "csrf_token": "synthetic-csrf",
+        "uc_role": "super_admin"
+      }
+    },
+    "status": 200
+  },
+  {
+    "name": "browser session decodes opt-in UC role regular",
+    "operation": "browser-session",
+    "method": "GET",
+    "path": "/newmoi/auth/me",
+    "input": {},
+    "request": null,
+    "response": {
+      "code": "OK",
+      "msg": "success",
+      "data": {
+        "uc_sub": "uc-user-1",
+        "uid": "user-1",
+        "email": "alice@example.test",
+        "display_name": "Alice",
+        "csrf_token": "synthetic-csrf",
+        "uc_role": "regular"
+      }
+    },
     "status": 200
   }
 ]

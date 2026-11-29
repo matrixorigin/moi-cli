@@ -222,7 +222,7 @@ func (s *AgentService) CreatePluginConnection(ctx context.Context, req *PluginCr
 		return nil, ErrSpecRequired
 	}
 	out := &product.PluginConnection{}
-	err := s.doAgentResource(ctx, http.MethodPost, "plugin-connections", "", pluginRequestBody{Message: req}, nil, requiredProductResult{value: out})
+	err := s.doAgentResource(ctx, http.MethodPost, "plugin-connections", "", pluginRequestBody{Message: req, omitEmpty: "setup_operation_id"}, nil, requiredProductResult{value: out})
 	return out, err
 }
 
@@ -284,8 +284,24 @@ func (s *AgentService) StorePluginSecret(ctx context.Context, id string, req *Pl
 		return nil, err
 	}
 	out := &product.PluginAuthorizationStatus{}
-	err = s.doAgentResource(ctx, http.MethodPost, "plugin-connections", "/"+path+"/secret", pluginRequestBody{Message: req}, nil, requiredProductResult{value: out})
+	err = s.doAgentResource(ctx, http.MethodPost, "plugin-connections", "/"+path+"/secret", pluginRequestBody{Message: req, omitEmpty: "setup_operation_id"}, nil, requiredProductResult{value: out})
 	return out, err
+}
+
+type pluginSetupOperationKey struct{}
+
+// WithPluginSetupOperation binds BeginPluginOAuth and DisconnectPluginConnection
+// requests made with this context to a specific chat setup card.
+func WithPluginSetupOperation(ctx context.Context, operationID string) context.Context {
+	return context.WithValue(ctx, pluginSetupOperationKey{}, operationID)
+}
+
+func pluginSetupOperation(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	operationID, _ := ctx.Value(pluginSetupOperationKey{}).(string)
+	return operationID
 }
 
 // BeginPluginOAuth returns a browser handoff for code grants, or the direct
@@ -297,7 +313,11 @@ func (s *AgentService) BeginPluginOAuth(ctx context.Context, id string, expected
 		return nil, err
 	}
 	out := &product.PluginOAuthAction{}
-	err = s.doAgentResource(ctx, http.MethodPost, "plugin-connections", "/"+path+"/oauth", map[string]any{"expected_version": expectedVersion, "initiator": "external"}, nil, requiredProductResult{value: out})
+	body := map[string]any{"expected_version": expectedVersion, "initiator": "external"}
+	if operationID := pluginSetupOperation(ctx); operationID != "" {
+		body["setup_operation_id"] = operationID
+	}
+	err = s.doAgentResource(ctx, http.MethodPost, "plugin-connections", "/"+path+"/oauth", body, nil, requiredProductResult{value: out})
 	return out, err
 }
 
@@ -323,6 +343,10 @@ func (s *AgentService) DisconnectPluginConnection(ctx context.Context, id string
 		return nil, err
 	}
 	out := &product.PluginMutationResult{}
-	err = s.doAgentResource(ctx, http.MethodPost, "plugin-connections", "/"+path+"/disconnect", map[string]any{"expected_generation": expectedGeneration}, nil, requiredProductResult{value: out})
+	body := map[string]any{"expected_generation": expectedGeneration}
+	if operationID := pluginSetupOperation(ctx); operationID != "" {
+		body["setup_operation_id"] = operationID
+	}
+	err = s.doAgentResource(ctx, http.MethodPost, "plugin-connections", "/"+path+"/disconnect", body, nil, requiredProductResult{value: out})
 	return out, err
 }

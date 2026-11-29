@@ -48,11 +48,28 @@ func TestCLIProductErrorsMatchSharedDetailsContract(t *testing.T) {
 			received := make(chan []byte, 1)
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				method, path := http.MethodPatch, "/newmoi/data-dashboards/dashboard-1"
-				if scenario.Operation == "download-chart-result" {
+				anonymous := false
+				switch scenario.Operation {
+				case "download-chart-result":
 					method, path = http.MethodGet, path+"/charts/chart-1/result/download"
+				case "publish-data-dashboard":
+					method, path = http.MethodPost, path+"/publish"
+				case "get-public-data-dashboard":
+					method, path, anonymous = http.MethodGet, "/newmoi/public/data-dashboards/public-token-1", true
+				case "get-public-data-dashboard-chart-result":
+					method, path, anonymous = http.MethodGet, "/newmoi/public/data-dashboards/public-token-1/charts/chart-1/result", true
 				}
-				if r.Method != method || r.URL.RequestURI() != path || r.Header.Get("X-API-Key") != "synthetic-key" || r.Header.Get("X-Workspace-ID") != "workspace-1" {
+				if r.Method != method || r.URL.RequestURI() != path {
 					t.Errorf("unexpected request: %s %s", r.Method, r.URL.RequestURI())
+				}
+				if anonymous {
+					for _, header := range []string{"X-API-Key", "Authorization", "Cookie", "X-Workspace-ID", "X-MOI-Role-ID"} {
+						if got := r.Header.Get(header); got != "" {
+							t.Errorf("anonymous CLI error request leaked %s=%q", header, got)
+						}
+					}
+				} else if r.Header.Get("X-API-Key") != "synthetic-key" || r.Header.Get("X-Workspace-ID") != "workspace-1" {
+					t.Errorf("unexpected scoped request: %s %s", r.Method, r.URL.RequestURI())
 				}
 				body, err := io.ReadAll(r.Body)
 				if err != nil {
@@ -65,16 +82,23 @@ func TestCLIProductErrorsMatchSharedDetailsContract(t *testing.T) {
 				_, _ = w.Write(scenario.Response)
 			}))
 			t.Cleanup(server.Close)
-			client, err := sdk.New(server.URL+"/newmoi", sdk.WithAPIKey("synthetic-key"))
+			client, err := sdk.New(server.URL+"/newmoi", sdk.WithAPIKey("synthetic-key"), sdk.WithWorkspaceCurrentRoleID("workspace-1", "7"))
 			if err != nil {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { _ = client.Close() })
-			args := []string{scenario.Operation, "--dashboard-id", "dashboard-1"}
-			if scenario.Operation == "download-chart-result" {
-				args = append(args, "--chart-id", "chart-1")
-			} else {
-				args = append(args, "--json", string(scenario.Input))
+			args := []string{scenario.Operation}
+			switch scenario.Operation {
+			case "download-chart-result":
+				args = append(args, "--dashboard-id", "dashboard-1", "--chart-id", "chart-1")
+			case "publish-data-dashboard":
+				args = append(args, "--dashboard-id", "dashboard-1", "--json", string(scenario.Input))
+			case "get-public-data-dashboard":
+				args = append(args, "--token", "public-token-1")
+			case "get-public-data-dashboard-chart-result":
+				args = append(args, "--token", "public-token-1", "--chart-id", "chart-1")
+			default:
+				args = append(args, "--dashboard-id", "dashboard-1", "--json", string(scenario.Input))
 			}
 			callErr := executeCommand(commands.NewContext(client, "workspace-1", false, true, true), "dashboard", args)
 			select {
