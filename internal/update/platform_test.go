@@ -27,10 +27,7 @@ func TestComponentModeValidForOS(t *testing.T) {
 }
 
 func TestCheckInstallSupportForOS(t *testing.T) {
-	if err := checkInstallSupportForOS("windows"); err == nil {
-		t.Fatal("Windows install must fail before initialization until native ACL support lands")
-	}
-	for _, goos := range []string{"darwin", "linux"} {
+	for _, goos := range []string{"darwin", "linux", "windows"} {
 		if err := checkInstallSupportForOS(goos); err != nil {
 			t.Fatalf("%s: %v", goos, err)
 		}

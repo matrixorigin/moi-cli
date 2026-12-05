@@ -50,10 +50,7 @@ func checkInstallSupport() error {
 	return checkInstallSupportForOS(runtime.GOOS)
 }
 
-func checkInstallSupportForOS(goos string) error {
-	if goos == "windows" {
-		return invalid("AUTH_DIRECTORY_UNSUPPORTED")
-	}
+func checkInstallSupportForOS(_ string) error {
 	return nil
 }
 
