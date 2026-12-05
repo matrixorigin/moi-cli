@@ -39,7 +39,7 @@ func archiveBytes(t *testing.T, name, version string) []byte {
 func archiveBody(t *testing.T, name, script string) []byte {
 	t.Helper()
 	memberName := componentFilename(name)
-	entries := map[string]string{memberName: script}
+	entries := map[string]string{memberName: testComponentPayload(t, script)}
 	if name != "moi-cli" {
 		entries["LICENSE"] = "license"
 	}
@@ -225,9 +225,7 @@ func TestVersionProbeFailureKeepsCurrentRelease(t *testing.T) {
 
 func TestVersionProbeLogRecordsExecErrorWithoutStderr(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "astra"), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeScriptExecutable(t, dir, "astra", "#!/bin/sh\nexit 1\n")
 	m := &Manager{Root: t.TempDir(), Config: Installation{Platform: platform()}}
 	v := Manifest{Platforms: map[string]Platform{platform(): {Components: map[string]Component{
 		"astra": {Version: "1.0.0"},
@@ -251,9 +249,7 @@ func TestVersionProbeLogRecordsExecErrorWithoutStderr(t *testing.T) {
 
 func TestVersionProbeLogRecordsTimeoutWithoutStderr(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "astra"), []byte("#!/bin/sh\nsleep 30\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeScriptExecutable(t, dir, "astra", "#!/bin/sh\nsleep 30\n")
 	m := &Manager{Root: t.TempDir(), Config: Installation{Platform: platform()}}
 	v := Manifest{Platforms: map[string]Platform{platform(): {Components: map[string]Component{
 		"astra": {Version: "1.0.0"},
