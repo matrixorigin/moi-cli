@@ -182,28 +182,55 @@ jobs:
           git push origin HEAD:ci/astra-windows-probe-5daa7ad
 
       - name: Run core Windows platform tests
-        shell: pwsh
+        shell: cmd
         run: |
-          $ErrorActionPreference = "Stop"
-          Set-Location Astra
-          cargo test --locked -p astra-core -p astra-cli -p astra-edge --no-default-features --features astra-cli/release-vendored-openssl --target x86_64-pc-windows-msvc client_installation::platform_tests
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cd /d Astra
+          cargo test --locked -p astra-core -p astra-cli -p astra-edge --no-default-features --features astra-cli/release-vendored-openssl --target x86_64-pc-windows-msvc client_installation::platform_tests > ..\windows-core-tests.log 2>&1
+          set TEST_EXIT=%ERRORLEVEL%
+          type ..\windows-core-tests.log
+          exit /b %TEST_EXIT%
 
       - name: Run edge Windows platform tests
-        shell: pwsh
+        shell: cmd
         run: |
-          $ErrorActionPreference = "Stop"
-          Set-Location Astra
-          cargo test --locked -p astra-core -p astra-cli -p astra-edge --no-default-features --features astra-cli/release-vendored-openssl --target x86_64-pc-windows-msvc managed_background
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cd /d Astra
+          cargo test --locked -p astra-core -p astra-cli -p astra-edge --no-default-features --features astra-cli/release-vendored-openssl --target x86_64-pc-windows-msvc managed_background > ..\windows-edge-tests.log 2>&1
+          set TEST_EXIT=%ERRORLEVEL%
+          type ..\windows-edge-tests.log
+          exit /b %TEST_EXIT%
 
       - name: Run native Windows workspace persistence tests
+        shell: cmd
+        run: |
+          cd /d Astra
+          cargo test --locked -p astra-services session_workspace --no-default-features --features openssl-vendored --target x86_64-pc-windows-msvc > ..\windows-workspace-tests.log 2>&1
+          set TEST_EXIT=%ERRORLEVEL%
+          type ..\windows-workspace-tests.log
+          exit /b %TEST_EXIT%
+
+      - name: Publish failed Windows platform test logs
+        if: ${{ failure() }}
         shell: pwsh
+        env:
+          RUN_ID: ${{ github.run_id }}
         run: |
           $ErrorActionPreference = "Stop"
-          Set-Location Astra
-          cargo test --locked -p astra-services session_workspace --no-default-features --features openssl-vendored --target x86_64-pc-windows-msvc
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Set-Location probe-inputs
+          $logs = @("../windows-core-tests.log", "../windows-edge-tests.log", "../windows-workspace-tests.log") | Where-Object { Test-Path $_ }
+          if ($logs.Count -eq 0) { Write-Host "No platform test log was produced"; exit 0 }
+          New-Item -ItemType Directory -Force -Path ci/astra-windows/logs | Out-Null
+          foreach ($log in $logs) {
+            $name = [IO.Path]::GetFileNameWithoutExtension($log)
+            $lines = Get-Content $log
+            $sanitized = $lines -replace 'gh[pousr]_[A-Za-z0-9_]+', '[redacted]' -replace 'github_pat_[A-Za-z0-9_]+', '[redacted]'
+            $path = "ci/astra-windows/logs/$name-$env:RUN_ID.log"
+            $sanitized | Set-Content -Path $path -Encoding utf8
+            git add $path
+          }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: record Windows platform test failure $env:RUN_ID [skip ci]"
+          git push origin HEAD:ci/astra-windows-probe-5daa7ad
 
       - name: Run binary startup probes
         shell: pwsh
