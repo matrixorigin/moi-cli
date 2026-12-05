@@ -20,7 +20,7 @@ jobs:
     env:
       CARGO_INCREMENTAL: "0"
       ASTRA_BASE: 69c3296f685f877772e9fad579dc39ccaa78a546
-      ASTRA_TREE: 286078e835a0c2b580aa72445784a27cf0c43ba3
+      ASTRA_TREE: e330c1f1ceb14dc936eb82b8278a71e568b6a7e9
     steps:
       - name: Checkout probe inputs
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -87,12 +87,21 @@ jobs:
           $ErrorActionPreference = "Stop"
           Set-Location Astra
           rustup toolchain install 1.97.0 --profile minimal
+          rustup component add rustfmt --toolchain 1.97.0
           rustup override set 1.97.0
           rustup target add x86_64-pc-windows-msvc
           rustc --version
 
       - name: Set up MSVC development environment
         uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
+
+      - name: Check Rust formatting
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Set-Location Astra
+          cargo fmt --all -- --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build native Windows binaries
         shell: cmd
@@ -145,6 +154,14 @@ jobs:
           $ErrorActionPreference = "Stop"
           Set-Location Astra
           cargo test --locked -p astra-core -p astra-cli -p astra-edge --no-default-features --features astra-cli/release-vendored-openssl --target x86_64-pc-windows-msvc managed_background
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run native Windows workspace persistence tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Set-Location Astra
+          cargo test --locked -p astra-services session_workspace --no-default-features --features openssl-vendored --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run binary startup probes

@@ -71,10 +71,10 @@ index 86fbfb7..a146629 100644
            archive="astra-v${RELEASE_VERSION}-${{ matrix.suffix }}.tar.gz"
 diff --git a/.github/workflows/windows-native-probe.yml b/.github/workflows/windows-native-probe.yml
 new file mode 100644
-index 0000000..f2c036f
+index 0000000..b861637
 --- /dev/null
 +++ b/.github/workflows/windows-native-probe.yml
-@@ -0,0 +1,77 @@
+@@ -0,0 +1,91 @@
 +name: Windows Native Probe
 +
 +permissions:
@@ -104,6 +104,7 @@ index 0000000..f2c036f
 +        run: |
 +          $ErrorActionPreference = "Stop"
 +          rustup toolchain install 1.97.0 --profile minimal
++          rustup component add rustfmt --toolchain 1.97.0
 +          rustup override set 1.97.0
 +          rustup target add x86_64-pc-windows-msvc
 +          rustc --version
@@ -111,8 +112,12 @@ index 0000000..f2c036f
 +      - name: Set up MSVC development environment
 +        uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
 +
-+      - name: Set up MSVC development environment
-+        uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
++      - name: Check Rust formatting
++        shell: pwsh
++        run: |
++          $ErrorActionPreference = "Stop"
++          cargo fmt --all -- --check
++          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 +
 +      - name: Build native Windows binaries
 +        shell: pwsh
@@ -130,6 +135,15 @@ index 0000000..f2c036f
 +        run: |
 +          $ErrorActionPreference = "Stop"
 +          cargo test --locked -p astra-core -p astra-cli -p astra-edge --tests --no-run --no-default-features --features astra-cli/release-vendored-openssl --target x86_64-pc-windows-msvc
++          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
++
++      - name: Run native Windows workspace persistence tests
++        shell: pwsh
++        env:
++          CARGO_INCREMENTAL: "0"
++        run: |
++          $ErrorActionPreference = "Stop"
++          cargo test --locked -p astra-services session_workspace --no-default-features --features openssl-vendored --target x86_64-pc-windows-msvc
 +          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 +
 +      - name: Run binary startup probes
@@ -392,6 +406,83 @@ index 5adeff4..f470969 100644
 +        );
 +    }
 +}
+diff --git a/crates/services/src/session_workspace.rs b/crates/services/src/session_workspace.rs
+index 1ae6596..91cd261 100644
+--- a/crates/services/src/session_workspace.rs
++++ b/crates/services/src/session_workspace.rs
+@@ -1067,8 +1067,11 @@ fn lock_workspace(dir: &Path) -> std::io::Result<std::fs::File> {
+         Err(error) => return Err(error),
+     };
+     if created {
+-        use std::os::unix::fs::PermissionsExt;
+-        file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
++        #[cfg(unix)]
++        {
++            use std::os::unix::fs::PermissionsExt;
++            file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
++        }
+         sync_parent_dir(&lock_path)?;
+     }
+     file.lock_exclusive()?;
+@@ -1110,14 +1113,17 @@ fn commit_workspace_unlocked(
+     let tmp_path = path.with_extension("yaml.tmp");
+     {
+         use std::io::Write;
+-        use std::os::unix::fs::PermissionsExt;
+         let file = std::fs::OpenOptions::new()
+             .write(true)
+             .create(true)
+             .truncate(true)
+             .open(&tmp_path)?;
+-        // Set restrictive permissions (0o600) before writing sensitive session data
+-        file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
++        #[cfg(unix)]
++        {
++            use std::os::unix::fs::PermissionsExt;
++            // Set restrictive permissions (0o600) before writing sensitive session data
++            file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
++        }
+         let mut writer = std::io::BufWriter::new(file);
+         writer.write_all(yaml.as_bytes())?;
+         writer.flush()?;
+@@ -1213,6 +1219,7 @@ pub(crate) fn validated_workspace_dir_for_owner(
+         .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidInput, error))
+ }
+ 
++#[cfg(unix)]
+ fn sync_parent_dir(path: &Path) -> std::io::Result<()> {
+     let Some(parent) = path.parent() else {
+         return Ok(());
+@@ -1220,6 +1227,29 @@ fn sync_parent_dir(path: &Path) -> std::io::Result<()> {
+     std::fs::File::open(parent)?.sync_all()
+ }
+ 
++#[cfg(windows)]
++fn sync_parent_dir(path: &Path) -> std::io::Result<()> {
++    use std::os::windows::fs::OpenOptionsExt;
++
++    const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
++
++    let Some(parent) = path.parent() else {
++        return Ok(());
++    };
++    std::fs::OpenOptions::new()
++        .read(true)
++        .write(true)
++        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
++        .open(parent)?
++        .sync_all()
++}
++
++#[cfg(not(any(unix, windows)))]
++fn sync_parent_dir(path: &Path) -> std::io::Result<()> {
++    let _ = path;
++    Ok(())
++}
++
+ fn sync_workspace_commit_parent(path: &Path) -> std::io::Result<()> {
+     #[cfg(any(test, feature = "e2e-hooks"))]
+     if WORKSPACE_COMMIT_SYNC_FAILURE_ONCE.with(|fail| fail.replace(false)) {
 diff --git a/scripts/verify-release-artifacts.sh b/scripts/verify-release-artifacts.sh
 index 0cc0488..7efb7c6 100755
 --- a/scripts/verify-release-artifacts.sh
