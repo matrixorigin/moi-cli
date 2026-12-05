@@ -1,0 +1,4 @@
+{
+  "status": "failed",
+  "error": "command failed: D:\\a\\moi-cli\\moi-cli\\e2e-pwsh\\install\\current\\astra.exe update\nstdout:\n\nstderr:\nCLI_UPDATE_LOCAL_PERMISSION: installation or Skill files are not accessible; check directory permissions\n"
+}
