@@ -133,14 +133,13 @@ jobs:
           git push origin HEAD:ci/astra-windows-probe-5daa7ad
 
       - name: Compile native Windows tests
-        shell: pwsh
+        shell: cmd
         run: |
-          $ErrorActionPreference = "Stop"
-          Set-Location Astra
+          cd /d Astra
           cargo test --locked -p astra-core -p astra-cli -p astra-edge --tests --no-run --no-default-features --features astra-cli/release-vendored-openssl --target x86_64-pc-windows-msvc > ..\windows-test-compile.log 2>&1
-          $code = $LASTEXITCODE
-          Get-Content ..\windows-test-compile.log | Select-Object -Last 200
-          exit $code
+          set TEST_EXIT=%ERRORLEVEL%
+          type ..\windows-test-compile.log
+          exit /b %TEST_EXIT%
 
       - name: Publish failed Windows test compile log
         if: ${{ failure() }}
