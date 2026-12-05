@@ -32,8 +32,27 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          go test -mod=vendor ./internal/update
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $log = "update-test.log"
+          & go test -mod=vendor -v ./internal/update 2>&1 | Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+          "## Windows managed update tests`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "```text" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          if ($code -ne 0) {
+            Get-Content $log | Select-Object -Last 250 | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          } else {
+            "PASS" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          }
+          "```" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          if ($code -ne 0) { exit $code }
+
+      - name: Upload managed update test log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: managed-update-test-log-${{ github.sha }}
+          path: update-test.log
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Build native CLI
         shell: pwsh
