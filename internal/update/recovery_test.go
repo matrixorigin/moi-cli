@@ -100,7 +100,8 @@ func TestReinstallDoesNotClaimDamagedStateOrForeignSkills(t *testing.T) {
 				if err := directory(link); err != nil {
 					t.Fatal("user directory changed", err)
 				}
-			} else if target, err := os.Readlink(link); err != nil || target != original {
+			} else if !pointerMatches(link, original) {
+				target, err := os.Readlink(link)
 				t.Fatal("unowned or live pointer changed", target, err)
 			}
 		})
@@ -129,7 +130,8 @@ func TestPointerStateMismatchExplainsSafeReinstall(t *testing.T) {
 	if err != nil || after != before {
 		t.Fatalf("failed update changed installation state: %+v %v", after, err)
 	}
-	if target, err := os.Readlink(f.m.path("current")); err != nil || target != wrong {
+	if !pointerMatches(f.m.path("current"), wrong) {
+		target, err := os.Readlink(f.m.path("current"))
 		t.Fatalf("failed update changed the conflicting pointer: %q %v", target, err)
 	}
 }

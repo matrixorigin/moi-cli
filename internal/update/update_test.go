@@ -397,8 +397,8 @@ func TestInterruptedActivationRecovery(t *testing.T) {
 			if s != old {
 				t.Fatal(s)
 			}
-			p, _ := os.Readlink(f.m.path("current"))
-			if p != "releases/"+c1.Hash {
+			if !pointerMatches(f.m.path("current"), "releases/"+c1.Hash) {
+				p, _ := os.Readlink(f.m.path("current"))
 				t.Fatal(p)
 			}
 			lease, err := Acquire(f.m.path("current/" + componentFilename("astra")))
