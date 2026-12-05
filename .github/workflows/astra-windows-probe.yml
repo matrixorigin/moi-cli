@@ -1,7 +1,7 @@
 name: Astra Windows Native Patch Probe
 
 permissions:
-  contents: read
+  contents: write
 
 on:
   push:
@@ -26,7 +26,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           path: probe-inputs
-          persist-credentials: false
+          persist-credentials: true
 
       - name: Checkout pinned Astra baseline
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -112,6 +112,26 @@ jobs:
             foreach ($line in $errors) { Write-Host "::error title=Windows native build::$($line.Line)" }
             exit $code
           }
+
+      - name: Publish failed Windows build log
+        if: ${{ failure() }}
+        shell: pwsh
+        env:
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          Set-Location probe-inputs
+          if (-not (Test-Path ../windows-build.log)) { Write-Host "No build log was produced"; exit 0 }
+          $lines = Get-Content ../windows-build.log | Select-Object -Last 400
+          $sanitized = $lines -replace 'gh[pousr]_[A-Za-z0-9_]+', '[redacted]' -replace 'github_pat_[A-Za-z0-9_]+', '[redacted]'
+          New-Item -ItemType Directory -Force -Path ci/astra-windows/logs | Out-Null
+          $path = "ci/astra-windows/logs/windows-build-$env:RUN_ID.log"
+          $sanitized | Set-Content -Path $path -Encoding utf8
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add $path
+          git commit -m "chore: record Windows build log $env:RUN_ID [skip ci]"
+          git push origin HEAD:ci/astra-windows-probe-5daa7ad
 
       - name: Compile native Windows tests
         shell: pwsh
