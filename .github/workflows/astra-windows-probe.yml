@@ -85,6 +85,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          Set-Location Astra
           rustup toolchain install 1.97.0 --profile minimal
           rustup override set 1.97.0
           rustup target add x86_64-pc-windows-msvc
@@ -94,6 +95,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          Set-Location Astra
           $log = "../windows-build.log"
           cargo build --locked -p astra-cli -p astra-edge --bin astra --bin astra-edge --no-default-features --features astra-cli/release-vendored-openssl --target x86_64-pc-windows-msvc *> $log
           $code = $LASTEXITCODE
@@ -111,6 +113,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          Set-Location Astra
           cargo test --locked -p astra-core -p astra-cli -p astra-edge --tests --no-run --no-default-features --features astra-cli/release-vendored-openssl --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -118,6 +121,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          Set-Location Astra
           cargo test --locked -p astra-core -p astra-cli -p astra-edge --no-default-features --features astra-cli/release-vendored-openssl --target x86_64-pc-windows-msvc client_installation::platform_tests
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -125,6 +129,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          Set-Location Astra
           cargo test --locked -p astra-core -p astra-cli -p astra-edge --no-default-features --features astra-cli/release-vendored-openssl --target x86_64-pc-windows-msvc managed_background
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
