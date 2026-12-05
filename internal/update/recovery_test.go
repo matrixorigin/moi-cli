@@ -78,6 +78,9 @@ func TestReinstallDoesNotClaimDamagedStateOrForeignSkills(t *testing.T) {
 					}
 				case "foreign-pointer":
 					original = filepath.Join(t.TempDir(), "user-skill")
+					if err := os.Mkdir(original, 0o700); err != nil {
+						t.Fatal(err)
+					}
 					if err := pointer(link, original); err != nil {
 						t.Fatal(err)
 					}
