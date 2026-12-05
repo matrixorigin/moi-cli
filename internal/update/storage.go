@@ -123,7 +123,7 @@ func pointer(path, target string) error {
 
 // Managed installation discovery is executable-relative, never PATH/env based.
 func Discover(executable string) (*Manager, error) {
-	exe, err := filepath.EvalSymlinks(executable)
+	exe, err := resolveManagedPath(executable)
 	if err != nil {
 		return nil, err
 	}
@@ -164,11 +164,11 @@ func Acquire(executable string) (*os.File, error) {
 	if _, err := os.Lstat(m.path("transaction.json")); !isMissing(err) {
 		return reject(invalid("RECOVERY_REQUIRED"))
 	}
-	exe, err := filepath.EvalSymlinks(executable)
+	exe, err := resolveManagedPath(executable)
 	if err != nil {
 		return reject(err)
 	}
-	current, err := filepath.EvalSymlinks(m.path("current"))
+	current, err := resolveManagedPath(m.path("current"))
 	if err != nil || !sameDirectory(current, filepath.Dir(exe)) {
 		return reject(invalid("RESTART_REQUIRED"))
 	}
