@@ -247,7 +247,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: matrixorigin/moi-cli
-          ref: c3cecfae73ed23de62d96d607380b6f1d2d481c7
+          ref: 15ec1d82e4c9862b00ecb5f41fbc6dc06bcc86ce
           path: managed-updater
           persist-credentials: false
 
