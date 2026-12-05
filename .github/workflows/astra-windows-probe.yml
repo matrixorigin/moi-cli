@@ -1,0 +1,109 @@
+name: Astra Windows Native Patch Probe
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [ci/astra-windows-probe-5daa7ad]
+  workflow_dispatch:
+
+concurrency:
+  group: astra-windows-patch-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: Build and test Astra Windows AMD64
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      CARGO_INCREMENTAL: "0"
+      ASTRA_BASE: 69c3296f685f877772e9fad579dc39ccaa78a546
+      ASTRA_TREE: cdb733ae6ae3c9688f2b0286a651a3413727b3c8
+    steps:
+      - name: Checkout probe inputs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: probe-inputs
+          persist-credentials: false
+
+      - name: Checkout pinned Astra baseline
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: matrixorigin/Astra
+          ref: 69c3296f685f877772e9fad579dc39ccaa78a546
+          path: Astra
+          persist-credentials: false
+
+      - name: Apply and verify Windows patch
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Set-Location Astra
+          if ((git rev-parse HEAD) -ne $env:ASTRA_BASE) { throw "Astra baseline mismatch" }
+          git apply --check ../probe-inputs/ci/astra-windows/astra-windows.patch
+          git apply ../probe-inputs/ci/astra-windows/astra-windows.patch
+          git diff --check
+          git add -A
+          $tree = git write-tree
+          if ($tree -ne $env:ASTRA_TREE) { throw "Patched Astra tree mismatch: $tree" }
+          git diff --cached --stat
+
+      - name: Install pinned Rust target
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          rustup toolchain install 1.97.0 --profile minimal
+          rustup override set 1.97.0
+          rustup target add x86_64-pc-windows-msvc
+          rustc --version
+
+      - name: Build native Windows binaries
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cargo build --locked -p astra-cli -p astra-edge --bin astra --bin astra-edge --no-default-features --features astra-cli/release-vendored-openssl --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Compile native Windows tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cargo test --locked -p astra-core -p astra-cli -p astra-edge --tests --no-run --no-default-features --features astra-cli/release-vendored-openssl --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run core Windows platform tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cargo test --locked -p astra-core -p astra-cli -p astra-edge --no-default-features --features astra-cli/release-vendored-openssl --target x86_64-pc-windows-msvc client_installation::platform_tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run edge Windows platform tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cargo test --locked -p astra-core -p astra-cli -p astra-edge --no-default-features --features astra-cli/release-vendored-openssl --target x86_64-pc-windows-msvc managed_background
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run binary startup probes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          & "Astra/target/x86_64-pc-windows-msvc/debug/astra.exe" --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "Astra/target/x86_64-pc-windows-msvc/debug/astra.exe" --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "Astra/target/x86_64-pc-windows-msvc/debug/astra-edge.exe" --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload Windows probe binaries
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: astra-windows-patch-probe-${{ github.sha }}
+          path: |
+            Astra/target/x86_64-pc-windows-msvc/debug/astra.exe
+            Astra/target/x86_64-pc-windows-msvc/debug/astra-edge.exe
+          if-no-files-found: error
+          retention-days: 14
