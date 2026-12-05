@@ -81,6 +81,16 @@ func authDirectoryACL(sids ...string) (*windows.ACL, error) {
 	return windows.ACLFromEntries(entries, nil)
 }
 
+func fullDirectoryAccess(mask windows.ACCESS_MASK) bool {
+	const fileAllAccess windows.ACCESS_MASK = 0x1f01ff
+	return mask&windows.GENERIC_ALL != 0 || mask&fileAllAccess == fileAllAccess
+}
+
+type authDirectoryCoverage struct {
+	directory bool
+	children  bool
+}
+
 func validateAuthDirectoryACL(root string, expectedSIDs ...string) error {
 	descriptor, err := windows.GetNamedSecurityInfo(root, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION)
 	if err != nil || descriptor == nil {
@@ -91,33 +101,41 @@ func validateAuthDirectoryACL(root string, expectedSIDs ...string) error {
 		return invalid("AUTH_DIRECTORY")
 	}
 	dacl, _, err := descriptor.DACL()
-	if err != nil || dacl == nil || int(dacl.AceCount) != len(expectedSIDs) {
+	if err != nil || dacl == nil {
 		return invalid("AUTH_DIRECTORY")
 	}
-	expected := make(map[string]int, len(expectedSIDs))
+	coverage := make(map[string]*authDirectoryCoverage, len(expectedSIDs))
 	for _, sid := range expectedSIDs {
-		expected[sid]++
+		if _, exists := coverage[sid]; !exists {
+			coverage[sid] = &authDirectoryCoverage{}
+		}
 	}
 	for index := range int(dacl.AceCount) {
 		var ace *windows.ACCESS_ALLOWED_ACE
 		if err := windows.GetAce(dacl, uint32(index), &ace); err != nil || ace == nil {
 			return invalid("AUTH_DIRECTORY")
 		}
+		flags := uint32(ace.Header.AceFlags)
 		if ace.Header.AceType != windows.ACCESS_ALLOWED_ACE_TYPE ||
-			ace.Header.AceFlags&windows.INHERITED_ACE != 0 ||
-			ace.Header.AceFlags&(windows.OBJECT_INHERIT_ACE|windows.CONTAINER_INHERIT_ACE) !=
-				(windows.OBJECT_INHERIT_ACE|windows.CONTAINER_INHERIT_ACE) ||
-			ace.Mask != windows.GENERIC_ALL {
+			flags&windows.INHERITED_ACE != 0 || !fullDirectoryAccess(ace.Mask) {
 			return invalid("AUTH_DIRECTORY")
 		}
 		sid := (*windows.SID)(unsafe.Pointer(&ace.SidStart)).String()
-		if expected[sid] == 0 {
+		current := coverage[sid]
+		if current == nil {
 			return invalid("AUTH_DIRECTORY")
 		}
-		expected[sid]--
+		if flags&windows.INHERIT_ONLY_ACE == 0 {
+			current.directory = true
+		}
+		if flags&(windows.OBJECT_INHERIT_ACE|windows.CONTAINER_INHERIT_ACE) ==
+			(windows.OBJECT_INHERIT_ACE | windows.CONTAINER_INHERIT_ACE) {
+			current.children = true
+		}
 	}
-	for _, count := range expected {
-		if count != 0 {
+	for _, sid := range expectedSIDs {
+		current := coverage[sid]
+		if current == nil || !current.directory || !current.children {
 			return invalid("AUTH_DIRECTORY")
 		}
 	}
