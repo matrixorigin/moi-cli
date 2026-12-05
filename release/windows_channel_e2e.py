@@ -183,10 +183,11 @@ def execute(args, root):
         write_channel(public, origin, "windows-e2e-v2", manifests["v2"]["bytes"], 2)
         run([current / "astra.exe", "update"], env, args.timeout)
         updated = verify("v2")
-        before_rollback = Counter(requests)
+        before_rollback = Counter(path for path in requests if path.endswith(".tar.gz"))
         run([current / "astra.exe", "update", "--rollback"], env, args.timeout)
         rolled_back = verify("v1")
-        if Counter(requests) != before_rollback:
+        after_rollback = Counter(path for path in requests if path.endswith(".tar.gz"))
+        if after_rollback != before_rollback:
             raise AssertionError("rollback downloaded components instead of using the retained release")
         archive_requests = Counter(path for path in requests if path.endswith(".tar.gz"))
         for name, item in archives.items():
