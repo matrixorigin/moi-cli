@@ -115,5 +115,12 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          go test -mod=vendor -v -run '${{ matrix.pattern }}' ./internal/update
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $output = & go test -mod=vendor -v -run '${{ matrix.pattern }}' ./internal/update 2>&1
+          $code = $LASTEXITCODE
+          $output | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) {
+            $tail = ($output | Select-Object -Last 60) -join "`n"
+            $escaped = $tail.Replace("%", "%25").Replace("`r", "%0D").Replace("`n", "%0A")
+            Write-Host "::error title=Windows update test failure::$escaped"
+            exit $code
+          }
