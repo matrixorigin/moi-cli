@@ -29,23 +29,12 @@ jobs:
           cache: false
 
       - name: Test managed updates
-        shell: pwsh
+        shell: cmd
         run: |
-          $ErrorActionPreference = "Stop"
-          $PSNativeCommandUseErrorActionPreference = $false
-          $log = "update-test.log"
-          & go test -mod=vendor -v ./internal/update *> $log
-          $code = $LASTEXITCODE
-          Get-Content $log | Select-Object -Last 400
-          "## Windows managed update tests`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          "```text" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          if ($code -ne 0) {
-            Get-Content $log | Select-Object -Last 250 | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          } else {
-            "PASS" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          }
-          "```" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          if ($code -ne 0) { exit $code }
+          go test -mod=vendor -v ./internal/update > update-test.log 2>&1
+          set TEST_EXIT=%ERRORLEVEL%
+          type update-test.log
+          exit /b %TEST_EXIT%
 
       - name: Upload managed update test log
         if: ${{ always() }}
