@@ -45,6 +45,13 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      - name: Test native Windows snapshot installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python release/windows_snapshot_installer_test.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Build native CLI
         shell: pwsh
         run: |

@@ -12,7 +12,7 @@ from release_candidate import (
     require_client_url, require_manifest_sha, require_sha, require_source_version,
     resolve_moi, resolve_source_revision,
 )
-from snapshot_installer import render
+from snapshot_installer import render, render_windows
 from bundle import component_filename, version_of
 
 
@@ -127,6 +127,10 @@ def assemble(root, env):
     }
     installer = render(manifest)
     manifest["installer"] = {"key": base + "install.sh", "sha256": digest(installer), "size": len(installer)}
+    if "windows-amd64" in platforms:
+        windows_installer = render_windows(manifest)
+        manifest["windows_installer"] = {"key": base + "install.ps1", "sha256": digest(windows_installer),
+                                        "size": len(windows_installer)}
     return manifest, uploads, installer
 
 
@@ -168,6 +172,8 @@ def publish(root, env, store):
     data = canonical(manifest)
     metadata = {prefix(manifest["snapshot_id"]) + "manifest.json": data,
                 manifest["installer"]["key"]: installer}
+    if "windows_installer" in manifest:
+        metadata[manifest["windows_installer"]["key"]] = render_windows(manifest)
     return manifest, publish_immutable_files(store, uploads, metadata, components, data)
 
 
@@ -206,6 +212,8 @@ def main():
         with open(env["GITHUB_STEP_SUMMARY"], "a") as output:
             output.write(f"QA snapshot: `{manifest['snapshot_id']}`\n\nManifest SHA256: `{sha}`\n\n")
             output.write(f"Installer: {PUBLIC_URL}/{manifest['installer']['key']}\n\n")
+            if "windows_installer" in manifest:
+                output.write(f"Windows installer: {PUBLIC_URL}/{manifest['windows_installer']['key']}\n\n")
             output.write("Run the installer, then `astra-qa login` and `astra-qa`. No release channels were changed.\n")
 
 
