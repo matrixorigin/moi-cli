@@ -91,6 +91,15 @@ jobs:
           rustup target add x86_64-pc-windows-msvc
           rustc --version
 
+      - name: Set up MSVC development environment
+        uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
+
+      - name: Set up MSVC development environment
+        uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
+
+      - name: Set up MSVC development environment
+        uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
+
       - name: Build native Windows binaries
         shell: pwsh
         run: |
