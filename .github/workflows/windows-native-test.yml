@@ -79,7 +79,7 @@ jobs:
       matrix:
         include:
           - name: platform pointers and locks
-            pattern: 'TestWindowsPointer|TestLockFileSharedExclusiveLifecycle|TestComponent|TestExtractMember'
+            pattern: 'TestWindowsPointer|TestLockFileSharedExclusiveLifecycle|TestComponent|TestExtractMember|TestPrepareAuthDirectory|TestAuthDirectory|TestCheckInstallSupportForOS'
           - name: install update rollback credentials
             pattern: 'TestInstallUpdateReuseRollbackAndCredentialPreservation'
           - name: interrupted activation recovery
