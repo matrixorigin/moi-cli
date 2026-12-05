@@ -100,8 +100,28 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           Set-Location Astra
-          cargo fmt --all -- --check
+          cargo fmt --all -- --check 2>&1 | Tee-Object -FilePath ../windows-format.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish failed Windows format log
+        if: ${{ failure() }}
+        shell: pwsh
+        env:
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          Set-Location probe-inputs
+          if (-not (Test-Path ../windows-format.log)) { Write-Host "No format log was produced"; exit 0 }
+          $lines = Get-Content ../windows-format.log
+          $sanitized = $lines -replace 'gh[pousr]_[A-Za-z0-9_]+', '[redacted]' -replace 'github_pat_[A-Za-z0-9_]+', '[redacted]'
+          New-Item -ItemType Directory -Force -Path ci/astra-windows/logs | Out-Null
+          $path = "ci/astra-windows/logs/windows-format-$env:RUN_ID.log"
+          $sanitized | Set-Content -Path $path -Encoding utf8
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add $path
+          git commit -m "chore: record Windows format log $env:RUN_ID [skip ci]"
+          git push origin HEAD:ci/astra-windows-probe-5daa7ad
 
       - name: Build native Windows binaries
         shell: cmd
