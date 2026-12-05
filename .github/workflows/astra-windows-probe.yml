@@ -150,7 +150,7 @@ jobs:
           $ErrorActionPreference = "Stop"
           Set-Location probe-inputs
           if (-not (Test-Path ../windows-test-compile.log)) { Write-Host "No test compile log was produced"; exit 0 }
-          $lines = Get-Content ../windows-test-compile.log | Select-Object -Last 800
+          $lines = Get-Content ../windows-test-compile.log
           $sanitized = $lines -replace 'gh[pousr]_[A-Za-z0-9_]+', '[redacted]' -replace 'github_pat_[A-Za-z0-9_]+', '[redacted]'
           New-Item -ItemType Directory -Force -Path ci/astra-windows/logs | Out-Null
           $path = "ci/astra-windows/logs/windows-test-compile-$env:RUN_ID.log"
@@ -247,6 +247,28 @@ jobs:
             e2e-powershell/result.json
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Publish failed Windows channel E2E results
+        if: ${{ failure() }}
+        shell: pwsh
+        env:
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          Set-Location probe-inputs
+          $results = @("../e2e-pwsh/result.json", "../e2e-powershell/result.json") | Where-Object { Test-Path $_ }
+          if ($results.Count -eq 0) { Write-Host "No E2E result was produced"; exit 0 }
+          New-Item -ItemType Directory -Force -Path ci/astra-windows/logs | Out-Null
+          foreach ($result in $results) {
+            $name = (Split-Path (Split-Path $result -Parent) -Leaf)
+            $destination = "ci/astra-windows/logs/$name-$env:RUN_ID.json"
+            Get-Content $result | Set-Content -Path $destination -Encoding utf8
+            git add $destination
+          }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: record Windows channel E2E failure $env:RUN_ID [skip ci]"
+          git push origin HEAD:ci/astra-windows-probe-5daa7ad
 
       - name: Upload Windows probe binaries
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
