@@ -336,6 +336,38 @@ index e16c836..680705b 100644
      const HOLDER_READY: &str = "astra-edge-test-holder-ready";
  
      /// Does nothing in a normal run. Other tests start this binary with only
+diff --git a/crates/astra-tools/src/lib.rs b/crates/astra-tools/src/lib.rs
+index f5934d9..79ad463 100644
+--- a/crates/astra-tools/src/lib.rs
++++ b/crates/astra-tools/src/lib.rs
+@@ -40,6 +40,9 @@ pub mod memory_tool_contract;
+ pub mod relevance_score;
+ #[cfg(unix)]
+ pub mod rpc_bridge;
++#[cfg(not(unix))]
++#[path = "rpc_bridge_non_unix.rs"]
++pub mod rpc_bridge;
+ #[cfg(unix)]
+ pub mod run_script;
+ pub mod shell_ops;
+diff --git a/crates/astra-tools/src/rpc_bridge_non_unix.rs b/crates/astra-tools/src/rpc_bridge_non_unix.rs
+new file mode 100644
+index 0000000..34e8f4a
+--- /dev/null
++++ b/crates/astra-tools/src/rpc_bridge_non_unix.rs
+@@ -0,0 +1,12 @@
++//! Non-Unix predicate for the Unix-only `run_script` RPC bridge.
++//!
++//! Shared execution paths can ask whether they are nested in an RPC dispatch
++//! without requiring the RPC server itself to exist on every platform.
++
++/// Returns whether the current tool call is nested in a `run_script` RPC dispatch.
++///
++/// This is always `false` on non-Unix platforms, where the RPC bridge is
++/// unavailable and shared execution paths must use their normal local path.
++pub fn is_run_script_rpc_dispatch() -> bool {
++    false
++}
 diff --git a/crates/core/src/client_installation.rs b/crates/core/src/client_installation.rs
 index 5adeff4..f470969 100644
 --- a/crates/core/src/client_installation.rs
