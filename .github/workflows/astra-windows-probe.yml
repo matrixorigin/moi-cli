@@ -20,7 +20,7 @@ jobs:
     env:
       CARGO_INCREMENTAL: "0"
       ASTRA_BASE: 69c3296f685f877772e9fad579dc39ccaa78a546
-      ASTRA_TREE: 4912012b247709ee9fee8f3f3e94cbfabeaca9d2
+      ASTRA_TREE: 55a8e9c27961e65a87ac1808d97b5e4129db22ee
     steps:
       - name: Checkout probe inputs
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -299,3 +299,45 @@ jobs:
             Astra/target/x86_64-pc-windows-msvc/debug/astra-edge.exe
           if-no-files-found: error
           retention-days: 14
+
+  release-contract:
+    name: Verify release archive contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ASTRA_BASE: 69c3296f685f877772e9fad579dc39ccaa78a546
+      ASTRA_TREE: 55a8e9c27961e65a87ac1808d97b5e4129db22ee
+    steps:
+      - name: Checkout probe inputs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: probe-inputs
+          persist-credentials: false
+
+      - name: Checkout pinned Astra baseline
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: matrixorigin/Astra
+          ref: 69c3296f685f877772e9fad579dc39ccaa78a546
+          path: Astra
+          persist-credentials: false
+
+      - name: Verify patched release source
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd Astra
+          test "$(git rev-parse HEAD)" = "$ASTRA_BASE"
+          git config core.autocrlf false
+          git apply --check --index ../probe-inputs/ci/astra-windows/astra-windows.patch
+          git apply --index ../probe-inputs/ci/astra-windows/astra-windows.patch
+          git diff --cached --check
+          test "$(git write-tree)" = "$ASTRA_TREE"
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+
+      - name: Run release archive contract
+        shell: bash
+        run: bash Astra/scripts/ci/test_release_contract.sh

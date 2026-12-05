@@ -6,8 +6,8 @@ does not change the production update channel.
 
 - Astra repository: `matrixorigin/Astra`
 - Fixed baseline: `69c3296f685f877772e9fad579dc39ccaa78a546`
-- Patched head: `cc37c9b680097164d32470dfaa8b08309a7cd8dc`
-- Expected patched tree: `4912012b247709ee9fee8f3f3e94cbfabeaca9d2`
+- Patched head: `2b7f0c803ffdc74757add3256ec6b3e327ecc047`
+- Expected patched tree: `55a8e9c27961e65a87ac1808d97b5e4129db22ee`
 
 The workflow checks out the fixed baseline, applies `astra-windows.patch`, and
 compares the resulting Git tree with the expected patched tree before building.

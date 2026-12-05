@@ -1,5 +1,5 @@
 diff --git a/.github/workflows/release-binaries.yml b/.github/workflows/release-binaries.yml
-index 86fbfb7..a146629 100644
+index 86fbfb7..262dfaa 100644
 --- a/.github/workflows/release-binaries.yml
 +++ b/.github/workflows/release-binaries.yml
 @@ -32,18 +32,27 @@ jobs:
@@ -25,7 +25,7 @@ index 86fbfb7..a146629 100644
 +          - os: windows-latest
 +            target: x86_64-pc-windows-msvc
 +            suffix: windows-amd64
-+            features: ''
++            features: astra-cli/release-vendored-openssl
 +            exe_suffix: .exe
  
      steps:
@@ -58,7 +58,7 @@ index 86fbfb7..a146629 100644
              reported_version="$("${candidate}" --version)"
              expected_version="${binary} ${RELEASE_VERSION}"
              if [ "${reported_version}" != "${expected_version}" ]; then
-@@ -186,8 +199,8 @@ jobs:
+@@ -186,14 +199,15 @@ jobs:
            mkdir -p "${package_dir}"
            for binary in astra astra-edge; do
              install -m 0755 \
@@ -69,6 +69,14 @@ index 86fbfb7..a146629 100644
            done
            install -m 0644 LICENSE "${package_dir}/LICENSE"
            archive="astra-v${RELEASE_VERSION}-${{ matrix.suffix }}.tar.gz"
+           source_date_epoch="$(git show -s --format=%ct "${RELEASE_SOURCE_SHA}")"
+           python3 scripts/create_reproducible_release_archive.py \
+-            "${package_dir}" "dist/${archive}" "${source_date_epoch}"
++            "${package_dir}" "dist/${archive}" "${source_date_epoch}" \
++            --exe-suffix "${{ matrix.exe_suffix }}"
+           (cd dist && checksum_file "${archive}" > "${archive}.sha256")
+ 
+       - name: Upload client candidate
 diff --git a/.github/workflows/windows-native-probe.yml b/.github/workflows/windows-native-probe.yml
 new file mode 100644
 index 0000000..b861637
@@ -707,6 +715,114 @@ index 1ae6596..91cd261 100644
  fn sync_workspace_commit_parent(path: &Path) -> std::io::Result<()> {
      #[cfg(any(test, feature = "e2e-hooks"))]
      if WORKSPACE_COMMIT_SYNC_FAILURE_ONCE.with(|fail| fail.replace(false)) {
+diff --git a/scripts/ci/test_release_contract.sh b/scripts/ci/test_release_contract.sh
+index e5ef7a0..8e832e0 100755
+--- a/scripts/ci/test_release_contract.sh
++++ b/scripts/ci/test_release_contract.sh
+@@ -8,15 +8,20 @@ fixture_root="$(mktemp -d "${TMPDIR:-/tmp}/astra-release-contract.XXXXXX")"
+ trap 'rm -rf "$fixture_root"' EXIT HUP INT TERM
+ 
+ package_dir="${fixture_root}/package"
++windows_package_dir="${fixture_root}/windows-package"
+ dist_dir="${fixture_root}/dist"
+ second_dist_dir="${fixture_root}/second-dist"
+ fake_bin_dir="${fixture_root}/fake-bin"
+ install_dir="${fixture_root}/installed"
+-mkdir -p "$package_dir" "$dist_dir" "$second_dist_dir" "$fake_bin_dir" "$install_dir"
++mkdir -p "$package_dir" "$windows_package_dir" "$dist_dir" "$second_dist_dir" "$fake_bin_dir" "$install_dir"
+ printf '%s\n' '#!/bin/sh' 'echo "astra 0.1.0"' > "${package_dir}/astra"
+ printf '%s\n' '#!/bin/sh' 'echo "astra-edge 0.1.0"' > "${package_dir}/astra-edge"
+ chmod 0755 "${package_dir}/astra" "${package_dir}/astra-edge"
+ install -m 0644 "${repo_root}/LICENSE" "${package_dir}/LICENSE"
++printf '%s\n' 'astra windows fixture' > "${windows_package_dir}/astra.exe"
++printf '%s\n' 'astra-edge windows fixture' > "${windows_package_dir}/astra-edge.exe"
++chmod 0755 "${windows_package_dir}/astra.exe" "${windows_package_dir}/astra-edge.exe"
++install -m 0644 "${repo_root}/LICENSE" "${windows_package_dir}/LICENSE"
+ 
+ sha256_file() {
+     if command -v sha256sum >/dev/null 2>&1; then
+@@ -33,16 +38,27 @@ for suffix in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64; do
+     printf '%s  %s\n' "$(sha256_file "${dist_dir}/${archive}")" "$archive" \
+         > "${dist_dir}/${archive}.sha256"
+ done
++windows_archive="astra-v0.1.0-windows-amd64.tar.gz"
++"${repo_root}/scripts/create_reproducible_release_archive.py" \
++    "$windows_package_dir" "${dist_dir}/${windows_archive}" 1700000000 \
++    --exe-suffix .exe
++printf '%s  %s\n' "$(sha256_file "${dist_dir}/${windows_archive}")" "$windows_archive" \
++    > "${dist_dir}/${windows_archive}.sha256"
+ 
+ # Repackaging the same release source must reproduce the exact archives even
+ # when filesystem metadata has changed between runs.
+ touch "${package_dir}/astra" "${package_dir}/astra-edge" "${package_dir}/LICENSE"
++touch "${windows_package_dir}/astra.exe" "${windows_package_dir}/astra-edge.exe" "${windows_package_dir}/LICENSE"
+ for suffix in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64; do
+     archive="astra-v0.1.0-${suffix}.tar.gz"
+     "${repo_root}/scripts/create_reproducible_release_archive.py" \
+         "$package_dir" "${second_dist_dir}/${archive}" 1700000000
+     cmp "${dist_dir}/${archive}" "${second_dist_dir}/${archive}"
+ done
++"${repo_root}/scripts/create_reproducible_release_archive.py" \
++    "$windows_package_dir" "${second_dist_dir}/${windows_archive}" 1700000000 \
++    --exe-suffix .exe
++cmp "${dist_dir}/${windows_archive}" "${second_dist_dir}/${windows_archive}"
+ 
+ python3 - "${dist_dir}/astra-v0.1.0-linux-amd64.tar.gz" <<'PY'
+ import sys
+@@ -57,6 +73,19 @@ assert all(member.uname == "root" and member.gname == "root" for member in membe
+ assert all(member.mtime == 1700000000 for member in members)
+ PY
+ 
++python3 - "${dist_dir}/${windows_archive}" <<'PY'
++import sys
++import tarfile
++
++with tarfile.open(sys.argv[1], mode="r:gz") as archive:
++    members = archive.getmembers()
++assert [member.name for member in members] == ["astra.exe", "astra-edge.exe", "LICENSE"]
++assert [member.mode for member in members] == [0o755, 0o755, 0o644]
++assert all(member.uid == 0 and member.gid == 0 for member in members)
++assert all(member.uname == "root" and member.gname == "root" for member in members)
++assert all(member.mtime == 1700000000 for member in members)
++PY
++
+ if "${repo_root}/scripts/create_reproducible_release_archive.py" \
+     "$package_dir" "${second_dist_dir}/invalid.tar.gz" not-an-epoch >/dev/null 2>&1; then
+     echo "release archiver accepted an invalid source date epoch" >&2
+diff --git a/scripts/create_reproducible_release_archive.py b/scripts/create_reproducible_release_archive.py
+index 980c1e5..cd45fa6 100755
+--- a/scripts/create_reproducible_release_archive.py
++++ b/scripts/create_reproducible_release_archive.py
+@@ -42,8 +42,11 @@ def regular_member(source_dir: Path, name: str) -> Path:
+     return path
+ 
+ 
+-def write_archive(source_dir: Path, output: Path, epoch: int) -> None:
+-    members = [(name, mode, regular_member(source_dir, name)) for name, mode in MEMBERS]
++def write_archive(source_dir: Path, output: Path, epoch: int, exe_suffix: str = "") -> None:
++    members = []
++    for name, mode in MEMBERS:
++        archived_name = name + exe_suffix if name != "LICENSE" else name
++        members.append((archived_name, mode, regular_member(source_dir, archived_name)))
+     output.parent.mkdir(parents=True, exist_ok=True)
+     temporary_path: Path | None = None
+     try:
+@@ -86,6 +89,7 @@ def main() -> None:
+     parser.add_argument("source_dir", type=Path)
+     parser.add_argument("output", type=Path)
+     parser.add_argument("source_date_epoch", type=parse_epoch)
++    parser.add_argument("--exe-suffix", choices=("", ".exe"), default="")
+     arguments = parser.parse_args()
+ 
+     if not arguments.source_dir.is_dir():
+@@ -96,6 +100,7 @@ def main() -> None:
+         arguments.source_dir.resolve(),
+         arguments.output.resolve(),
+         arguments.source_date_epoch,
++        exe_suffix=arguments.exe_suffix,
+     )
+ 
+ 
 diff --git a/scripts/verify-release-artifacts.sh b/scripts/verify-release-artifacts.sh
 index 0cc0488..7efb7c6 100755
 --- a/scripts/verify-release-artifacts.sh
