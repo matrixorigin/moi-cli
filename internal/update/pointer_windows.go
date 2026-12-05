@@ -75,16 +75,16 @@ func removeWindowsPointer(path string) error {
 }
 
 func pointerMatches(path, target string) bool {
-	actual, err := filepath.EvalSymlinks(path)
+	actual, err := os.Stat(path)
 	if err != nil {
 		return false
 	}
 	if !filepath.IsAbs(target) {
 		target = filepath.Join(filepath.Dir(path), target)
 	}
-	expected, err := filepath.EvalSymlinks(target)
+	expected, err := os.Stat(target)
 	if err != nil {
 		return false
 	}
-	return strings.EqualFold(filepath.Clean(actual), filepath.Clean(expected))
+	return os.SameFile(actual, expected)
 }

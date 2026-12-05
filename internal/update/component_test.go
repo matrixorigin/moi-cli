@@ -48,6 +48,22 @@ func TestExtractMemberRejectsBareExecutableForWindows(t *testing.T) {
 	}
 }
 
+func TestArchiveBodyUsesPlatformComponentFilename(t *testing.T) {
+	data := archiveBody(t, "astra", "probe")
+	compressed, err := gzip.NewReader(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer compressed.Close()
+	header, err := tar.NewReader(compressed).Next()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := componentFilename("astra"); header.Name != want {
+		t.Fatalf("member=%q, want %q", header.Name, want)
+	}
+}
+
 func writeComponentArchive(t *testing.T, memberName string) string {
 	t.Helper()
 	var data bytes.Buffer

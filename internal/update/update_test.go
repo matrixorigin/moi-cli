@@ -38,7 +38,8 @@ func archiveBytes(t *testing.T, name, version string) []byte {
 
 func archiveBody(t *testing.T, name, script string) []byte {
 	t.Helper()
-	entries := map[string]string{name: script}
+	memberName := componentFilename(name)
+	entries := map[string]string{memberName: script}
 	if name != "moi-cli" {
 		entries["LICENSE"] = "license"
 	}
@@ -46,7 +47,7 @@ func archiveBody(t *testing.T, name, script string) []byte {
 	gz := gzip.NewWriter(&out)
 	tw := tar.NewWriter(gz)
 	// Fixed order for deterministic test component reuse.
-	for _, n := range []string{name, "LICENSE"} {
+	for _, n := range []string{memberName, "LICENSE"} {
 		s, ok := entries[n]
 		if !ok {
 			continue
