@@ -162,9 +162,30 @@ def execute(args, root):
             "LOCALAPPDATA": str(root / "local-app-data"),
         })
         env.pop("ASTRA_SERVER_URL", None)
-        run([shell, "-NoProfile", "-File", installer, "-Dir", install, "-SkillDir", skills,
-             "-NoModifyPath", "-AllowLoopbackHttp"], env, args.timeout)
-        current = install / "current"
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment", 0,
+                            winreg.KEY_READ | winreg.KEY_WRITE) as user_environment:
+            try:
+                original_path = winreg.QueryValueEx(user_environment, "Path")
+            except FileNotFoundError:
+                original_path = None
+            try:
+                run([shell, "-NoProfile", "-File", installer, "-Dir", install, "-SkillDir", skills,
+                     "-AllowLoopbackHttp"], env, args.timeout)
+                current = install / "current"
+                written_path = winreg.QueryValueEx(user_environment, "Path")[0]
+                expected_path = str(current).rstrip("\\").lower()
+                path_entries = [entry.rstrip("\\").lower() for entry in written_path.split(";") if entry]
+                if expected_path not in path_entries:
+                    raise AssertionError("installer did not add the managed current directory to the user PATH")
+            finally:
+                if original_path is None:
+                    try:
+                        winreg.DeleteValue(user_environment, "Path")
+                    except FileNotFoundError:
+                        pass
+                else:
+                    winreg.SetValueEx(user_environment, "Path", 0, original_path[1], original_path[0])
 
         def verify(label):
             observed = {
@@ -204,6 +225,7 @@ def execute(args, root):
             "installed": installed,
             "updated": updated,
             "rolled_back": rolled_back,
+            "user_path_persisted": True,
             "archive_requests": dict(sorted(archive_requests.items())),
             "manifest_sha256": {label: item["hash"] for label, item in manifests.items()},
         }
