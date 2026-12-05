@@ -96,7 +96,16 @@ try {
     $handler.Dispose()
   }
   if ((Get-Item $archive).Length -ne $expectedSize) { throw "download size mismatch" }
-  if ((Get-FileHash -Algorithm SHA256 $archive).Hash.ToLowerInvariant() -ne $expected) { throw "checksum mismatch" }
+  $sha256 = [System.Security.Cryptography.SHA256]::Create()
+  $hashStream = $null
+  try {
+    $hashStream = [IO.File]::OpenRead($archive)
+    $actualHash = ([BitConverter]::ToString($sha256.ComputeHash($hashStream))).Replace("-", "").ToLowerInvariant()
+  } finally {
+    if ($hashStream -ne $null) { $hashStream.Dispose() }
+    $sha256.Dispose()
+  }
+  if ($actualHash -ne $expected) { throw "checksum mismatch" }
   if (Get-Command tar -ErrorAction SilentlyContinue) { } else { throw "tar is required" }
   $entries = @(& tar -tzf $archive)
   if ($LASTEXITCODE -ne 0 -or $entries.Count -ne 1 -or $entries[0] -ne "moi-cli.exe") { throw "unexpected archive members" }

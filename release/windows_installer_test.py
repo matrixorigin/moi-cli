@@ -35,7 +35,8 @@ class WindowsInstallerTests(unittest.TestCase):
         script = render_windows(manifest(HTTPS_ORIGIN), HTTPS_ORIGIN + "/channels/qa.json").decode()
         for marker in (
             "AllowAutoRedirect = $false",
-            "Get-FileHash -Algorithm SHA256",
+            "[System.Security.Cryptography.SHA256]::Create()",
+            "$sha256.ComputeHash($hashStream)",
             "moi-cli.exe",
             "moi-cli update install",
             '"--channel", \'https://downloads.example.test/channels/qa.json\'',
@@ -43,6 +44,7 @@ class WindowsInstallerTests(unittest.TestCase):
             'if ($AllowLoopbackHttp) { $updateArgs += "--allow-loopback-http" }',
         ):
             self.assertIn(marker, script)
+        self.assertNotIn("Get-FileHash", script)
 
     def test_loopback_requires_explicit_opt_in(self):
         channel = LOOPBACK_ORIGIN + "/channels/qa.json"
