@@ -401,9 +401,12 @@ func TestInterruptedActivationRecovery(t *testing.T) {
 				p, _ := os.Readlink(f.m.path("current"))
 				t.Fatal(p)
 			}
-			lease, err := Acquire(f.m.path("current/" + componentFilename("astra")))
+			executable := f.m.path("current/" + componentFilename("astra"))
+			lease, err := Acquire(executable)
 			if err != nil {
-				t.Fatal(err)
+				resolved, resolveErr := filepath.EvalSymlinks(executable)
+				current, currentErr := filepath.EvalSymlinks(f.m.path("current"))
+				t.Fatalf("Acquire(%q): %T %v; resolved=%q (%v); current=%q (%v)", executable, err, err, resolved, resolveErr, current, currentErr)
 			}
 			lease.Close()
 		})

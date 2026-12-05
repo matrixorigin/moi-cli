@@ -115,7 +115,14 @@ func TestPointerStateMismatchExplainsSafeReinstall(t *testing.T) {
 		t.Fatal(err)
 	}
 	wrong := "releases/" + strings.Repeat("0", 64)
+	wrongPath := f.m.path(wrong)
+	if err := os.Mkdir(wrongPath, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	if err := pointer(f.m.path("current"), wrong); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(wrongPath); err != nil {
 		t.Fatal(err)
 	}
 	_, err = f.m.Apply(t.Context(), false)

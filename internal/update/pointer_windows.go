@@ -75,16 +75,25 @@ func removeWindowsPointer(path string) error {
 }
 
 func pointerMatches(path, target string) bool {
-	actual, err := os.Stat(path)
+	actual, err := os.Readlink(path)
 	if err != nil {
 		return false
+	}
+	if !filepath.IsAbs(actual) {
+		actual = filepath.Join(filepath.Dir(path), actual)
 	}
 	if !filepath.IsAbs(target) {
 		target = filepath.Join(filepath.Dir(path), target)
 	}
-	expected, err := os.Stat(target)
-	if err != nil {
-		return false
+	return strings.EqualFold(normalizePointerPath(actual), normalizePointerPath(target))
+}
+
+// normalizePointerPath compares junction targets without requiring the target
+// to exist. Missing Skill copies and dangling pointers must remain recoverable.
+func normalizePointerPath(path string) string {
+	path = filepath.Clean(path)
+	if strings.HasPrefix(strings.ToLower(path), `\\?\unc\`) {
+		return `\\` + path[8:]
 	}
-	return os.SameFile(actual, expected)
+	return strings.TrimPrefix(path, `\\?\`)
 }

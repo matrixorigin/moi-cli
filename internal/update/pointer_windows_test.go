@@ -41,6 +41,28 @@ func TestWindowsPointerReplaceRecoverAndRemove(t *testing.T) {
 	}
 }
 
+func TestWindowsPointerMatchesMissingTarget(t *testing.T) {
+	root := t.TempDir()
+	link := filepath.Join(root, "current")
+	target := filepath.Join("releases", "missing")
+	targetPath := filepath.Join(root, target)
+	if err := os.MkdirAll(targetPath, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := pointer(link, target); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(targetPath); err != nil {
+		t.Fatal(err)
+	}
+	if !pointerMatches(link, target) {
+		t.Fatal("missing target no longer matches its recorded pointer")
+	}
+	if pointerMatches(link, filepath.Join("releases", "other")) {
+		t.Fatal("matched a different target")
+	}
+}
+
 func TestWindowsPointerRefusesToReplaceRealDirectory(t *testing.T) {
 	root := t.TempDir()
 	target := filepath.Join(root, "releases", "a")
