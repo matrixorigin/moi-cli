@@ -166,6 +166,55 @@ index 0000000..b861637
 +            target/x86_64-pc-windows-msvc/debug/astra-edge.exe
 +          if-no-files-found: error
 +          retention-days: 14
+diff --git a/crates/astra-cli/src/cli/native_auth.rs b/crates/astra-cli/src/cli/native_auth.rs
+index 8078f0b..b3cf2fc 100644
+--- a/crates/astra-cli/src/cli/native_auth.rs
++++ b/crates/astra-cli/src/cli/native_auth.rs
+@@ -508,14 +508,13 @@ mod tests {
+         let lock_path = root
+             .path()
+             .join(format!("auth/refresh-{}.lock", session.environment.key()));
++        #[cfg(unix)]
+         use std::os::unix::fs::OpenOptionsExt;
+-        let lock = std::fs::OpenOptions::new()
+-            .create(true)
+-            .truncate(false)
+-            .write(true)
+-            .mode(0o600)
+-            .open(lock_path)
+-            .unwrap();
++        let mut options = std::fs::OpenOptions::new();
++        options.create(true).truncate(false).write(true);
++        #[cfg(unix)]
++        options.mode(0o600);
++        let lock = options.open(lock_path).unwrap();
+         lock.lock_exclusive().unwrap();
+         let mut state: serde_json::Value =
+             serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+diff --git a/crates/astra-cli/src/edge_tools/tests/lsp_tests.rs b/crates/astra-cli/src/edge_tools/tests/lsp_tests.rs
+index c2fe908..6bd839d 100644
+--- a/crates/astra-cli/src/edge_tools/tests/lsp_tests.rs
++++ b/crates/astra-cli/src/edge_tools/tests/lsp_tests.rs
+@@ -887,6 +887,7 @@ fn setup_lsp_workspace(lib_rs: &str) -> (tempfile::TempDir, ToolExecutor, EnvGua
+     (dir, exe, guard)
+ }
+ 
++#[cfg(unix)]
+ fn setup_lsp_workspace_with_file(
+     lib_rs: &str,
+ ) -> (
+diff --git a/crates/astra-cli/src/entrypoint.rs b/crates/astra-cli/src/entrypoint.rs
+index 143835a..26bbb14 100644
+--- a/crates/astra-cli/src/entrypoint.rs
++++ b/crates/astra-cli/src/entrypoint.rs
+@@ -965,6 +965,7 @@ mod tests {
+         assert_eq!(result.unwrap().len(), 1_000_000);
+     }
+ 
++    #[cfg(unix)]
+     #[test]
+     fn resolve_system_prompt_at_file_permission_denied() {
+         use std::os::unix::fs::PermissionsExt;
 diff --git a/crates/astra-edge/src/main.rs b/crates/astra-edge/src/main.rs
 index d01fcea..2e21a4e 100644
 --- a/crates/astra-edge/src/main.rs

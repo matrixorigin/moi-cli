@@ -20,7 +20,7 @@ jobs:
     env:
       CARGO_INCREMENTAL: "0"
       ASTRA_BASE: 69c3296f685f877772e9fad579dc39ccaa78a546
-      ASTRA_TREE: 9aedf5e934274930b3404e767cfa91d03a457d9f
+      ASTRA_TREE: 4912012b247709ee9fee8f3f3e94cbfabeaca9d2
     steps:
       - name: Checkout probe inputs
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
