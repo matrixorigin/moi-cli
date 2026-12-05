@@ -197,6 +197,58 @@ jobs:
           & "Astra/target/x86_64-pc-windows-msvc/debug/astra-edge.exe" --version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Checkout managed Windows updater
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: matrixorigin/moi-cli
+          ref: 5a2b1cfd4748a2ece7104570caf115c9db5025aa
+          path: managed-updater
+          persist-credentials: false
+
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.25.7'
+          cache: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+
+      - name: Build managed updater versions
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Set-Location managed-updater
+          New-Item -ItemType Directory -Force -Path ../updaters | Out-Null
+          go build -mod=vendor -ldflags "-X main.version=0.1.0" -o ../updaters/moi-cli-0.1.0.exe ./cmd/moi-cli
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go build -mod=vendor -ldflags "-X main.version=0.1.1" -o ../updaters/moi-cli-0.1.1.exe ./cmd/moi-cli
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify Windows channel install update rollback (pwsh)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python managed-updater/release/windows_channel_e2e.py --astra Astra/target/x86_64-pc-windows-msvc/debug/astra.exe --astra-edge Astra/target/x86_64-pc-windows-msvc/debug/astra-edge.exe --moi-cli-v1 updaters/moi-cli-0.1.0.exe --moi-cli-v2 updaters/moi-cli-0.1.1.exe --license Astra/LICENSE --shell pwsh --work-dir e2e-pwsh
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify Windows channel install update rollback (Windows PowerShell)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python managed-updater/release/windows_channel_e2e.py --astra Astra/target/x86_64-pc-windows-msvc/debug/astra.exe --astra-edge Astra/target/x86_64-pc-windows-msvc/debug/astra-edge.exe --moi-cli-v1 updaters/moi-cli-0.1.0.exe --moi-cli-v2 updaters/moi-cli-0.1.1.exe --license Astra/LICENSE --shell powershell --work-dir e2e-powershell
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload Windows channel E2E results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-channel-e2e-${{ github.sha }}
+          path: |
+            e2e-pwsh/result.json
+            e2e-powershell/result.json
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Upload Windows probe binaries
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
