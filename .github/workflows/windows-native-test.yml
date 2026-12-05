@@ -32,9 +32,11 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $false
           $log = "update-test.log"
-          & go test -mod=vendor -v ./internal/update 2>&1 | Tee-Object -FilePath $log
+          & go test -mod=vendor -v ./internal/update *> $log
           $code = $LASTEXITCODE
+          Get-Content $log | Select-Object -Last 400
           "## Windows managed update tests`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           "```text" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           if ($code -ne 0) {
