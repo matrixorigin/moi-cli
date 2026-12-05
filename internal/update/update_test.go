@@ -329,7 +329,7 @@ func TestBusyAndOldExecutableAdmission(t *testing.T) {
 	if _, err := f.m.Apply(t.Context(), false); err != nil {
 		t.Fatal(err)
 	}
-	exe := f.m.path("releases/" + c.Hash + "/astra")
+	exe := f.m.path("releases/" + c.Hash + "/" + componentFilename("astra"))
 	lease, err := Acquire(exe)
 	if err != nil {
 		t.Fatal(err)
@@ -385,7 +385,7 @@ func TestInterruptedActivationRecovery(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			_, err := Acquire(f.m.path("releases/" + c1.Hash + "/astra"))
+			_, err := Acquire(f.m.path("releases/" + c1.Hash + "/" + componentFilename("astra")))
 			requireError(t, err, "RECOVERY_REQUIRED")
 			if err := f.m.recover(); err != nil {
 				t.Fatal(err)
@@ -401,7 +401,7 @@ func TestInterruptedActivationRecovery(t *testing.T) {
 			if p != "releases/"+c1.Hash {
 				t.Fatal(p)
 			}
-			lease, err := Acquire(f.m.path("current/astra"))
+			lease, err := Acquire(f.m.path("current/" + componentFilename("astra")))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -426,7 +426,7 @@ func TestCorruptionAndDowngradeLeaveCurrentUnchanged(t *testing.T) {
 			case "archive":
 				f.objects["/components/moi-cli/"+version+"/"+platform()+".tar.gz"] = []byte("corrupt")
 			case "release":
-				if err := os.WriteFile(f.m.path("releases/"+c.Hash+"/astra"), []byte("corrupt"), 0755); err != nil {
+				if err := os.WriteFile(f.m.path("releases/"+c.Hash+"/"+componentFilename("astra")), []byte("corrupt"), 0755); err != nil {
 					t.Fatal(err)
 				}
 			case "skill":
@@ -500,7 +500,7 @@ func TestUnownedSkillAndStandaloneProtection(t *testing.T) {
 	if s, err := os.Stat(path); err != nil || !s.IsDir() {
 		t.Fatal("user Skill changed")
 	}
-	exe := filepath.Join(t.TempDir(), "astra")
+	exe := filepath.Join(t.TempDir(), componentFilename("astra"))
 	os.WriteFile(exe, []byte("standalone"), 0700)
 	lease, err := Acquire(exe)
 	if err != nil || lease != nil {
