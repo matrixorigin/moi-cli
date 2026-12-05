@@ -1,0 +1,400 @@
+   Compiling regex v1.13.1
+   Compiling unicode-width v0.2.2
+   Compiling num-conv v0.2.1
+   Compiling time-core v0.1.8
+   Compiling time v0.3.47
+   Compiling openssl-src v300.6.1+3.6.3
+   Compiling vcpkg v0.2.15
+   Compiling pkg-config v0.3.33
+   Compiling phf_codegen v0.13.1
+   Compiling tokio-rustls v0.26.6
+   Compiling hyper-rustls v0.27.9
+   Compiling reqwest v0.12.28
+   Compiling sqlx v0.9.0
+   Compiling astra-core v0.2.17 (D:\a\moi-cli\moi-cli\Astra\crates\core)
+   Compiling astra-prompts v0.2.17 (D:\a\moi-cli\moi-cli\Astra\crates\astra-prompts)
+   Compiling openssl-sys v0.9.117
+   Compiling gix-fs v0.21.2
+   Compiling lru v0.18.3
+   Compiling thread_local v1.1.9
+   Compiling astra-turn-types v0.2.17 (D:\a\moi-cli\moi-cli\Astra\crates\astra-turn-types)
+   Compiling convert_case v0.10.0
+   Compiling gix-chunk v0.7.2
+   Compiling nonempty v0.12.0
+   Compiling lazy_static v1.5.0
+   Compiling sharded-slab v0.1.7
+   Compiling derive_more-impl v2.1.1
+   Compiling gix-tempfile v23.0.1
+   Compiling phf_macros v0.13.1
+   Compiling tracing-serde v0.2.0
+   Compiling inout v0.1.4
+   Compiling matchers v0.2.0
+   Compiling nu-ansi-term v0.50.3
+   Compiling new_debug_unreachable v1.0.6
+   Compiling openssl v0.10.81
+   Compiling foreign-types-shared v0.1.1
+   Compiling foreign-types v0.3.2
+   Compiling tracing-subscriber v0.3.23
+   Compiling derive_more v2.1.1
+   Compiling cipher v0.4.4
+   Compiling phf v0.13.1
+   Compiling gix-lock v23.0.1
+   Compiling string_cache_codegen v0.6.1
+   Compiling openssl-macros v0.1.1
+   Compiling adler2 v2.0.1
+   Compiling simd-adler32 v0.3.9
+   Compiling precomputed-hash v0.1.1
+   Compiling signature v2.2.0
+   Compiling jsonwebtoken v10.4.0
+   Compiling miniz_oxide v0.9.1
+   Compiling web_atoms v0.2.5
+   Compiling blowfish v0.9.1
+   Compiling gix-commitgraph v0.37.1
+   Compiling gix-quote v0.7.2
+   Compiling gix-sec v0.14.1
+   Compiling hmac v0.12.1
+   Compiling unsafe-libyaml v0.2.11
+   Compiling astra-sync-protocol v0.2.17 (D:\a\moi-cli\moi-cli\Astra\crates\astra-sync-protocol)
+   Compiling gix-revwalk v0.33.0
+   Compiling bcrypt v0.17.1
+   Compiling serde_yaml_ng v0.10.0
+   Compiling flate2 v1.1.10
+   Compiling string_cache v0.9.0
+   Compiling astra-logging v0.2.17 (D:\a\moi-cli\moi-cli\Astra\crates\astra-logging)
+   Compiling gix-ref v0.65.0
+   Compiling astra-runtime-env v0.2.17 (D:\a\moi-cli\moi-cli\Astra\crates\astra-runtime-env)
+   Compiling astra-config v0.2.17 (D:\a\moi-cli\moi-cli\Astra\crates\astra-config)
+   Compiling dtoa v1.0.11
+   Compiling shell-words v1.1.1
+   Compiling arrayvec v0.7.6
+   Compiling uluru v3.1.0
+   Compiling gix-command v0.9.1
+   Compiling dtoa-short v0.3.5
+   Compiling tendril v0.5.1
+   Compiling selectors v0.38.0
+   Compiling gix-packetline v0.21.5
+   Compiling gix-glob v0.26.1
+   Compiling clru v0.6.3
+   Compiling gix-url v0.36.1
+   Compiling futures-executor v0.3.34
+   Compiling cssparser-macros v0.7.0
+   Compiling tree-sitter-bash v0.23.3
+   Compiling tree-sitter v0.24.7
+   Compiling cfg_aliases v0.2.1
+   Compiling ident_case v1.0.1
+   Compiling strsim v0.11.1
+   Compiling nix v0.31.3
+   Compiling cssparser v0.37.0
+   Compiling darling_core v0.23.0
+   Compiling futures v0.3.34
+   Compiling gix-transport v0.57.2
+   Compiling gix-pack v0.72.0
+   Compiling markup5ever v0.39.0
+   Compiling gix-revision v0.47.0
+   Compiling gix-shallow v0.12.1
+   Compiling arc-swap v1.9.1
+   Compiling getopts v0.2.24
+   Compiling astra-text-utils v0.2.17 (D:\a\moi-cli\moi-cli\Astra\crates\astra-text-utils)
+   Compiling gix-config-value v0.18.1
+   Compiling maybe-async v0.2.11
+   Compiling tree-sitter-java v0.23.5
+   Compiling tree-sitter-rust v0.23.3
+   Compiling tree-sitter-cpp v0.23.4
+   Compiling tree-sitter-python v0.23.6
+   Compiling tree-sitter-go v0.23.4
+   Compiling tree-sitter-ruby v0.23.1
+   Compiling tree-sitter-typescript v0.23.2
+   Compiling servo_arc v0.4.3
+   Compiling rustc-hash v2.1.2
+   Compiling unicode-bom v2.0.3
+   Compiling streaming-iterator v0.1.9
+   Compiling gix-discover v0.53.0
+   Compiling gix-config v0.58.0
+   Compiling gix-protocol v0.63.0
+   Compiling darling_macro v0.23.0
+   Compiling gix-odb v0.82.0
+   Compiling gix-refspec v0.43.0
+   Compiling html5ever v0.39.0
+   Compiling gix-traverse v0.59.0
+   Compiling gix-diff v0.65.0
+   Compiling winsafe v0.0.19
+   Compiling env_home v0.1.0
+   Compiling ego-tree v0.11.0
+   Compiling scraper v0.27.0
+   Compiling which v7.0.3
+   Compiling gix v0.85.0
+   Compiling darling v0.23.0
+   Compiling astra-memoria v0.2.17 (D:\a\moi-cli\moi-cli\Astra\crates\astra-memoria)
+   Compiling hickory-proto v0.26.3
+   Compiling windows-implement v0.60.2
+   Compiling windows-interface v0.59.3
+   Compiling windows-strings v0.5.1
+   Compiling windows-result v0.4.1
+   Compiling similar v2.7.0
+   Compiling windows_x86_64_msvc v0.52.6
+   Compiling windows-core v0.62.2
+   Compiling hashbrown v0.14.5
+   Compiling dashmap v6.2.1
+   Compiling crossterm_winapi v0.9.1
+   Compiling async-stream-impl v0.3.6
+   Compiling anstyle v1.0.14
+   Compiling utf8parse v0.2.2
+   Compiling pulldown-cmark v0.12.2
+   Compiling once_cell_polyfill v1.70.2
+   Compiling anstyle-parse v1.0.0
+   Compiling anstyle-wincon v3.0.11
+   Compiling windows-targets v0.52.6
+   Compiling castaway v0.2.4
+   Compiling itertools v0.14.0
+   Compiling strum_macros v0.28.0
+   Compiling anstyle-query v1.1.5
+   Compiling windows-threading v0.2.1
+   Compiling utf-8 v0.7.6
+   Compiling static_assertions v1.1.0
+   Compiling windows_x86_64_msvc v0.53.1
+   Compiling async-stream v0.3.6
+   Compiling instability v0.3.12
+   Compiling pulldown-cmark-escape v0.11.0
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling unicase v2.9.0
+   Compiling ref-cast v1.0.25
+   Compiling colorchoice v1.0.5
+   Compiling anstream v1.0.0
+   Compiling compact_str v0.9.1
+   Compiling tungstenite v0.26.2
+   Compiling windows-future v0.3.2
+   Compiling unicode-truncate v2.0.1
+   Compiling windows-collections v0.3.2
+   Compiling windows-numerics v0.3.1
+   Compiling astra-messaging v0.2.17 (D:\a\moi-cli\moi-cli\Astra\crates\astra-messaging)
+   Compiling kasuari v0.4.12
+   Compiling ref-cast-impl v1.0.25
+   Compiling serde_derive_internals v0.30.0
+   Compiling strum v0.28.0
+   Compiling indoc v2.0.7
+   Compiling fnv v1.0.7
+   Compiling litrs v1.0.0
+   Compiling astra-build-info v0.2.17 (D:\a\moi-cli\moi-cli\Astra\crates\astra-build-info)
+   Compiling clap_lex v1.1.0
+   Compiling dyn-clone v1.0.20
+   Compiling clap_builder v4.6.7
+   Compiling document-features v0.2.12
+   Compiling schemars_derive v1.2.3
+   Compiling ratatui-core v0.1.2
+   Compiling windows v0.62.2
+   Compiling tokio-tungstenite v0.26.2
+   Compiling windows-sys v0.59.0
+   Compiling clap_derive v4.6.7
+   Compiling rmcp v1.6.0
+   Compiling windows-targets v0.53.5
+   Compiling process-wrap v9.1.0
+   Compiling schemars v1.2.3
+   Compiling crossterm v0.29.1 (D:\a\moi-cli\moi-cli\Astra\vendor\crossterm)
+   Compiling rmcp-macros v1.7.0
+   Compiling rustls-platform-verifier v0.7.0
+   Compiling sse-stream v0.2.6
+   Compiling line-clipping v0.3.7
+   Compiling crossbeam-epoch v0.9.18
+   Compiling pastey v0.2.2
+   Compiling clap v4.6.7
+   Compiling bitflags v1.3.2
+   Compiling crossterm v0.23.2
+   Compiling crossbeam-deque v0.8.6
+   Compiling ratatui-widgets v0.3.2
+   Compiling reqwest v0.13.3
+   Compiling windows-sys v0.60.2
+   Compiling astra-credentials v0.2.17 (D:\a\moi-cli\moi-cli\Astra\crates\astra-credentials)
+warning: unused import: `OpenOptions`
+  --> crates\astra-credentials\src\native.rs:13:22
+   |
+13 |     fs::{self, File, OpenOptions},
+   |                      ^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `astra-credentials` (lib) generated 1 warning (run `cargo fix --lib -p astra-credentials` to apply 1 suggestion)
+   Compiling convert_case v0.6.0
+   Compiling md-5 v0.10.6
+   Compiling notify-types v2.1.0
+   Compiling nibble_vec v0.1.0
+   Compiling filetime v0.2.29
+   Compiling hostname v0.4.2
+   Compiling unicode-width v0.1.14
+   Compiling error-code v3.3.2
+   Compiling endian-type v0.1.2
+   Compiling radix_trie v0.2.1
+   Compiling clipboard-win v5.4.1
+   Compiling tar v0.4.46
+   Compiling notify v8.2.0
+   Compiling derive_more-impl v1.0.0
+   Compiling ratatui-macros v0.7.2
+   Compiling crossbeam v0.8.4
+   Compiling coolor v0.5.0
+   Compiling ratatui-crossterm v0.1.2
+   Compiling rtoolbox v0.0.5
+   Compiling fd-lock v4.0.4
+   Compiling windows-sys v0.52.0
+   Compiling fuzzy-matcher v0.3.7
+   Compiling minimad v0.12.0
+   Compiling home v0.5.12
+   Compiling smawk v0.3.2
+   Compiling is_ci v1.2.0
+   Compiling unicode-linebreak v0.1.5
+   Compiling symlink v0.1.0
+   Compiling tracing-appender v0.2.5
+   Compiling textwrap v0.16.2
+   Compiling supports-color v3.0.2
+   Compiling rustyline v14.0.0
+   Compiling termimad v0.23.2
+   Compiling inquire v0.9.4
+   Compiling derive_more v1.0.0
+   Compiling rpassword v7.5.4
+   Compiling ratatui v0.30.2
+   Compiling clap_complete v4.6.11
+   Compiling nucleo-matcher v0.3.1
+   Compiling urlencoding v2.1.3
+   Compiling fernet v0.2.2
+   Compiling astra-services v0.2.17 (D:\a\moi-cli\moi-cli\Astra\crates\services)
+   Compiling astra-skills v0.2.17 (D:\a\moi-cli\moi-cli\Astra\crates\astra-skills)
+   Compiling astra-pipeline v0.2.17 (D:\a\moi-cli\moi-cli\Astra\crates\astra-pipeline)
+   Compiling astra-sandbox v0.2.17 (D:\a\moi-cli\moi-cli\Astra\crates\astra-sandbox)
+warning: unused variable: `command`
+    --> crates\astra-sandbox\src\process_isolation.rs:1715:27
+     |
+1715 | fn attach_child_to_cgroup(command: &mut tokio::process::Command, procs_path: Option<&Path>) {
+     |                           ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_command`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `procs_path`
+    --> crates\astra-sandbox\src\process_isolation.rs:1715:66
+     |
+1715 | fn attach_child_to_cgroup(command: &mut tokio::process::Command, procs_path: Option<&Path>) {
+     |                                                                  ^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_procs_path`
+
+warning: unused variable: `command`
+    --> crates\astra-sandbox\src\process_isolation.rs:1730:31
+     |
+1730 | fn attach_std_child_to_cgroup(command: &mut std::process::Command, procs_path: Option<&Path>) {
+     |                               ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_command`
+
+warning: unused variable: `procs_path`
+    --> crates\astra-sandbox\src\process_isolation.rs:1730:68
+     |
+1730 | fn attach_std_child_to_cgroup(command: &mut std::process::Command, procs_path: Option<&Path>) {
+     |                                                                    ^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_procs_path`
+
+warning: `astra-sandbox` (lib) generated 4 warnings (run `cargo fix --lib -p astra-sandbox` to apply 4 suggestions)
+   Compiling astra-tools v0.2.17 (D:\a\moi-cli\moi-cli\Astra\crates\astra-tools)
+error[E0433]: cannot find `rpc_bridge` in `crate`
+   --> crates\astra-tools\src\executor.rs:351:49
+    |
+351 |         let nested_run_script_callback = crate::rpc_bridge::is_run_script_rpc_dispatch();
+    |                                                 ^^^^^^^^^^ could not find `rpc_bridge` in the crate root
+    |
+note: found an item that was configured out
+   --> crates\astra-tools\src\lib.rs:42:9
+    |
+ 41 | #[cfg(unix)]
+    |       ---- the item is gated here
+ 42 | pub mod rpc_bridge;
+    |         ^^^^^^^^^^
+
+error[E0433]: cannot find `rpc_bridge` in `crate`
+    --> crates\astra-tools\src\shell_ops.rs:1338:39
+     |
+1338 |     let nested_in_run_script = crate::rpc_bridge::is_run_script_rpc_dispatch();
+     |                                       ^^^^^^^^^^ could not find `rpc_bridge` in the crate root
+     |
+note: found an item that was configured out
+    --> crates\astra-tools\src\lib.rs:42:9
+     |
+  41 | #[cfg(unix)]
+     |       ---- the item is gated here
+  42 | pub mod rpc_bridge;
+     |         ^^^^^^^^^^
+
+error[E0433]: cannot find `rpc_bridge` in `crate`
+   --> crates\astra-tools\src\source_preimage.rs:366:15
+    |
+366 |     if crate::rpc_bridge::is_run_script_rpc_dispatch() {
+    |               ^^^^^^^^^^ could not find `rpc_bridge` in the crate root
+    |
+note: found an item that was configured out
+   --> crates\astra-tools\src\lib.rs:42:9
+    |
+ 41 | #[cfg(unix)]
+    |       ---- the item is gated here
+ 42 | pub mod rpc_bridge;
+    |         ^^^^^^^^^^
+
+error[E0433]: cannot find `rpc_bridge` in `crate`
+   --> crates\astra-tools\src\source_preimage.rs:500:15
+    |
+500 |     if crate::rpc_bridge::is_run_script_rpc_dispatch() {
+    |               ^^^^^^^^^^ could not find `rpc_bridge` in the crate root
+    |
+note: found an item that was configured out
+   --> crates\astra-tools\src\lib.rs:42:9
+    |
+ 41 | #[cfg(unix)]
+    |       ---- the item is gated here
+ 42 | pub mod rpc_bridge;
+    |         ^^^^^^^^^^
+
+warning: unreachable statement
+   --> crates\astra-tools\src\detach.rs:168:5
+    |
+164 |         return;
+    |         ------ any code following this expression is unreachable
+...
+168 |     let deadline = tokio::time::Instant::now() + grace_period;
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unreachable statement
+    |
+    = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: unreachable statement
+    --> crates\astra-tools\src\shell_ops.rs:1500:5
+     |
+1498 |         return Err(denied());
+     |         -------------------- any code following this expression is unreachable
+1499 |     }
+1500 |     let current = workdir.verified_path().map_err(|_| denied())?;
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unreachable statement
+
+warning: unused variable: `grace_period`
+   --> crates\astra-tools\src\detach.rs:157:76
+    |
+157 | pub async fn terminate_child_gracefully(child: &mut tokio::process::Child, grace_period: Duration) {
+    |                                                                            ^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_grace_period`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `workdir`
+    --> crates\astra-tools\src\shell_ops.rs:1432:5
+     |
+1432 |     workdir: &PreparedBashWorkdir,
+     |     ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_workdir`
+
+warning: unused variable: `root`
+    --> crates\astra-tools\src\shell_ops.rs:1479:9
+     |
+1479 |     let root = workspace_root.canonicalize().map_err(|_| denied())?;
+     |         ^^^^ help: if this is intentional, prefix it with an underscore: `_root`
+
+warning: unused variable: `options`
+    --> crates\astra-tools\src\workspace_observation.rs:2140:27
+     |
+2140 |     let configure_safe = |options: &mut fs::OpenOptions| {
+     |                           ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_options`
+
+warning: unused variable: `metadata`
+    --> crates\astra-tools\src\workspace_observation.rs:2209:9
+     |
+2209 |     let metadata = file.metadata().ok()?;
+     |         ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_metadata`
+
+For more information about this error, try `rustc --explain E0433`.
+warning: `astra-tools` (lib) generated 7 warnings
+error: could not compile `astra-tools` (lib) due to 4 previous errors; 7 warnings emitted
+warning: build failed, waiting for other jobs to finish...
