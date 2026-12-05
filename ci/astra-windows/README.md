@@ -8,6 +8,7 @@ does not change the production update channel.
 - Fixed baseline: `69c3296f685f877772e9fad579dc39ccaa78a546`
 - Patched head: `f7543bda09afdf0fbe1749443e12083fc2fa359c`
 - Expected patched tree: `bce3a71939818e129626ac765525a36d063d7663`
+- Managed updater head: `c3cecfae73ed23de62d96d607380b6f1d2d481c7`
 
 The workflow checks out the fixed baseline, applies `astra-windows.patch`, and
 compares the resulting Git tree with the expected patched tree before building.
