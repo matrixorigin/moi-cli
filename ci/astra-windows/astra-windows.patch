@@ -655,7 +655,7 @@ index 5adeff4..f470969 100644
 +    }
 +}
 diff --git a/crates/services/src/session_workspace.rs b/crates/services/src/session_workspace.rs
-index 1ae6596..91cd261 100644
+index 1ae6596..c050f28 100644
 --- a/crates/services/src/session_workspace.rs
 +++ b/crates/services/src/session_workspace.rs
 @@ -1067,8 +1067,11 @@ fn lock_workspace(dir: &Path) -> std::io::Result<std::fs::File> {
@@ -731,6 +731,25 @@ index 1ae6596..91cd261 100644
  fn sync_workspace_commit_parent(path: &Path) -> std::io::Result<()> {
      #[cfg(any(test, feature = "e2e-hooks"))]
      if WORKSPACE_COMMIT_SYNC_FAILURE_ONCE.with(|fail| fail.replace(false)) {
+@@ -2206,12 +2236,16 @@ mod tests {
+         std::fs::create_dir_all(&sessions_dir).unwrap();
+         let _guard = JournalDirGuard::new(&sessions_dir);
+         let sid = "workspace-summary-unreadable";
+-        std::fs::create_dir_all(crate::session_journal::journal_file_path(sid)).unwrap();
++        let journal_path = crate::session_journal::journal_file_path(sid);
++        std::fs::create_dir_all(&journal_path).unwrap();
++        let expected = std::fs::read_to_string(&journal_path)
++            .expect_err("directory journal path should not be readable")
++            .kind();
+ 
+         let error = extract_last_compact_summary(sid)
+             .expect_err("directory journal path should surface an error");
+ 
+-        assert_eq!(error.kind(), std::io::ErrorKind::IsADirectory);
++        assert_eq!(error.kind(), expected);
+     }
+ 
+     #[test]
 diff --git a/scripts/ci/test_release_contract.sh b/scripts/ci/test_release_contract.sh
 index e5ef7a0..8e832e0 100755
 --- a/scripts/ci/test_release_contract.sh
