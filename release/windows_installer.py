@@ -13,11 +13,26 @@ def powershell_quote(value):
     return "'" + value.replace("'", "''") + "'"
 
 
-def render_windows(manifest, channel):
+def loopback_http(value, allow_path):
+    parsed = urlparse(value)
+    try:
+        port = parsed.port
+    except ValueError:
+        return False
+    return (parsed.scheme == "http" and parsed.hostname == "127.0.0.1" and port is not None
+            and not parsed.username and not parsed.password and not parsed.query and not parsed.fragment
+            and (allow_path or parsed.path in ("", "/")))
+
+
+def render_windows(manifest, channel, allow_loopback=False):
     parsed = urlparse(channel)
-    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
-        raise ValueError("trusted HTTPS channel required")
-    client_url = require_client_url(manifest.get("client_config", {}).get("astra_url"))
+    if not (allow_loopback and loopback_http(channel, True)):
+        if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
+                or parsed.query or parsed.fragment):
+            raise ValueError("trusted HTTPS channel required")
+    client_url = manifest.get("client_config", {}).get("astra_url")
+    if not (allow_loopback and loopback_http(client_url, False)):
+        client_url = require_client_url(client_url)
     compatibility = manifest.get("compatibility_reference")
     if not isinstance(compatibility, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._:/@+-]{0,159}", compatibility):
         raise ValueError("invalid compatibility reference")
@@ -26,7 +41,7 @@ def render_windows(manifest, channel):
         raise ValueError("Windows release required")
     item = entry["components"]["moi-cli"]
     url = urlparse(item["url"])
-    if (url.scheme, url.netloc) != (parsed.scheme, parsed.netloc) or url.query or url.fragment or url.username:
+    if (url.scheme, url.netloc) != (parsed.scheme, parsed.netloc) or url.query or url.fragment or url.username or url.password:
         raise ValueError("cross-origin bootstrap")
     if not re.fullmatch(r"[0-9a-f]{64}", item["sha256"]):
         raise ValueError("invalid checksum")
@@ -36,7 +51,8 @@ def render_windows(manifest, channel):
 param(
   [string]$Dir = (Join-Path $env:LOCALAPPDATA "moi\client"),
   [string]$SkillDir = (Join-Path $env:USERPROFILE ".astra\skills"),
-  [switch]$NoModifyPath
+  [switch]$NoModifyPath,
+  [switch]$AllowLoopbackHttp
 )
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
@@ -89,7 +105,17 @@ try {
   $updater = Join-Path $stage "moi-cli.exe"
   $protocol = & $updater --moi-update-protocol
   if ($LASTEXITCODE -ne 0 -or $protocol.Trim() -ne "moi-client-update-v1") { throw "unsupported updater" }
-  & $updater update install --dir $Dir --skill-dir $SkillDir --channel @CHANNEL@ --compatibility @COMPATIBILITY@ --astra-url $clientApiUrl
+  # Invoke moi-cli update install through the managed updater.
+  $updateArgs = @(
+    "update", "install",
+    "--dir", $Dir,
+    "--skill-dir", $SkillDir,
+    "--channel", @CHANNEL@,
+    "--compatibility", @COMPATIBILITY@,
+    "--astra-url", $clientApiUrl
+  )
+  if ($AllowLoopbackHttp) { $updateArgs += "--allow-loopback-http" }
+  & $updater @updateArgs
   if ($LASTEXITCODE -ne 0) { throw "moi-cli update install failed" }
   if (-not $NoModifyPath) {
     $current = [IO.Path]::GetFullPath((Join-Path $Dir "current"))
