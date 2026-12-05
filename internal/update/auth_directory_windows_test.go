@@ -67,3 +67,59 @@ func TestAuthDirectoryRejectsBroadACE(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestAuthDirectoryStagesWindows(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "auth")
+	t.Setenv("MOI_AUTH_DIR", root)
+	if _, err := authDirectoryPath(); err != nil {
+		t.Fatalf("path: %v", err)
+	}
+	userSID, err := currentWindowsUserSID()
+	if err != nil {
+		t.Fatalf("user SID: %v", err)
+	}
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	path, err := windows.UTF16PtrFromString(root)
+	if err != nil {
+		t.Fatalf("UTF-16 path: %v", err)
+	}
+	attributes, err := windows.GetFileAttributes(path)
+	if err != nil {
+		t.Fatalf("attributes: %v", err)
+	}
+	t.Logf("attributes=%#x", attributes)
+	acl, err := authDirectoryACL(userSID, systemSID)
+	if err != nil {
+		t.Fatalf("build ACL: %v", err)
+	}
+	if err := windows.SetNamedSecurityInfo(root, windows.SE_FILE_OBJECT,
+		windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION,
+		nil, nil, acl, nil); err != nil {
+		t.Fatalf("set DACL: %v", err)
+	}
+	descriptor, err := windows.GetNamedSecurityInfo(root, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION)
+	if err != nil {
+		t.Fatalf("get DACL: %v", err)
+	}
+	control, _, err := descriptor.Control()
+	if err != nil {
+		t.Fatalf("control: %v", err)
+	}
+	dacl, _, err := descriptor.DACL()
+	if err != nil {
+		t.Fatalf("DACL: %v", err)
+	}
+	t.Logf("control=%#x protected=%t ace_count=%d", control, control&windows.SE_DACL_PROTECTED != 0, dacl.AceCount)
+	for index := range int(dacl.AceCount) {
+		var ace *windows.ACCESS_ALLOWED_ACE
+		if err := windows.GetAce(dacl, uint32(index), &ace); err != nil {
+			t.Fatalf("ACE %d: %v", index, err)
+		}
+		t.Logf("ace=%d type=%d flags=%#x mask=%#x", index, ace.Header.AceType, ace.Header.AceFlags, ace.Mask)
+	}
+	if err := validateAuthDirectoryACL(root, userSID, systemSID); err != nil {
+		t.Fatalf("validate: %v", err)
+	}
+}
