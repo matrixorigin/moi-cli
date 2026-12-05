@@ -20,7 +20,7 @@ jobs:
     env:
       CARGO_INCREMENTAL: "0"
       ASTRA_BASE: 69c3296f685f877772e9fad579dc39ccaa78a546
-      ASTRA_TREE: 55a8e9c27961e65a87ac1808d97b5e4129db22ee
+      ASTRA_TREE: 3eb37c9b2fa61bc914501db6756c4483f5a31da7
     steps:
       - name: Checkout probe inputs
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -333,7 +333,7 @@ jobs:
     timeout-minutes: 20
     env:
       ASTRA_BASE: 69c3296f685f877772e9fad579dc39ccaa78a546
-      ASTRA_TREE: 55a8e9c27961e65a87ac1808d97b5e4129db22ee
+      ASTRA_TREE: 3eb37c9b2fa61bc914501db6756c4483f5a31da7
     steps:
       - name: Checkout probe inputs
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

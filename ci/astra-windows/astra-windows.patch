@@ -223,6 +223,22 @@ index 143835a..26bbb14 100644
      #[test]
      fn resolve_system_prompt_at_file_permission_denied() {
          use std::os::unix::fs::PermissionsExt;
+diff --git a/crates/astra-cli/tests/worktree_lifecycle.rs b/crates/astra-cli/tests/worktree_lifecycle.rs
+index 7bb3e47..8afe2d3 100644
+--- a/crates/astra-cli/tests/worktree_lifecycle.rs
++++ b/crates/astra-cli/tests/worktree_lifecycle.rs
+@@ -9,6 +9,11 @@ use std::path::{Path, PathBuf};
+ use std::process::Command;
+ 
+ fn main() {
++    if cfg!(not(unix)) {
++        // The sandbox coordination-root contract is Unix-specific.
++        println!("worktree_lifecycle: skipped (requires a Unix host)");
++        return;
++    }
+     if let Some(code) = astra_sandbox::run_invocation_supervisor_if_requested() {
+         std::process::exit(code);
+     }
 diff --git a/crates/astra-edge/src/main.rs b/crates/astra-edge/src/main.rs
 index d01fcea..2e21a4e 100644
 --- a/crates/astra-edge/src/main.rs
