@@ -41,14 +41,25 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           Set-Location Astra
-          if ((git rev-parse HEAD) -ne $env:ASTRA_BASE) { throw "Astra baseline mismatch" }
-          git apply --check ../probe-inputs/ci/astra-windows/astra-windows.patch
-          git apply ../probe-inputs/ci/astra-windows/astra-windows.patch
-          git diff --check
-          git add -A
-          $tree = git write-tree
-          if ($tree -ne $env:ASTRA_TREE) { throw "Patched Astra tree mismatch: $tree" }
-          git diff --cached --stat
+          try {
+            if ((git rev-parse HEAD) -ne $env:ASTRA_BASE) { throw "Astra baseline mismatch" }
+            git config core.autocrlf false
+            Write-Host "Checking patch"
+            git apply --check --index ../probe-inputs/ci/astra-windows/astra-windows.patch
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Write-Host "Applying patch to the working tree and index"
+            git apply --index ../probe-inputs/ci/astra-windows/astra-windows.patch
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            git diff --cached --check
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $tree = git write-tree
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            if ($tree -ne $env:ASTRA_TREE) { throw "Patched Astra tree mismatch: actual=$tree expected=$env:ASTRA_TREE" }
+            git diff --cached --stat
+          } catch {
+            Write-Host "::error title=Astra patch verification failed::$($_.Exception.Message)"
+            exit 1
+          }
 
       - name: Install pinned Rust target
         shell: pwsh
