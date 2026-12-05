@@ -139,6 +139,18 @@ func Discover(executable string) (*Manager, error) {
 	return m, err
 }
 
+func sameDirectory(a, b string) bool {
+	left, err := os.Stat(a)
+	if err != nil || !left.IsDir() {
+		return false
+	}
+	right, err := os.Stat(b)
+	if err != nil || !right.IsDir() {
+		return false
+	}
+	return os.SameFile(left, right)
+}
+
 func Acquire(executable string) (*os.File, error) {
 	m, err := Discover(executable)
 	if err != nil || m == nil {
@@ -157,7 +169,7 @@ func Acquire(executable string) (*os.File, error) {
 		return reject(err)
 	}
 	current, err := filepath.EvalSymlinks(m.path("current"))
-	if err != nil || current != filepath.Dir(exe) {
+	if err != nil || !sameDirectory(current, filepath.Dir(exe)) {
 		return reject(invalid("RESTART_REQUIRED"))
 	}
 	return f, nil
