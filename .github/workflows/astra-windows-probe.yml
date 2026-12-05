@@ -45,6 +45,14 @@ jobs:
           if ($head -ne $env:ASTRA_BASE) { throw "Astra baseline mismatch: $head" }
           git config core.autocrlf false
 
+      - name: Normalize patch line endings
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $patch = (Resolve-Path probe-inputs/ci/astra-windows/astra-windows.patch).Path
+          $content = [IO.File]::ReadAllText($patch).Replace("`r`n", "`n").Replace("`r", "`n")
+          [IO.File]::WriteAllText($patch, $content, [Text.UTF8Encoding]::new($false))
+
       - name: Check Windows patch
         shell: pwsh
         run: |
