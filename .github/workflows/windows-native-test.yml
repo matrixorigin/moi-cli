@@ -1,0 +1,61 @@
+name: Windows Native Test
+
+permissions:
+  contents: read
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: windows-native-test-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-update:
+    name: Test and build Windows AMD64
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.25.7'
+          cache: false
+
+      - name: Test managed updates
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          go test -mod=vendor ./internal/update
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build native CLI
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          go build -mod=vendor -o dist/moi-cli-windows-amd64.exe ./cmd/moi-cli
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run startup probes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          & "dist/moi-cli-windows-amd64.exe" --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "dist/moi-cli-windows-amd64.exe" --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload Windows test artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: moi-cli-windows-amd64-${{ github.sha }}
+          path: dist/moi-cli-windows-amd64.exe
+          if-no-files-found: error
+          retention-days: 14

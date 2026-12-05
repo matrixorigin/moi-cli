@@ -421,11 +421,12 @@ func (m *Manager) clearReinstallPointer(s State) error {
 
 func (m *Manager) validatePointers(s State) error {
 	for p, want := range map[string]string{m.path("current"): "releases/" + s.Current, filepath.Join(m.Config.SkillRoot, "moi-cli"): filepath.Join(m.skillStore(), s.Current)} {
-		target, err := os.Readlink(p)
-		if s.Current == "" && isMissing(err) {
-			continue
+		if s.Current == "" {
+			if _, err := os.Lstat(p); isMissing(err) {
+				continue
+			}
 		}
-		if err != nil || s.Current == "" || target != want {
+		if s.Current == "" || !pointerMatches(p, want) {
 			return invalid("POINTER_STATE_MISMATCH")
 		}
 	}

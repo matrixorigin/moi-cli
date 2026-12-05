@@ -32,6 +32,9 @@ func Run(ctx context.Context, args []string, out io.Writer) error {
 	}
 	var m *Manager
 	if len(args) > 0 && args[0] == "install" {
+		if err := checkInstallSupport(); err != nil {
+			return err
+		}
 		f := flag.NewFlagSet("update install", flag.ContinueOnError)
 		f.SetOutput(io.Discard)
 		root := f.String("dir", "", "installation prefix")

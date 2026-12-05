@@ -7,7 +7,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"syscall"
 	"time"
 )
 
@@ -53,14 +52,6 @@ func readJSON(path string, dest any) error {
 	}
 	return nil
 }
-func syncDir(path string) error {
-	f, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	return f.Sync()
-}
 func atomicJSON(path string, value any) error {
 	data, err := json.Marshal(value)
 	if err != nil {
@@ -94,29 +85,8 @@ func atomicFile(path string, data []byte) error {
 	return syncDir(filepath.Dir(path))
 }
 
-// A stable inode shared by Go flock and Rust fs2. Never unlink lock files.
-func lockFile(root, name string, exclusive bool) (*os.File, error) {
-	p := filepath.Join(root, name)
-	if err := regular(p); err != nil && !isMissing(err) {
-		return nil, err
-	}
-	f, err := os.OpenFile(p, os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0600)
-	if err != nil {
-		return nil, err
-	}
-	operation := syscall.LOCK_SH | syscall.LOCK_NB
-	if exclusive {
-		operation = syscall.LOCK_EX | syscall.LOCK_NB
-	}
-	if err = syscall.Flock(int(f.Fd()), operation); err != nil {
-		f.Close()
-		if errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EAGAIN) {
-			return nil, invalid("BUSY")
-		}
-		return nil, err
-	}
-	return f, nil
-}
+// Lock files are stable shared objects. Never unlink them: platform-specific
+// implementations coordinate Go updates with the Rust client's runtime lease.
 
 // Explicit commands briefly wait for the bounded startup refresh. Runtime
 // occupancy is separate and remains fail-fast. Background refresh never waits.
@@ -148,31 +118,7 @@ func (m *Manager) checkLock(ctx context.Context, wait bool) (*os.File, error) {
 }
 
 func pointer(path, target string) error {
-	if s, err := os.Lstat(path); err == nil && s.Mode()&os.ModeSymlink == 0 {
-		return invalid("UNOWNED_POINTER")
-	} else if err != nil && !isMissing(err) {
-		return err
-	}
-	if target == "" {
-		if err := os.Remove(path); err != nil && !isMissing(err) {
-			return err
-		}
-		return syncDir(filepath.Dir(path))
-	}
-	f, err := os.CreateTemp(filepath.Dir(path), ".pointer-")
-	if err != nil {
-		return err
-	}
-	f.Close()
-	os.Remove(f.Name())
-	defer os.Remove(f.Name())
-	if err = os.Symlink(target, f.Name()); err != nil {
-		return err
-	}
-	if err = os.Rename(f.Name(), path); err != nil {
-		return err
-	}
-	return syncDir(filepath.Dir(path))
+	return setPointer(path, target)
 }
 
 // Managed installation discovery is executable-relative, never PATH/env based.

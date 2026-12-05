@@ -59,6 +59,10 @@ func copyFile(source, target string) error {
 	return out.Close()
 }
 func extract(archive, dir, name string) error {
+	return extractMember(archive, dir, name, componentFilename(name))
+}
+
+func extractMember(archive, dir, name, memberName string) error {
 	f, err := os.Open(archive)
 	if err != nil {
 		return err
@@ -79,7 +83,7 @@ func extract(archive, dir, name string) error {
 		if err != nil {
 			return invalid("ARCHIVE_FORMAT")
 		}
-		if (h.Name != name && !(name != "moi-cli" && h.Name == "LICENSE")) || seen[h.Name] || h.Typeflag != tar.TypeReg || h.Mode&07000 != 0 || h.Size < 0 || h.Size > maxArchive {
+		if (h.Name != memberName && !(name != "moi-cli" && h.Name == "LICENSE")) || seen[h.Name] || h.Typeflag != tar.TypeReg || h.Mode&07000 != 0 || h.Size < 0 || h.Size > maxArchive {
 			return invalid("ARCHIVE_MEMBER")
 		}
 		seen[h.Name] = true
@@ -108,10 +112,10 @@ func extract(archive, dir, name string) error {
 	if _, err := io.Copy(io.Discard, io.LimitReader(gz, 1025)); err != nil {
 		return invalid("ARCHIVE_FORMAT")
 	}
-	if !seen[name] || (name != "moi-cli" && !seen["LICENSE"]) {
+	if !seen[memberName] || (name != "moi-cli" && !seen["LICENSE"]) {
 		return invalid("ARCHIVE_MISSING_MEMBER")
 	}
-	return os.Chmod(filepath.Join(dir, name), 0755)
+	return os.Chmod(filepath.Join(dir, memberName), 0755)
 }
 
 // versionProbeError keeps CLI_UPDATE_VERSION_PROBE stable while naming the
@@ -126,7 +130,7 @@ func probe(ctx context.Context, m *Manager, dir string, v Manifest) error {
 	p := m.Config.Platform
 	for _, name := range names {
 		probeCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		cmd := exec.CommandContext(probeCtx, filepath.Join(dir, name), "--version")
+		cmd := exec.CommandContext(probeCtx, filepath.Join(dir, componentFilename(name)), "--version")
 		var stderr bytes.Buffer
 		cmd.Stderr = &stderr
 		output, err := cmd.Output()
@@ -143,7 +147,7 @@ func probe(ctx context.Context, m *Manager, dir string, v Manifest) error {
 			return m.failVersionProbe(name, output)
 		}
 		probeCtx, cancel = context.WithTimeout(ctx, 15*time.Second)
-		output, err = exec.CommandContext(probeCtx, filepath.Join(dir, name), "--moi-update-protocol").Output()
+		output, err = exec.CommandContext(probeCtx, filepath.Join(dir, componentFilename(name)), "--moi-update-protocol").Output()
 		cancel()
 		if err != nil || strings.TrimSpace(string(output)) != Protocol {
 			return invalid("OCCUPANCY_PROTOCOL_REQUIRED")
@@ -151,7 +155,7 @@ func probe(ctx context.Context, m *Manager, dir string, v Manifest) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	if err := exec.CommandContext(ctx, filepath.Join(dir, "moi-cli"), "skill", "export", "--dir", filepath.Join(dir, "skills", "moi-cli")).Run(); err != nil {
+	if err := exec.CommandContext(ctx, filepath.Join(dir, componentFilename("moi-cli")), "skill", "export", "--dir", filepath.Join(dir, "skills", "moi-cli")).Run(); err != nil {
 		return invalid("SKILL_EXPORT")
 	}
 	return regular(filepath.Join(dir, "skills", "moi-cli", "SKILL.md"))
@@ -276,11 +280,11 @@ func (m *Manager) verifyReleaseFiles(hash string) error {
 		return invalid("LOCAL_RELEASE_MODIFIED")
 	}
 	for _, name := range names {
-		info, err := os.Stat(filepath.Join(dir, name))
+		info, err := os.Stat(filepath.Join(dir, componentFilename(name)))
 		if err != nil {
 			return err
 		}
-		if info.Mode().Perm() != 0755 {
+		if !componentModeValid(info.Mode()) {
 			return invalid("LOCAL_RELEASE_MODIFIED")
 		}
 	}

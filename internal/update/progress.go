@@ -5,9 +5,7 @@ import (
 	"io"
 	"os"
 	"strings"
-	"syscall"
 	"time"
-	"unsafe"
 )
 
 // Explicit installer/update commands alone attach this display. Background
@@ -37,10 +35,8 @@ func (p *progressDisplay) stage(label string) {
 
 func (p *progressDisplay) draw(label string) {
 	// All labels here are fixed ASCII, never URLs, paths, or server responses.
-	var size struct{ rows, cols, xpixel, ypixel uint16 }
-	_, _, errno := syscall.Syscall(syscall.SYS_IOCTL, os.Stderr.Fd(), syscall.TIOCGWINSZ, uintptr(unsafe.Pointer(&size)))
-	if errno == 0 && size.cols > 0 {
-		label = label[:min(len(label), int(size.cols)-1)]
+	if width, ok := terminalSize(os.Stderr.Fd()); ok {
+		label = label[:min(len(label), width-1)]
 	}
 	fmt.Fprintf(p.out, "\r\x1b[2K%s", label)
 }

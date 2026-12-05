@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -20,6 +21,42 @@ const Protocol = "moi-client-update-v1"
 const maxArchive int64 = 512 << 20
 
 var names = []string{"astra", "astra-edge", "moi-cli"}
+
+// Manifest component keys stay logical and platform-independent. Only archive
+// members and on-disk executables use the target platform's filename.
+func componentFilename(name string) string {
+	return componentFilenameForOS(name, runtime.GOOS)
+}
+
+func componentFilenameForOS(name, goos string) string {
+	if goos == "windows" {
+		return name + ".exe"
+	}
+	return name
+}
+
+func componentModeValid(mode fs.FileMode) bool {
+	return componentModeValidForOS(mode, runtime.GOOS)
+}
+
+func componentModeValidForOS(mode fs.FileMode, goos string) bool {
+	if goos == "windows" {
+		return mode.IsRegular()
+	}
+	return mode.Perm() == 0755
+}
+
+func checkInstallSupport() error {
+	return checkInstallSupportForOS(runtime.GOOS)
+}
+
+func checkInstallSupportForOS(goos string) error {
+	if goos == "windows" {
+		return invalid("AUTH_DIRECTORY_UNSUPPORTED")
+	}
+	return nil
+}
+
 var hashPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 var versionPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$`)
