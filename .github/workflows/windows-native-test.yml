@@ -27,6 +27,9 @@ jobs:
         with:
           go-version: '1.25.7'
           cache: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
 
       - name: Test managed updates
         shell: cmd
@@ -59,11 +62,19 @@ jobs:
           python release/windows_installer_test.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Install locked release test dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python -m pip install --index-url https://pypi.org/simple --require-hashes -r release/publish-requirements.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Test release channel contracts
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          python release/release_pipeline_test.py
+          # The full publication suite runs in the matrixflow monorepo; these contracts are standalone.
+          python release/release_pipeline_test.py ReleaseTests.test_windows_bootstrap_is_pinned ReleaseTests.test_windows_target_and_component_archive_names
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build native CLI
