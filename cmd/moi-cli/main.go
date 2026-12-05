@@ -39,6 +39,10 @@ func main() {
 	}
 	if len(os.Args) > 1 && os.Args[1] == "update" {
 		if err := update.Run(context.Background(), os.Args[2:], os.Stdout); err != nil {
+			if os.Getenv("MOI_UPDATE_ERROR_DETAIL") == "1" {
+				// Explicit acceptance diagnostics; the default public error stays sanitized.
+				fmt.Fprintf(os.Stderr, "update error detail: %+v\n", err)
+			}
 			fmt.Fprintln(os.Stderr, update.PublicError(err))
 			os.Exit(1)
 		}

@@ -154,6 +154,7 @@ def execute(args, root):
             "NO_PROXY": "127.0.0.1,localhost",
             "no_proxy": "127.0.0.1,localhost",
             "MOI_AGENT_CALL": "1",
+            "MOI_UPDATE_ERROR_DETAIL": "1",
             "MOI_AUTH_DIR": str(root / "auth"),
             "ASTRA_LOCAL_STATE_ROOT": str(root / "state"),
             "MOI_CLI_CONFIG_FILE": str(root / "moi-cli.json"),
