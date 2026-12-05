@@ -95,6 +95,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $false
           Set-Location Astra
           $log = "../windows-build.log"
           cargo build --locked -p astra-cli -p astra-edge --bin astra --bin astra-edge --no-default-features --features astra-cli/release-vendored-openssl --target x86_64-pc-windows-msvc *> $log
