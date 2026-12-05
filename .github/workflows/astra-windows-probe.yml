@@ -94,8 +94,18 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          cargo build --locked -p astra-cli -p astra-edge --bin astra --bin astra-edge --no-default-features --features astra-cli/release-vendored-openssl --target x86_64-pc-windows-msvc
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $log = "../windows-build.log"
+          cargo build --locked -p astra-cli -p astra-edge --bin astra --bin astra-edge --no-default-features --features astra-cli/release-vendored-openssl --target x86_64-pc-windows-msvc *> $log
+          $code = $LASTEXITCODE
+          Get-Content $log
+          if ($code -ne 0) {
+            "```text" | Out-File $env:GITHUB_STEP_SUMMARY -Append
+            Get-Content $log | Select-Object -Last 120 | Out-File $env:GITHUB_STEP_SUMMARY -Append
+            "```" | Out-File $env:GITHUB_STEP_SUMMARY -Append
+            $errors = Select-String -Path $log -Pattern 'error(\[|:)|cannot find|failed|linker|undefined|unresolved' | Select-Object -First 20
+            foreach ($line in $errors) { Write-Host "::error title=Windows native build::$($line.Line)" }
+            exit $code
+          }
 
       - name: Compile native Windows tests
         shell: pwsh
