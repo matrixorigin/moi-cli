@@ -95,23 +95,13 @@ jobs:
         uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
 
       - name: Build native Windows binaries
-        shell: pwsh
+        shell: cmd
         run: |
-          $ErrorActionPreference = "Stop"
-          $PSNativeCommandUseErrorActionPreference = $false
-          Set-Location Astra
-          $log = "../windows-build.log"
-          cargo build --locked -p astra-cli -p astra-edge --bin astra --bin astra-edge --no-default-features --features astra-cli/release-vendored-openssl --target x86_64-pc-windows-msvc *> $log
-          $code = $LASTEXITCODE
-          Get-Content $log
-          if ($code -ne 0) {
-            "```text" | Out-File $env:GITHUB_STEP_SUMMARY -Append
-            Get-Content $log | Select-Object -Last 120 | Out-File $env:GITHUB_STEP_SUMMARY -Append
-            "```" | Out-File $env:GITHUB_STEP_SUMMARY -Append
-            $errors = Select-String -Path $log -Pattern 'error(\[|:)|cannot find|failed|linker|undefined|unresolved' | Select-Object -First 20
-            foreach ($line in $errors) { Write-Host "::error title=Windows native build::$($line.Line)" }
-            exit $code
-          }
+          cd /d Astra
+          cargo build --locked -p astra-cli -p astra-edge --bin astra --bin astra-edge --no-default-features --features astra-cli/release-vendored-openssl --target x86_64-pc-windows-msvc > ..\windows-build.log 2>&1
+          set BUILD_EXIT=%ERRORLEVEL%
+          type ..\windows-build.log
+          exit /b %BUILD_EXIT%
 
       - name: Publish failed Windows build log
         if: ${{ failure() }}
