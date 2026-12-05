@@ -1,5 +1,5 @@
 diff --git a/.github/workflows/release-binaries.yml b/.github/workflows/release-binaries.yml
-index 86fbfb7..9a4b121 100644
+index 86fbfb7..a146629 100644
 --- a/.github/workflows/release-binaries.yml
 +++ b/.github/workflows/release-binaries.yml
 @@ -32,18 +32,27 @@ jobs:
@@ -30,7 +30,18 @@ index 86fbfb7..9a4b121 100644
  
      steps:
        - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-@@ -128,14 +137,14 @@ jobs:
+@@ -90,6 +99,10 @@ jobs:
+           sudo apt-get "${apt_options[@]}" update
+           sudo apt-get "${apt_options[@]}" install -y --no-install-recommends musl-tools
+ 
++      - name: Set up MSVC development environment
++        if: ${{ runner.os == 'Windows' }}
++        uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
++
+       - name: Build client candidates
+         shell: bash
+         env:
+@@ -128,14 +141,14 @@ jobs:
          shell: bash
          run: |
            set -euo pipefail
@@ -47,7 +58,7 @@ index 86fbfb7..9a4b121 100644
              reported_version="$("${candidate}" --version)"
              expected_version="${binary} ${RELEASE_VERSION}"
              if [ "${reported_version}" != "${expected_version}" ]; then
-@@ -186,8 +195,8 @@ jobs:
+@@ -186,8 +199,8 @@ jobs:
            mkdir -p "${package_dir}"
            for binary in astra astra-edge; do
              install -m 0755 \
@@ -60,10 +71,10 @@ index 86fbfb7..9a4b121 100644
            archive="astra-v${RELEASE_VERSION}-${{ matrix.suffix }}.tar.gz"
 diff --git a/.github/workflows/windows-native-probe.yml b/.github/workflows/windows-native-probe.yml
 new file mode 100644
-index 0000000..d2b5966
+index 0000000..f2c036f
 --- /dev/null
 +++ b/.github/workflows/windows-native-probe.yml
-@@ -0,0 +1,71 @@
+@@ -0,0 +1,77 @@
 +name: Windows Native Probe
 +
 +permissions:
@@ -96,6 +107,12 @@ index 0000000..d2b5966
 +          rustup override set 1.97.0
 +          rustup target add x86_64-pc-windows-msvc
 +          rustc --version
++
++      - name: Set up MSVC development environment
++        uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
++
++      - name: Set up MSVC development environment
++        uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
 +
 +      - name: Build native Windows binaries
 +        shell: pwsh
