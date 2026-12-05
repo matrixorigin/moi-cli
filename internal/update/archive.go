@@ -468,13 +468,7 @@ func syncTree(root string) error {
 		if err := regular(p); err != nil {
 			return err
 		}
-		f, err := os.Open(p)
-		if err != nil {
-			return err
-		}
-		err = f.Sync()
-		f.Close()
-		return err
+		return syncFile(p)
 	})
 	if err != nil {
 		return err
