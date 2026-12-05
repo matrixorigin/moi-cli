@@ -1,0 +1,35 @@
+{
+  "archive_requests": {
+    "/components/astra-edge/0.2.17/windows-amd64.tar.gz": 1,
+    "/components/astra/0.2.17/windows-amd64.tar.gz": 1,
+    "/components/moi-cli/0.1.0/windows-amd64.tar.gz": 2,
+    "/components/moi-cli/0.1.1/windows-amd64.tar.gz": 1
+  },
+  "astra_version": "0.2.17",
+  "installed": {
+    "astra": "0.2.17",
+    "astra-edge": "0.2.17",
+    "moi-cli": "0.1.0"
+  },
+  "manifest_sha256": {
+    "v1": "9d22ec3056e3a2f3a7bff3102c227560bd4a094a3da3e8be8d705be19a5f0cbc",
+    "v2": "28155ba253d26ffebc050d1676e71e79fe273b71726fb5a79679d31245b6b736"
+  },
+  "rolled_back": {
+    "astra": "0.2.17",
+    "astra-edge": "0.2.17",
+    "moi-cli": "0.1.0"
+  },
+  "shell": "pwsh",
+  "status": "passed",
+  "updated": {
+    "astra": "0.2.17",
+    "astra-edge": "0.2.17",
+    "moi-cli": "0.1.1"
+  },
+  "updater_versions": {
+    "v1": "0.1.0",
+    "v2": "0.1.1"
+  },
+  "user_path_persisted": true
+}

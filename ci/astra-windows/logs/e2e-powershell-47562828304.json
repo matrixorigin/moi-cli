@@ -1,0 +1,4 @@
+{
+  "status": "failed",
+  "error": "command failed: C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.EXE -NoProfile -File D:\\a\\moi-cli\\moi-cli\\e2e-powershell\\install.ps1 -Dir D:\\a\\moi-cli\\moi-cli\\e2e-powershell\\install -SkillDir D:\\a\\moi-cli\\moi-cli\\e2e-powershell\\skills -AllowLoopbackHttp\nstdout:\n\nstderr:\nD:\\a\\moi-cli\\moi-cli\\e2e-powershell\\install.ps1 : The term 'Get-FileHash' is not recognized as the name of a cmdlet, \nfunction, script file, or operable program. Check the spelling of the name, or if a path was included, verify that the \npath is correct and try again.\n    + CategoryInfo          : ObjectNotFound: (Get-FileHash:String) [install.ps1], CommandNotFoundException\n    + FullyQualifiedErrorId : CommandNotFoundException,install.ps1\n \n"
+}
