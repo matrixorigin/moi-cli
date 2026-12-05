@@ -36,30 +36,42 @@ jobs:
           path: Astra
           persist-credentials: false
 
-      - name: Apply and verify Windows patch
+      - name: Verify Astra baseline
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           Set-Location Astra
-          try {
-            if ((git rev-parse HEAD) -ne $env:ASTRA_BASE) { throw "Astra baseline mismatch" }
-            git config core.autocrlf false
-            Write-Host "Checking patch"
-            git apply --check --index ../probe-inputs/ci/astra-windows/astra-windows.patch
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            Write-Host "Applying patch to the working tree and index"
-            git apply --index ../probe-inputs/ci/astra-windows/astra-windows.patch
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            git diff --cached --check
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            $tree = git write-tree
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            if ($tree -ne $env:ASTRA_TREE) { throw "Patched Astra tree mismatch: actual=$tree expected=$env:ASTRA_TREE" }
-            git diff --cached --stat
-          } catch {
-            Write-Host "::error title=Astra patch verification failed::$($_.Exception.Message)"
-            exit 1
-          }
+          $head = git rev-parse HEAD
+          if ($head -ne $env:ASTRA_BASE) { throw "Astra baseline mismatch: $head" }
+          git config core.autocrlf false
+
+      - name: Check Windows patch
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Set-Location Astra
+          git apply --check --index ../probe-inputs/ci/astra-windows/astra-windows.patch
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Apply Windows patch
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Set-Location Astra
+          git apply --index ../probe-inputs/ci/astra-windows/astra-windows.patch
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify patched Astra tree
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Set-Location Astra
+          git diff --cached --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $tree = git write-tree
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($tree -ne $env:ASTRA_TREE) { throw "Patched Astra tree mismatch: actual=$tree expected=$env:ASTRA_TREE" }
+          git diff --cached --stat
 
       - name: Install pinned Rust target
         shell: pwsh
