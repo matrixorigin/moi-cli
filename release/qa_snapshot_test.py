@@ -79,7 +79,7 @@ print(json.dumps({"binary": name, "args": args, "env": {k: os.environ.get(k) for
             binary = self.root / name
             binary.write_text(self.binary_script)
             version = "0.1.0" if name == "moi-cli" else self.env["ASTRA_VERSION"]
-            data = package_component(binary, None if name == "moi-cli" else b"License")
+            data = package_component(binary, None if name == "moi-cli" else b"License", component=name, target=self.target)
             filename = f"{name}-{version}-{self.target}.tar.gz"
             (folder / filename).write_bytes(data)
             components[name] = {"version": version, "filename": filename, "sha256": digest(data), "size": len(data)}

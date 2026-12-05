@@ -17,6 +17,7 @@ from release_candidate import (
 )
 from release_transport import download, verify_public, verify_stream
 from channel_installer import render as render_installer
+from windows_installer import render_windows as render_windows_installer
 
 
 LOGGER = logging.getLogger("moi.release")
@@ -142,6 +143,8 @@ def publish(store, manifest, uploads):
     if (digest(metadata[installer_key]) != manifest["installer"]["sha256"]
             or len(metadata[installer_key]) != manifest["installer"]["size"]):
         raise ValueError("local installer changed after assembly")
+    if "windows-amd64" in manifest["platforms"]:
+        metadata[manifest["windows_installer"]["key"]] = verified_windows_installer(manifest, environment)
     return publish_immutable_files(store, uploads, metadata, components, manifest_data)
 
 
@@ -217,7 +220,7 @@ def validate_platform_coverage(manifest, previous_manifest):
     selected = set(manifest["platforms"])
     if previous_manifest is None:
         if selected != set(TARGETS):
-            raise ValueError("first Prod release requires all four platforms")
+            raise ValueError("first Prod release requires all supported platforms")
         return
     missing = set(previous_manifest["platforms"]) - selected
     if missing:
@@ -292,6 +295,21 @@ def verify_published_objects(store, manifest):
         verify_public(PUBLIC_URL + "/" + installer["key"], installer["sha256"], installer["size"])
     else:
         store.verify_public(installer["key"], installer["sha256"], installer["size"])
+    windows = manifest.get("windows_installer")
+    if windows is not None:
+        if store is None:
+            verify_public(PUBLIC_URL + "/" + windows["key"], windows["sha256"], windows["size"])
+        else:
+            store.verify_public(windows["key"], windows["sha256"], windows["size"])
+
+
+def verified_windows_installer(manifest, environment):
+    data = render_windows_installer(manifest, channel_url(environment))
+    reference = manifest.get("windows_installer", {})
+    if (reference.get("key") != f"bundles/{manifest['bundle_version']}/install.ps1"
+            or digest(data) != reference.get("sha256") or len(data) != reference.get("size")):
+        raise ValueError("local Windows installer changed after assembly")
+    return data
 
 
 def write_channel(store, environment, bundle_version, manifest_sha, sequence, previous, now=None):
@@ -400,6 +418,13 @@ def promote_environment(store, source_version, source_sha, astra_url, prod_allow
     installer_bytes = render_installer(manifest, channel_url("prod"))
     manifest["installer"] = {"key": f"bundles/{prod_version}/install.sh",
                              "sha256": digest(installer_bytes), "size": len(installer_bytes)}
+    windows_bytes = None
+    if "windows-amd64" in manifest["platforms"]:
+        windows_bytes = render_windows_installer(manifest, channel_url("prod"))
+        manifest["windows_installer"] = {"key": f"bundles/{prod_version}/install.ps1",
+                                         "sha256": digest(windows_bytes), "size": len(windows_bytes)}
+    else:
+        manifest.pop("windows_installer", None)
     validate_manifest(manifest, prod_version)
     for target, platform in source["platforms"].items():
         for name, item in platform["components"].items():
@@ -416,10 +441,14 @@ def promote_environment(store, source_version, source_sha, astra_url, prod_allow
     if (digest(rendered_qa) != source["installer"]["sha256"]
             or len(rendered_qa) != source["installer"]["size"]):
         raise ValueError("installer template does not match the published QA installer")
+    if "windows-amd64" in source["platforms"]:
+        verified_windows_installer(source, "qa")
     verify_published_objects(store, source)
     manifest_data = canonical(manifest)
     metadata = {f"bundles/{prod_version}/manifest.json": manifest_data,
                 manifest["installer"]["key"]: installer_bytes}
+    if windows_bytes is not None:
+        metadata[manifest["windows_installer"]["key"]] = windows_bytes
     if store is None:
         print("verified QA bundle for Prod promotion (dry-run)", prod_version, digest(manifest_data))
         return digest(manifest_data)

@@ -20,14 +20,16 @@ import tempfile
 import tomllib
 import urllib.parse
 
-from bundle import native_target, version_of
+from bundle import component_filename, native_target, version_of
 from check_native_skill import check as check_native_skill
 from channel_installer import render as render_installer, require_client_url
+from windows_installer import render_windows as render_windows_installer
 from release_transport import download, verify_public
 
-TARGETS = ("darwin-amd64", "darwin-arm64", "linux-amd64", "linux-arm64")
+TARGETS = ("darwin-amd64", "darwin-arm64", "linux-amd64", "linux-arm64", "windows-amd64")
 RUNNERS = {"darwin-amd64": "macos-15-intel", "darwin-arm64": "macos-15",
-           "linux-amd64": "ubuntu-24.04", "linux-arm64": "ubuntu-24.04-arm"}
+           "linux-amd64": "ubuntu-24.04", "linux-arm64": "ubuntu-24.04-arm",
+           "windows-amd64": "windows-latest"}
 COMPONENTS = ("astra", "astra-edge", "moi-cli")
 BUCKET = "astra-suite"
 ENDPOINT = "https://oss-cn-hangzhou.aliyuncs.com"
@@ -40,6 +42,7 @@ RUST_TARGETS = {
     "linux-arm64": "aarch64-unknown-linux-musl",
     "darwin-amd64": "x86_64-apple-darwin",
     "darwin-arm64": "aarch64-apple-darwin",
+    "windows-amd64": "x86_64-pc-windows-msvc",
 }
 
 
@@ -273,8 +276,12 @@ def archive_members(data, expected):
         return result
 
 
-def package_component(binary, license_data=None):
-    entries = {binary.name: regular_bytes(binary)}
+def package_component(binary, license_data=None, component=None, target=None):
+    target = native_target() if target is None else target
+    name = component or binary.name
+    if component is None and target.startswith("windows-") and name.lower().endswith(".exe"):
+        name = name[:-4]
+    entries = {component_filename(name, target): regular_bytes(binary)}
     if license_data is not None:
         entries["LICENSE"] = license_data
     output = io.BytesIO()
@@ -399,8 +406,8 @@ def parse_upstream_build_steps(data, target):
         if name == "Verify Darwin session execution lease contract" and not target.startswith("darwin-"):
             continue
         def render(value):
-            for key in ("target", "features"):
-                value = value.replace("${{ matrix." + key + " }}", matrix[key])
+            for key in ("target", "features", "exe_suffix"):
+                value = value.replace("${{ matrix." + key + " }}", matrix.get(key, ""))
             if "${{" in value:
                 raise ValueError("unsupported upstream build expression")
             return value
@@ -441,7 +448,7 @@ def fetch_astra(version, target, destination):
     data = download(url, MAX_ARCHIVE, redirects=True)
     if len(data) != asset.get("size") or "sha256:" + digest(data) != asset["digest"]:
         raise ValueError("Astra release asset size or digest mismatch")
-    members = archive_members(data, ("astra", "astra-edge", "LICENSE"))
+    members = archive_members(data, tuple(component_filename(name, target) for name in ("astra", "astra-edge")) + ("LICENSE",))
     destination.mkdir()
     for name, content in members.items():
         path = destination / name
@@ -492,6 +499,15 @@ def validate_manifest(manifest, bundle_version):
             or not re.fullmatch(r"[0-9a-f]{64}", installer.get("sha256", ""))
             or type(installer.get("size")) is not int or not 0 < installer["size"] < 65536):
         raise ValueError("invalid bundle installer reference")
+    windows_installer = manifest.get("windows_installer")
+    if "windows-amd64" in manifest["platforms"]:
+        if (not isinstance(windows_installer, dict)
+                or windows_installer.get("key") != f"bundles/{bundle_version}/install.ps1"
+                or not re.fullmatch(r"[0-9a-f]{64}", windows_installer.get("sha256", ""))
+                or type(windows_installer.get("size")) is not int or not 0 < windows_installer["size"] < 65536):
+            raise ValueError("invalid Windows bundle installer reference")
+    elif windows_installer is not None:
+        raise ValueError("unexpected Windows bundle installer reference")
     shared = None
     for platform in manifest["platforms"].values():
         if not isinstance(platform, dict) or set(platform.get("components", {})) != set(COMPONENTS):
@@ -553,9 +569,10 @@ def reused_component(manifest, target, name, root):
     data = download(item["url"], item["size"])
     if digest(data) != item["sha256"] or len(data) != item["size"]:
         raise ValueError("reused component digest/size mismatch")
-    members = archive_members(data, (name,) if name == "moi-cli" else (name, "LICENSE"))
-    binary = root / name
-    binary.write_bytes(members[name])
+    archive_name = component_filename(name, target)
+    members = archive_members(data, (archive_name,) if name == "moi-cli" else (archive_name, "LICENSE"))
+    binary = root / archive_name
+    binary.write_bytes(members[archive_name])
     binary.chmod(0o755)
     if "LICENSE" in members:
         (root / "LICENSE").write_bytes(members["LICENSE"])
@@ -632,7 +649,7 @@ def prepare(moi, moi_version, astra_version, source_sha, output, astra_root=None
             binary_root, license_path = release_root, release_root / "LICENSE"
         else:
             raise ValueError("provide exactly one Astra source, release directory or reuse manifest")
-        binaries = {name: binary_root / name for name in ("astra", "astra-edge")}
+        binaries = {name: binary_root / component_filename(name, target) for name in ("astra", "astra-edge")}
         binaries["moi-cli"] = moi
         for name in ("astra", "astra-edge"):
             if version_of(binaries[name], name + " ") != name + " " + astra_version:
@@ -650,7 +667,7 @@ def prepare(moi, moi_version, astra_version, source_sha, output, astra_root=None
             version = moi_version if name == "moi-cli" else astra_version
             filename = f"{name}-{version}-{target}.tar.gz"
             license_data = None if name == "moi-cli" else regular_bytes(license_path)
-            data = reused[name] if name in reused else package_component(binary, license_data)
+            data = reused[name] if name in reused else package_component(binary, license_data, component=name, target=target)
             (output / filename).write_bytes(data)
             files[name] = {"version": version, "filename": filename,
                            "sha256": digest(data), "size": len(data)}
@@ -709,7 +726,8 @@ def assemble(root, bundle_version, moi_version, astra_version, source_sha, compa
             data = regular_bytes(folder / filename)
             if digest(data) != item.get("sha256") or len(data) != item.get("size"):
                 raise ValueError("component artifact digest/size mismatch")
-            archive_members(data, (name,) if name == "moi-cli" else (name, "LICENSE"))
+            archive_name = component_filename(name, target)
+            archive_members(data, (archive_name,) if name == "moi-cli" else (archive_name, "LICENSE"))
             key = f"components/{name}/{version}/{target}.tar.gz"
             uploads[key] = folder / filename
             entries[name] = {"version": version, "key": key, "url": PUBLIC_URL + "/" + key,
@@ -726,6 +744,10 @@ def assemble(root, bundle_version, moi_version, astra_version, source_sha, compa
     installer = render_installer(manifest, channel_url(release_environment))
     manifest["installer"] = {"key": f"bundles/{bundle_version}/install.sh",
                              "sha256": digest(installer), "size": len(installer)}
+    if "windows-amd64" in platforms:
+        windows_installer = render_windows_installer(manifest, channel_url(release_environment))
+        manifest["windows_installer"] = {"key": f"bundles/{bundle_version}/install.ps1",
+                                         "sha256": digest(windows_installer), "size": len(windows_installer)}
     return validate_manifest(manifest, bundle_version), uploads
 
 

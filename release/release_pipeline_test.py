@@ -2,7 +2,7 @@
 """Offline publication tests. Uses synthetic binaries and an in-memory OSS.
 
 Run with publish-requirements.txt installed. Native candidate execution is a
-separate four-platform workflow gate, not simulated by these tests.
+separate per-platform workflow gate, not simulated by these tests.
 """
 from datetime import datetime, timezone
 import copy
@@ -387,7 +387,7 @@ class ReleaseTests(unittest.TestCase):
                 version = moi_version if name == "moi-cli" else "0.2.4"
                 binary = self.root / name
                 binary.write_bytes(f"synthetic {name} {version} {target}".encode())
-                data = candidate.package_component(binary, None if name == "moi-cli" else b"license")
+                data = candidate.package_component(binary, None if name == "moi-cli" else b"license", component=name, target=target)
                 filename = f"{name}-{version}-{target}.tar.gz"
                 (folder / filename).write_bytes(data)
                 entries[name] = {"version": version, "filename": filename,
@@ -428,8 +428,8 @@ class ReleaseTests(unittest.TestCase):
                                        expected_sha or candidate.digest(candidate.canonical(self.manifest)), sequence,
                                        self.manifest["client_config"]["astra_url"], self.now)
 
-    def test_complete_set_contains_twelve_objects_and_embedded_skill(self):
-        self.assertEqual(12, len(self.uploads))
+    def test_complete_set_contains_component_objects_and_embedded_skill(self):
+        self.assertEqual(len(candidate.TARGETS) * len(candidate.COMPONENTS), len(self.uploads))
         self.assertEqual("embedded-export", self.manifest["skill"]["delivery"])
         self.assertTrue(all(k.startswith("components/") for k in self.uploads))
         for platform in self.manifest["platforms"].values():
@@ -447,8 +447,8 @@ class ReleaseTests(unittest.TestCase):
                 self.assertEqual({target}, set(self.manifest["platforms"]))
                 self.assertEqual(3, len(self.uploads))
                 self.publish()
-                self.assertEqual(6, len(self.store.writes))
-                with self.assertRaisesRegex(ValueError, "four platforms"):
+                self.assertEqual(len(self.uploads) + 3, len(self.store.writes))
+                with self.assertRaisesRegex(ValueError, "all supported platforms"):
                     self.promote()
                 self.assertNotIn("channels/stable.json", self.store.objects)
                 installer = self.store.get(f"bundles/single-{target}/install.sh").decode()
@@ -472,11 +472,11 @@ class ReleaseTests(unittest.TestCase):
 
     def test_candidate_upload_does_not_promote_and_is_idempotent(self):
         self.publish()
-        self.assertEqual(15, len(self.store.writes))  # components, source, manifest, installer
+        self.assertEqual(len(self.uploads) + 4, len(self.store.writes))  # components, source, manifest, installer
         self.assertNotIn("channels/stable.json", self.store.objects)
         self.assertTrue(all(immutable for _, immutable in self.store.writes))
         self.publish()
-        self.assertEqual(15, len(self.store.writes))
+        self.assertEqual(len(self.uploads) + 4, len(self.store.writes))
 
     def test_bootstrap_is_pinned_and_must_be_public_before_promotion(self):
         self.publish()
@@ -484,8 +484,14 @@ class ReleaseTests(unittest.TestCase):
         script = self.store.objects[item["key"]]
         self.assertEqual(candidate.digest(script), item["sha256"])
         self.assertEqual(len(script), item["size"])
-        for platform in self.manifest["platforms"].values():
-            self.assertIn(platform["components"]["moi-cli"]["sha256"].encode(), script)
+        for target, platform in self.manifest["platforms"].items():
+            if target != "windows-amd64":
+                self.assertIn(platform["components"]["moi-cli"]["sha256"].encode(), script)
+        windows_item = self.manifest["windows_installer"]
+        windows_script = self.store.objects[windows_item["key"]]
+        self.assertEqual(candidate.digest(windows_script), windows_item["sha256"])
+        self.assertEqual(len(windows_script), windows_item["size"])
+        self.assertIn(self.manifest["platforms"]["windows-amd64"]["components"]["moi-cli"]["sha256"].encode(), windows_script)
         syntax = subprocess.run(["sh", "-n"], input=script, capture_output=True)
         self.assertEqual(0, syntax.returncode, syntax.stderr)
         del self.store.objects[item["key"]]
@@ -514,7 +520,7 @@ class ReleaseTests(unittest.TestCase):
         self.manifest, self.uploads = self.assemble(root, "1.0.1", "2026.09.17.2")
         self.publish(True, 2001)
         components = [key for key, _ in self.store.writes if key.startswith("components/")]
-        self.assertEqual(4, len(components))
+        self.assertEqual(len(candidate.TARGETS), len(components))
         self.assertTrue(all(key.startswith("components/moi-cli/1.0.1/") for key in components))
 
     def test_conflicting_component_is_rejected_before_any_write(self):
@@ -537,7 +543,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertNotIn("bundles/2026.09.17.1/manifest.json", self.store.objects)
         self.store.fail_key = None
         self.publish(True)
-        self.assertEqual(17, len(self.store.writes))  # complete upload plus stable installer and channel
+        self.assertEqual(len(self.uploads) + 6, len(self.store.writes))  # complete upload plus stable installer and channel
 
     def test_bad_readback_never_promotes(self):
         original = self.store.put
@@ -743,6 +749,36 @@ class ReleaseTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 candidate.require_bundle(value)
 
+    def test_windows_target_and_component_archive_names(self):
+        self.assertIn("windows-amd64", candidate.TARGETS)
+        self.assertEqual(candidate.RUNNERS["windows-amd64"], "windows-latest")
+        self.assertEqual(candidate.RUST_TARGETS["windows-amd64"], "x86_64-pc-windows-msvc")
+        for name in candidate.COMPONENTS:
+            with self.subTest(component=name):
+                binary = self.root / (name + "-windows-amd64.exe")
+                binary.write_bytes(("synthetic " + name).encode())
+                data = candidate.package_component(
+                    binary, None if name == "moi-cli" else b"license",
+                    component=name, target="windows-amd64")
+                with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
+                    expected = {name + ".exe"}
+                    if name != "moi-cli":
+                        expected.add("LICENSE")
+                    self.assertEqual(set(archive.getnames()), expected)
+                    self.assertEqual(archive.getmember(name + ".exe").mode, 0o755)
+
+    def test_windows_bootstrap_is_pinned(self):
+        reference = self.manifest["windows_installer"]
+        self.assertEqual(reference["key"], f"bundles/{self.manifest['bundle_version']}/install.ps1")
+        script = candidate.render_windows_installer(self.manifest, candidate.channel_url(self.manifest["release_environment"])).decode()
+        item = self.manifest["platforms"]["windows-amd64"]["components"]["moi-cli"]
+        self.assertIn(item["url"], script)
+        self.assertIn(item["sha256"], script)
+        for marker in ("AllowAutoRedirect = $false", "Get-FileHash -Algorithm SHA256",
+                       "moi-cli.exe", "update install", "--channel", "--compatibility", "--astra-url"):
+            self.assertIn(marker, script)
+        self.assertEqual(candidate.digest(script.encode()), reference["sha256"])
+
     def test_deterministic_packaging_and_symlink_refusal(self):
         binary = self.root / "moi-cli"
         first = candidate.package_component(binary)
@@ -869,7 +905,7 @@ class ReleaseTests(unittest.TestCase):
 
     def test_source_manifest_preserves_commit_and_same_component_contract(self):
         self.manifest, self.uploads = self.source_candidates()
-        self.assertEqual(12, len(self.uploads))
+        self.assertEqual(len(candidate.TARGETS) * len(candidate.COMPONENTS), len(self.uploads))
         self.publish()
         self.assertNotIn("channels/stable.json", self.store.objects)
         for platform in self.manifest["platforms"].values():
@@ -897,6 +933,7 @@ class ReleaseTests(unittest.TestCase):
         self.store.writes.clear()
         self.manifest["bundle_version"] = "another-bundle"
         self.manifest["installer"]["key"] = "bundles/another-bundle/install.sh"
+        self.manifest["windows_installer"]["key"] = "bundles/another-bundle/install.ps1"
         for platform in self.manifest["platforms"].values():
             platform["astra_source"]["commit_sha"] = "e" * 40
         with self.assertRaisesRegex(ValueError, "immutable release conflict.*source.json"):
@@ -1028,7 +1065,7 @@ class ReleaseTests(unittest.TestCase):
             binary_root = source / "target" / candidate.RUST_TARGETS[target] / "release"
             binary_root.mkdir(parents=True)
             for name in ("astra", "astra-edge"):
-                (binary_root / name).write_bytes(b"new synthetic binary")
+                (binary_root / candidate.component_filename(name, target)).write_bytes(b"new synthetic binary")
             with patch.object(candidate, "native_target", return_value=target), \
                     patch.object(candidate, "download", side_effect=self.download_published), \
                     patch.object(candidate, "source_identity", return_value=provenance), \
@@ -1038,7 +1075,7 @@ class ReleaseTests(unittest.TestCase):
                     patch.object(candidate, "check_native_skill") as probe:
                 candidate.prepare(self.root / "missing-moi", "1.0.0", "0.2.5", self.sha,
                                   prepared / target, source, "d" * 40, moi_reuse_manifest=original)
-                self.assertEqual("moi-cli", probe.call_args.args[1].name)
+                self.assertEqual(candidate.component_filename("moi-cli", target), probe.call_args.args[1].name)
         manifest, uploads = candidate.assemble(prepared, "2026.10.10.1-qa", "1.0.0", "0.2.5",
                                                self.sha, "server-contract-v1", "source", "d" * 40,
                                                astra_url="https://astra.example.test", release_environment="qa")
@@ -1345,9 +1382,9 @@ class ReleaseTests(unittest.TestCase):
         moi = self.root / "moi-cli"
         moi.write_bytes(b"new moi-cli 1.0.1")
         original_pack = candidate.package_component
-        def package(binary, license_data=None):
+        def package(binary, license_data=None, component=None, target=None):
             self.assertEqual("moi-cli", binary.name)
-            return original_pack(binary, license_data)
+            return original_pack(binary, license_data, component=component, target=target)
         for target in candidate.TARGETS:
             with patch.object(candidate, "native_target", return_value=target), \
                     patch.object(candidate, "download", side_effect=self.download_published), \
@@ -1367,7 +1404,7 @@ class ReleaseTests(unittest.TestCase):
                                                        "contract-v2", "source", "d" * 40, astra_url="https://astra.example.test")
         self.publish()
         self.assertEqual(fields["moi_source_sha"], self.manifest["moi_source_sha"])
-        self.assertEqual(6, len(self.store.writes))  # four moi binaries + manifest + installer
+        self.assertEqual(len(candidate.TARGETS) + 3, len(self.store.writes))  # four moi binaries + manifest + installer
         for target in candidate.TARGETS:
             for name in ("astra", "astra-edge"):
                 self.assertEqual(baseline["platforms"][target]["components"][name],
@@ -1375,14 +1412,14 @@ class ReleaseTests(unittest.TestCase):
 
     def test_publication_reads_each_object_only_once_per_phase(self):
         self.publish()
-        self.assertEqual(15, len(self.store.checks))
-        self.assertEqual(15, len(self.store.public_reads))
-        self.assertEqual(15, len(set(self.store.checks)))
+        self.assertEqual(len(self.uploads) + 4, len(self.store.checks))
+        self.assertEqual(len(self.uploads) + 4, len(self.store.public_reads))
+        self.assertEqual(len(self.uploads) + 4, len(set(self.store.checks)))
         self.store.checks.clear()
         self.store.public_reads.clear()
         self.promote()
         self.assertEqual([], self.store.checks)  # no private component GET in promotion
-        self.assertEqual(16, len(self.store.public_reads))  # twelve components + source + both installers + channel
+        self.assertEqual(len(self.uploads) + 5, len(self.store.public_reads))  # components + source + bundle/stable installers + channel
 
     def test_oss_size_conflict_short_circuits_get_and_matching_object_streams_once(self):
         with patch.dict(os.environ, {"MOI_RELEASE_OSS_ACCESS_KEY_ID": "synthetic", "MOI_RELEASE_OSS_ACCESS_KEY_SECRET": "synthetic"}), \
@@ -1462,14 +1499,15 @@ class ReleaseTests(unittest.TestCase):
             {"name": "Build client candidates", "shell": "bash", "run": "echo upstream-build '${{ matrix.target }}'",
              "env": {"RELEASE_FEATURES": "${{ matrix.features }}"}},
             {"name": "Probe Edge TLS from the joint build", "shell": "bash",
-             "run": "python3 scripts/ci/probe_edge_tls.py target/${{ matrix.target }}/release/astra-edge"},
+             "run": "python3 scripts/ci/probe_edge_tls.py target/${{ matrix.target }}/release/astra-edge${{ matrix.exe_suffix }}"},
             {"name": "Execute client candidates", "shell": "bash", "run": "echo upstream-version-check"},
             {"name": "Verify Darwin session execution lease contract", "shell": "bash",
              "if": "${{ contains(matrix.target, 'apple-darwin') }}", "run": "echo upstream-lease-tests"},
             {"name": "Package client archive", "run": "must-not-run-upstream-packaging"},
         ]
         workflow = {"jobs": {"build": {"strategy": {"matrix": {"include": [
-            {"suffix": target, "target": rust, "features": "vendored" if target.startswith("linux") else ""}
+            {"suffix": target, "target": rust, "features": "vendored" if target.startswith("linux") else "",
+              "exe_suffix": ".exe" if target.startswith("windows") else ""}
             for target, rust in candidate.RUST_TARGETS.items()]}}, "steps": steps}}}
         path = self.root / ".github/workflows/release-binaries.yml"
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -1506,7 +1544,8 @@ class ReleaseTests(unittest.TestCase):
         data = (Path(__file__).parent / "fixtures/astra-c26f96b6-release-binaries.yml").read_bytes()
         for target, rust in candidate.RUST_TARGETS.items():
             scripts = candidate.parse_upstream_build_steps(data, target)
-            self.assertTrue(any(f'probe_edge_tls.py "target/{rust}/release/astra-edge"' in script
+            exe_suffix = ".exe" if target.startswith("windows") else ""
+            self.assertTrue(any(f'probe_edge_tls.py "target/{rust}/release/astra-edge{exe_suffix}"' in script
                                 for script, _ in scripts))
         workflow = yaml.safe_load(data)
         workflow["jobs"]["build"]["steps"].append({"name": "new upstream gate", "shell": "bash", "run": "false"})
@@ -1551,7 +1590,7 @@ class ReleaseTests(unittest.TestCase):
                                           prod_url, prod_url, 1001, self.now)
         self.assertEqual(qa_manifest, self.store.objects["bundles/2026.09.22.1-qa/manifest.json"])
         written = [key for key, _ in self.store.writes]
-        self.assertEqual(["bundles/2026.09.22.1/manifest.json", "bundles/2026.09.22.1/install.sh",
+        self.assertEqual(["bundles/2026.09.22.1/manifest.json", "bundles/2026.09.22.1/install.sh", "bundles/2026.09.22.1/install.ps1",
                           publisher.STABLE_INSTALLER_KEY, "channels/stable.json"], written)
         prod = json.loads(self.store.objects["bundles/2026.09.22.1/manifest.json"])
         self.assertEqual("prod", prod["release_environment"])
@@ -1608,7 +1647,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn(b"--compatibility prod-contract-v1", installer)
         self.assertIn(b"channels/stable.json", installer)
         self.assertNotIn(b"qa-contract-v1", installer)
-        self.assertEqual(["bundles/2026.09.22.1/manifest.json", "bundles/2026.09.22.1/install.sh",
+        self.assertEqual(["bundles/2026.09.22.1/manifest.json", "bundles/2026.09.22.1/install.sh", "bundles/2026.09.22.1/install.ps1",
                           publisher.STABLE_INSTALLER_KEY, "channels/stable.json"],
                          [key for key, _ in self.store.writes])
 
@@ -1675,6 +1714,7 @@ class ReleaseTests(unittest.TestCase):
         del historical["release_environment"]
         historical["bundle_version"] = "2026.09.21.1"
         historical["installer"]["key"] = "bundles/2026.09.21.1/install.sh"
+        historical["windows_installer"]["key"] = "bundles/2026.09.21.1/install.ps1"
         historical["client_config"]["astra_url"] = "https://unknown.example.test"
         self.store.objects["bundles/2026.09.21.1/manifest.json"] = candidate.canonical(historical)
         with patch.object(candidate, "download", side_effect=self.download_published), patch("builtins.print"), \

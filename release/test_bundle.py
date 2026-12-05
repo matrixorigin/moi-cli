@@ -62,6 +62,19 @@ else echo -auth; fi
         self.assertEqual(result.returncode == 0, ok, result.stderr + result.stdout)
         return result
 
+    def test_windows_target_and_archive_names(self):
+        with mock.patch.object(bundle.platform, "system", return_value="Windows"), \
+                mock.patch.object(bundle.platform, "machine", return_value="AMD64"):
+            self.assertEqual(bundle.native_target(), "windows-amd64")
+        with mock.patch.object(bundle, "native_target", return_value="windows-amd64"):
+            archive, _ = self.package("windows")
+        self.assertEqual(archive.name, "moi-astra-windows-windows-amd64.tar.gz")
+        with tarfile.open(archive, "r:gz") as packaged:
+            self.assertEqual(set(packaged.getnames()),
+                             {"astra.exe", "moi-cli.exe", "ASTRA-LICENSE", "bundle.txt"})
+            manifest = packaged.extractfile("bundle.txt").read().decode()
+            self.assertEqual(manifest.splitlines()[1], "windows-amd64")
+
     def test_atomic_pair_upgrade_idempotence_and_retained_old_release(self):
         first, sha1 = self.package("first")
         self.install(first, sha1)

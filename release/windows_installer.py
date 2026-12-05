@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Render the native Windows bootstrap; installation/update stays owned by moi-cli."""
+import argparse
+import json
+from pathlib import Path
+import re
+from urllib.parse import urlparse
+
+from channel_installer import require_client_url
+
+
+def powershell_quote(value):
+    return "'" + value.replace("'", "''") + "'"
+
+
+def render_windows(manifest, channel):
+    parsed = urlparse(channel)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise ValueError("trusted HTTPS channel required")
+    client_url = require_client_url(manifest.get("client_config", {}).get("astra_url"))
+    compatibility = manifest.get("compatibility_reference")
+    if not isinstance(compatibility, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._:/@+-]{0,159}", compatibility):
+        raise ValueError("invalid compatibility reference")
+    entry = manifest["platforms"].get("windows-amd64")
+    if entry is None:
+        raise ValueError("Windows release required")
+    item = entry["components"]["moi-cli"]
+    url = urlparse(item["url"])
+    if (url.scheme, url.netloc) != (parsed.scheme, parsed.netloc) or url.query or url.fragment or url.username:
+        raise ValueError("cross-origin bootstrap")
+    if not re.fullmatch(r"[0-9a-f]{64}", item["sha256"]):
+        raise ValueError("invalid checksum")
+    if type(item.get("size")) is not int or not 0 < item["size"] <= 512 * 1024 * 1024:
+        raise ValueError("invalid bootstrap size")
+    template = r"""[CmdletBinding()]
+param(
+  [string]$Dir = (Join-Path $env:LOCALAPPDATA "moi\client"),
+  [string]$SkillDir = (Join-Path $env:USERPROFILE ".astra\skills"),
+  [switch]$NoModifyPath
+)
+$ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
+$binaryUrl = @BINARY_URL@
+$expected = @EXPECTED@
+$expectedSize = @EXPECTED_SIZE@
+$clientApiUrl = @CLIENT_URL@
+$stage = Join-Path ([IO.Path]::GetTempPath()) ("moi-bootstrap-" + [Guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $stage | Out-Null
+try {
+  Add-Type -AssemblyName System.Net.Http
+  $handler = New-Object System.Net.Http.HttpClientHandler
+  $handler.AllowAutoRedirect = $false
+  $client = New-Object System.Net.Http.HttpClient($handler)
+  $client.Timeout = [TimeSpan]::FromSeconds(300)
+  $archive = Join-Path $stage "component.tar.gz"
+  $response = $null
+  $input = $null
+  $output = $null
+  try {
+    $response = $client.GetAsync($binaryUrl, [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead).Result
+    if ([int]$response.StatusCode -ne 200) { throw "direct download required; redirects refused" }
+    if ($response.Content.Headers.ContentLength -ne $expectedSize) { throw "download size mismatch" }
+    $input = $response.Content.ReadAsStreamAsync().Result
+    $output = [IO.File]::Create($archive)
+    $buffer = New-Object byte[] 65536
+    $total = [long]0
+    while ($true) {
+      $read = $input.Read($buffer, 0, $buffer.Length)
+      if ($read -le 0) { break }
+      $total += $read
+      if ($total -gt $expectedSize) { throw "download size mismatch" }
+      $output.Write($buffer, 0, $read)
+    }
+    $output.Flush($true)
+  } finally {
+    if ($output -ne $null) { $output.Dispose() }
+    if ($input -ne $null) { $input.Dispose() }
+    if ($response -ne $null) { $response.Dispose() }
+    $client.Dispose()
+    $handler.Dispose()
+  }
+  if ((Get-Item $archive).Length -ne $expectedSize) { throw "download size mismatch" }
+  if ((Get-FileHash -Algorithm SHA256 $archive).Hash.ToLowerInvariant() -ne $expected) { throw "checksum mismatch" }
+  if (Get-Command tar -ErrorAction SilentlyContinue) { } else { throw "tar is required" }
+  $entries = @(& tar -tzf $archive)
+  if ($LASTEXITCODE -ne 0 -or $entries.Count -ne 1 -or $entries[0] -ne "moi-cli.exe") { throw "unexpected archive members" }
+  & tar -xzf $archive -C $stage moi-cli.exe
+  if ($LASTEXITCODE -ne 0) { throw "archive extraction failed" }
+  $updater = Join-Path $stage "moi-cli.exe"
+  $protocol = & $updater --moi-update-protocol
+  if ($LASTEXITCODE -ne 0 -or $protocol.Trim() -ne "moi-client-update-v1") { throw "unsupported updater" }
+  & $updater update install --dir $Dir --skill-dir $SkillDir --channel @CHANNEL@ --compatibility @COMPATIBILITY@ --astra-url $clientApiUrl
+  if ($LASTEXITCODE -ne 0) { throw "moi-cli update install failed" }
+  if (-not $NoModifyPath) {
+    $current = [IO.Path]::GetFullPath((Join-Path $Dir "current"))
+    $parts = @([Environment]::GetEnvironmentVariable("Path", "User") -split ";" | Where-Object { $_ })
+    if ($parts -notcontains $current) {
+      [Environment]::SetEnvironmentVariable("Path", (($parts + $current) -join ";"), "User")
+    }
+  }
+  Write-Host "Astra CLI installed. Open a new terminal and run astra.exe --version."
+} finally {
+  Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
+}
+"""
+    return (template.replace("@BINARY_URL@", powershell_quote(item["url"]))
+            .replace("@EXPECTED@", powershell_quote(item["sha256"]))
+            .replace("@EXPECTED_SIZE@", str(item["size"]))
+            .replace("@CLIENT_URL@", powershell_quote(client_url))
+            .replace("@CHANNEL@", powershell_quote(channel))
+            .replace("@COMPATIBILITY@", powershell_quote(compatibility))).encode()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--channel", required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    with args.output.open("xb") as output:
+        output.write(render_windows(json.loads(args.manifest.read_bytes()), args.channel))

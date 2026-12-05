@@ -2,7 +2,7 @@
 """Package a tested native Astra/moi-cli pair on its actual target platform.
 
 This does not build, upload, sign, or declare an untested cross-platform release.
-Use Astra's existing four-runner build matrix to provide its native binary.
+Use Astra's native build matrix to provide its binary for the host platform.
 """
 import argparse
 import hashlib
@@ -18,12 +18,17 @@ from pathlib import Path
 
 
 def native_target():
-    systems = {"Darwin": "darwin", "Linux": "linux"}
+    systems = {"Darwin": "darwin", "Linux": "linux", "Windows": "windows"}
     machines = {"arm64": "arm64", "aarch64": "arm64", "x86_64": "amd64", "amd64": "amd64"}
     try:
-        return systems[platform.system()] + "-" + machines[platform.machine()]
+        return systems[platform.system()] + "-" + machines[platform.machine().lower()]
     except KeyError as exc:
-        raise ValueError("only macOS/Linux arm64/amd64 are supported") from exc
+        raise ValueError("only macOS/Linux/Windows arm64/amd64 are supported") from exc
+
+
+def component_filename(name, target=None):
+    target = native_target() if target is None else target
+    return name + (".exe" if target.startswith("windows-") else "")
 
 
 def version_of(binary, prefix):
@@ -58,9 +63,10 @@ def bundle(astra, moi, license_path, version, destination):
         staged_archive = Path(staging) / archive_path.name
         staged_checksum = Path(staging) / checksum.name
         with staged_archive.open("xb") as output, tarfile.open(fileobj=output, mode="w:gz") as archive:
-            for name, source, mode in (("astra", astra, 0o755), ("moi-cli", moi, 0o755), ("ASTRA-LICENSE", license_path, 0o644)):
+            for logical_name, source, mode in (("astra", astra, 0o755), ("moi-cli", moi, 0o755), ("ASTRA-LICENSE", license_path, 0o644)):
                 if not stat.S_ISREG(source.lstat().st_mode):
                     raise ValueError("archive members must be regular files")
+                name = logical_name if logical_name == "ASTRA-LICENSE" else component_filename(logical_name, target)
                 info = tarfile.TarInfo(name)
                 info.size, info.mode = source.stat().st_size, mode
                 with source.open("rb") as stream:

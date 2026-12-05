@@ -13,7 +13,7 @@ from release_candidate import (
     resolve_moi, resolve_source_revision,
 )
 from snapshot_installer import render
-from bundle import version_of
+from bundle import component_filename, version_of
 
 
 def targets(selection):
@@ -107,7 +107,8 @@ def assemble(root, env):
             data = regular_bytes(folder / filename)
             if digest(data) != item.get("sha256") or len(data) != item.get("size"):
                 raise ValueError("snapshot artifact digest/size mismatch")
-            archive_members(data, (name,) if name == "moi-cli" else (name, "LICENSE"))
+            archive_name = component_filename(name, target)
+            archive_members(data, (archive_name,) if name == "moi-cli" else (archive_name, "LICENSE"))
             key = base + target + "/" + name + ".tar.gz"
             entries[name] = {"version": versions[name], "key": key,
                              "url": PUBLIC_URL + "/" + key, "sha256": digest(data), "size": len(data)}

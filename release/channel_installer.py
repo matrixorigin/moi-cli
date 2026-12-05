@@ -30,6 +30,8 @@ def render(manifest, channel):
         raise ValueError("invalid compatibility reference")
     cases = []
     for platform, entry in sorted(manifest["platforms"].items()):
+        if platform == "windows-amd64":
+            continue  # Native Windows installation uses windows_installer.py.
         if platform not in ("darwin-arm64", "darwin-amd64", "linux-arm64", "linux-amd64"):
             raise ValueError("invalid platform")
         item = entry["components"]["moi-cli"]
