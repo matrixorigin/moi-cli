@@ -1,0 +1,25 @@
+Diff in \\?\D:\a\moi-cli\moi-cli\Astra\crates\astra-credentials\src\native\windows.rs:93:
+         sacl: *mut Acl,
+         descriptor: *mut SecurityDescriptor,
+     ) -> u32;
+[31m-    fn GetAclInformation(
+[0m[31m-        acl: Acl,
+[0m[31m-        information: *mut c_void,
+[0m[31m-        length: u32,
+[0m[31m-        class: i32,
+[0m[31m-    ) -> i32;
+[0m[32m+    fn GetAclInformation(acl: Acl, information: *mut c_void, length: u32, class: i32) -> i32;
+[0m     fn GetAce(acl: Acl, index: u32, ace: *mut *mut c_void) -> i32;
+ }
+ 
+Diff in \\?\D:\a\moi-cli\moi-cli\Astra\crates\astra-credentials\src\native\windows.rs:485:
+         }
+ 
+         let sid = current_user_sid().unwrap();
+[31m-        let sddl = format!(
+[0m[31m-            "D:P(A;OICI;FA;;;{sid})(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
+[0m[31m-        );
+[0m[32m+        let sddl = format!("D:P(A;OICI;FA;;;{sid})(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)");
+[0m         set_acl_from_sddl(&root, &sddl).unwrap();
+         assert!(validate_directory(&root).is_err());
+ 
