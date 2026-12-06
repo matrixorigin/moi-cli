@@ -6,8 +6,8 @@ does not change the production update channel.
 
 - Astra repository: `matrixorigin/Astra`
 - Fixed baseline: `69c3296f685f877772e9fad579dc39ccaa78a546`
-- Patched head: `ebc8f75540ee042c84996cf0f92705f7c0bbed4d`
-- Expected patched tree: `a5b9708c664bcb482e35ecd9a1da387ecc4939cd`
+- Patched head: `c4f5a026127da1472d350c67848d3a7266b2b97b`
+- Expected patched tree: `b92f76298f7a282ee3901aae1a6feae82621bc1b`
 - Managed updater head: `7761269f412e470cc00c11eb8007891c2926f3ab`
 
 The workflow checks out the fixed baseline, applies `astra-windows.patch`, and

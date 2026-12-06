@@ -1,5 +1,5 @@
 diff --git a/.github/workflows/release-binaries.yml b/.github/workflows/release-binaries.yml
-index 86fbfb7..c703926 100644
+index 86fbfb7..3e023bd 100644
 --- a/.github/workflows/release-binaries.yml
 +++ b/.github/workflows/release-binaries.yml
 @@ -32,19 +32,30 @@ jobs:
@@ -29,7 +29,7 @@ index 86fbfb7..c703926 100644
 +            exe_suffix: .exe
  
 +    env:
-+      RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
++      RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static -C link-arg=/STACK:8388608' || '' }}
      steps:
        - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
          with:
@@ -98,10 +98,10 @@ index 86fbfb7..c703926 100644
        - name: Upload client candidate
 diff --git a/.github/workflows/windows-native-probe.yml b/.github/workflows/windows-native-probe.yml
 new file mode 100644
-index 0000000..8ed3dc0
+index 0000000..0251a6b
 --- /dev/null
 +++ b/.github/workflows/windows-native-probe.yml
-@@ -0,0 +1,100 @@
+@@ -0,0 +1,114 @@
 +name: Windows Native Probe
 +
 +permissions:
@@ -122,7 +122,7 @@ index 0000000..8ed3dc0
 +    runs-on: windows-latest
 +    timeout-minutes: 120
 +    env:
-+      RUSTFLAGS: -C target-feature=+crt-static
++      RUSTFLAGS: -C target-feature=+crt-static -C link-arg=/STACK:8388608
 +    steps:
 +      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 +        with:
@@ -175,6 +175,20 @@ index 0000000..8ed3dc0
 +          cargo test --locked -p astra-services session_workspace --no-default-features --features openssl-vendored --target x86_64-pc-windows-msvc
 +          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 +
++      - name: Run native Windows credential tests
++        shell: pwsh
++        run: |
++          $ErrorActionPreference = "Stop"
++          cargo test --locked -p astra-credentials windows_native_store_round_trip_uses_private_files --target x86_64-pc-windows-msvc
++          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
++
++      - name: Run native Windows UC login tests
++        shell: pwsh
++        run: |
++          $ErrorActionPreference = "Stop"
++          cargo test --locked -p astra-cli cli::auth_flow::uc::tests --no-default-features --features release-vendored-openssl --target x86_64-pc-windows-msvc
++          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
++
 +      - name: Run binary startup probes
 +        shell: pwsh
 +        run: |
@@ -202,6 +216,48 @@ index 0000000..8ed3dc0
 +            target/x86_64-pc-windows-msvc/debug/astra-edge.exe
 +          if-no-files-found: error
 +          retention-days: 14
+diff --git a/crates/astra-cli/src/cli/auth_flow/uc.rs b/crates/astra-cli/src/cli/auth_flow/uc.rs
+index 6cc21ee..e3dffc1 100644
+--- a/crates/astra-cli/src/cli/auth_flow/uc.rs
++++ b/crates/astra-cli/src/cli/auth_flow/uc.rs
+@@ -11,6 +11,8 @@ pub(crate) use device_code::login_device_code;
+ pub(crate) struct LoginInterrupt {
+     #[cfg(unix)]
+     signal: tokio::signal::unix::Signal,
++    #[cfg(windows)]
++    signal: tokio::signal::windows::CtrlC,
+ }
+ 
+ impl LoginInterrupt {
+@@ -22,7 +24,14 @@ impl LoginInterrupt {
+                     .map_err(|_| "Could not observe sign-in cancellation")?,
+             })
+         }
+-        #[cfg(not(unix))]
++        #[cfg(windows)]
++        {
++            Ok(Self {
++                signal: tokio::signal::windows::ctrl_c()
++                    .map_err(|_| "Could not observe sign-in cancellation")?,
++            })
++        }
++        #[cfg(all(not(unix), not(windows)))]
+         {
+             Err("MOI native authentication currently supports macOS and Linux".into())
+         }
+@@ -33,7 +42,11 @@ impl LoginInterrupt {
+         {
+             self.signal.recv().await;
+         }
+-        #[cfg(not(unix))]
++        #[cfg(windows)]
++        {
++            self.signal.recv().await;
++        }
++        #[cfg(all(not(unix), not(windows)))]
+         std::future::pending::<()>().await;
+     }
+ }
 diff --git a/crates/astra-cli/src/cli/native_auth.rs b/crates/astra-cli/src/cli/native_auth.rs
 index 8078f0b..b3cf2fc 100644
 --- a/crates/astra-cli/src/cli/native_auth.rs
@@ -267,6 +323,466 @@ index 7bb3e47..8afe2d3 100644
      if let Some(code) = astra_sandbox::run_invocation_supervisor_if_requested() {
          std::process::exit(code);
      }
+diff --git a/crates/astra-credentials/src/native.rs b/crates/astra-credentials/src/native.rs
+index 73e34d8..e38aecb 100644
+--- a/crates/astra-credentials/src/native.rs
++++ b/crates/astra-credentials/src/native.rs
+@@ -6,6 +6,8 @@ mod diagnostics;
+ #[cfg(all(test, unix))]
+ mod publication_tests;
+ use diagnostics::{RotationDiagnostic, response_request_id, transport_cause};
++#[cfg(windows)]
++mod windows;
+ use serde::{Deserialize, Serialize};
+ use sha2::{Digest, Sha256};
+ use std::{
+@@ -440,7 +442,11 @@ impl NativeStore {
+             }
+             Ok(())
+         }
+-        #[cfg(not(unix))]
++        #[cfg(windows)]
++        {
++            windows::prepare_directory(&self.root)
++        }
++        #[cfg(all(not(unix), not(windows)))]
+         {
+             Err("MOI native authentication currently supports macOS and Linux".into())
+         }
+@@ -462,6 +468,12 @@ impl NativeStore {
+                 Err(_) => return Err("cannot create MOI auth directory".into()),
+             }
+         }
++        #[cfg(windows)]
++        match fs::create_dir(&self.root) {
++            Ok(()) => (),
++            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => (),
++            Err(_) => return Err("cannot create MOI auth directory".into()),
++        }
+         self.check_dir()
+     }
+ 
+@@ -537,7 +549,7 @@ impl NativeStore {
+             if let Some(control) = control {
+                 control.begin_commit()?;
+             }
+-            fs::rename(&tmp_path, self.root.join("auth.json"))
++            replace_file(&tmp_path, &self.root.join("auth.json"))
+                 .map_err(|_| "cannot publish MOI credentials")?;
+             // The commit is visible. Never return a pre-commit error here or
+             // revoke the newly published session as if publication had failed.
+@@ -559,10 +571,28 @@ impl NativeStore {
+     }
+ }
+ 
++#[cfg(not(windows))]
++fn replace_file(source: &Path, destination: &Path) -> std::io::Result<()> {
++    fs::rename(source, destination)
++}
++
++#[cfg(windows)]
++fn replace_file(source: &Path, destination: &Path) -> std::io::Result<()> {
++    windows::replace_file(source, destination)
++}
++
++#[cfg(not(windows))]
+ fn sync_auth_directory(root: &Path) -> std::io::Result<()> {
+     File::open(root).and_then(|file| file.sync_all())
+ }
+ 
++#[cfg(windows)]
++fn sync_auth_directory(_root: &Path) -> std::io::Result<()> {
++    // File contents are synced before replacement; Windows has no portable
++    // read-only directory fsync. MoveFileExW supplies the replacement barrier.
++    Ok(())
++}
++
+ fn private_create(path: &Path) -> Result<File, String> {
+     #[cfg(unix)]
+     {
+@@ -575,7 +605,11 @@ fn private_create(path: &Path) -> Result<File, String> {
+             .open(path)
+             .map_err(|_| "cannot securely create MOI credential file".into())
+     }
+-    #[cfg(not(unix))]
++    #[cfg(windows)]
++    {
++        windows::create_private_file(path)
++    }
++    #[cfg(all(not(unix), not(windows)))]
+     {
+         let _ = path;
+         Err("MOI authentication requires macOS or Linux".into())
+@@ -609,7 +643,11 @@ fn private_open(path: &Path, create: bool) -> Result<File, String> {
+         }
+         Ok(file)
+     }
+-    #[cfg(not(unix))]
++    #[cfg(windows)]
++    {
++        windows::open_private_file(path, create)
++    }
++    #[cfg(all(not(unix), not(windows)))]
+     {
+         let _ = (path, create);
+         Err("MOI native authentication requires macOS or Linux".into())
+@@ -2388,4 +2426,25 @@ mod tests {
+                 .contains("interrupted")
+         );
+     }
++
++    #[cfg(windows)]
++    #[test]
++    fn windows_native_store_round_trip_uses_private_files() {
++        let (_directory, store) = store();
++        let original = session("windows-user");
++        store.prepare_for_login().unwrap();
++        let (_published, previous) = store.publish(original.clone()).unwrap();
++        assert!(previous.is_none());
++        assert!(store.configured().unwrap());
++        assert_eq!(store.current().unwrap().subject, original.subject);
++        assert_eq!(store.current().unwrap().access_token, original.access_token);
++
++        let mut updated = original;
++        updated.access_token = "updated-access".into();
++        let (_published, previous) = store.publish(updated).unwrap();
++        assert!(previous.is_some());
++        assert_eq!(store.current().unwrap().access_token, "updated-access");
++        let _ = store.logout().unwrap();
++        assert!(store.current().is_err());
++    }
+ }
+diff --git a/crates/astra-credentials/src/native/windows.rs b/crates/astra-credentials/src/native/windows.rs
+new file mode 100644
+index 0000000..6d02fee
+--- /dev/null
++++ b/crates/astra-credentials/src/native/windows.rs
+@@ -0,0 +1,325 @@
++//! Windows credential-file security using native ACLs and atomic replacement.
++
++use std::{
++    ffi::c_void,
++    fs::{File, OpenOptions},
++    io,
++    os::windows::ffi::OsStrExt,
++    path::Path,
++    ptr,
++};
++
++type Handle = *mut c_void;
++type Sid = *mut c_void;
++type Acl = *mut c_void;
++type SecurityDescriptor = *mut c_void;
++
++#[repr(C)]
++struct SidAndAttributes {
++    sid: Sid,
++    attributes: u32,
++}
++
++#[repr(C)]
++struct TokenUser {
++    user: SidAndAttributes,
++}
++
++#[link(name = "advapi32")]
++unsafe extern "system" {
++    fn OpenProcessToken(process: Handle, access: u32, token: *mut Handle) -> i32;
++    fn GetTokenInformation(
++        token: Handle,
++        class: i32,
++        information: *mut c_void,
++        length: u32,
++        return_length: *mut u32,
++    ) -> i32;
++    fn ConvertSidToStringSidW(sid: Sid, value: *mut *mut u16) -> i32;
++    fn ConvertStringSecurityDescriptorToSecurityDescriptorW(
++        value: *const u16,
++        revision: u32,
++        descriptor: *mut SecurityDescriptor,
++        size: *mut u32,
++    ) -> i32;
++    fn GetSecurityDescriptorDacl(
++        descriptor: SecurityDescriptor,
++        present: *mut i32,
++        dacl: *mut Acl,
++        defaulted: *mut i32,
++    ) -> i32;
++    fn GetSecurityDescriptorControl(
++        descriptor: SecurityDescriptor,
++        control: *mut u16,
++        revision: *mut u32,
++    ) -> i32;
++    fn SetNamedSecurityInfoW(
++        name: *const u16,
++        object_type: i32,
++        security_info: u32,
++        owner: Sid,
++        group: Sid,
++        dacl: Acl,
++        sacl: Acl,
++    ) -> u32;
++    fn GetNamedSecurityInfoW(
++        name: *const u16,
++        object_type: i32,
++        security_info: u32,
++        owner: *mut Sid,
++        group: *mut Sid,
++        dacl: *mut Acl,
++        sacl: *mut Acl,
++        descriptor: *mut SecurityDescriptor,
++    ) -> u32;
++}
++
++#[link(name = "kernel32")]
++unsafe extern "system" {
++    fn GetCurrentProcess() -> Handle;
++    fn CloseHandle(handle: Handle) -> i32;
++    fn LocalFree(memory: *mut c_void) -> *mut c_void;
++    fn MoveFileExW(existing: *const u16, new: *const u16, flags: u32) -> i32;
++    fn GetFileAttributesW(path: *const u16) -> u32;
++}
++
++const TOKEN_QUERY: u32 = 0x0008;
++const TOKEN_USER: i32 = 1;
++const SDDL_REVISION_1: u32 = 1;
++const SE_FILE_OBJECT: i32 = 1;
++const DACL_SECURITY_INFORMATION: u32 = 0x0004;
++const PROTECTED_DACL_SECURITY_INFORMATION: u32 = 0x1000;
++const SE_DACL_PROTECTED: u16 = 0x1000;
++const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x0010;
++const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
++const INVALID_FILE_ATTRIBUTES: u32 = 0xffff_ffff;
++const MOVEFILE_REPLACE_EXISTING: u32 = 1;
++const MOVEFILE_WRITE_THROUGH: u32 = 8;
++
++struct OwnedHandle(Handle);
++
++impl Drop for OwnedHandle {
++    fn drop(&mut self) {
++        // SAFETY: this handle is returned by OpenProcessToken and closed once.
++        unsafe { CloseHandle(self.0) };
++    }
++}
++
++struct LocalMemory(*mut c_void);
++
++impl Drop for LocalMemory {
++    fn drop(&mut self) {
++        // SAFETY: this pointer is returned by a Win32 LocalAlloc-compatible API.
++        unsafe { LocalFree(self.0) };
++    }
++}
++
++fn wide(value: &Path) -> Vec<u16> {
++    value.as_os_str().encode_wide().chain(Some(0)).collect()
++}
++
++fn last_error(context: &str) -> String {
++    format!("{context}: {}", io::Error::last_os_error())
++}
++
++fn attributes(path: &Path) -> Result<u32, String> {
++    let value = wide(path);
++    // SAFETY: value is a live NUL-terminated UTF-16 path.
++    let attributes = unsafe { GetFileAttributesW(value.as_ptr()) };
++    if attributes == INVALID_FILE_ATTRIBUTES {
++        return Err(last_error("cannot inspect MOI credential path"));
++    }
++    Ok(attributes)
++}
++
++fn current_user_sid() -> Result<String, String> {
++    let mut token = ptr::null_mut();
++    // SAFETY: GetCurrentProcess returns a process pseudo-handle and token is valid.
++    if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) } == 0 {
++        return Err(last_error("cannot open Windows user token"));
++    }
++    let token = OwnedHandle(token);
++    let mut needed = 0;
++    // SAFETY: the first call only obtains the required TokenUser buffer size.
++    unsafe {
++        GetTokenInformation(token.0, TOKEN_USER, ptr::null_mut(), 0, &mut needed)
++    };
++    if needed == 0 {
++        return Err(last_error("cannot size Windows user token"));
++    }
++    // u64 storage guarantees suitable alignment for TOKEN_USER on Windows.
++    let mut buffer = vec![0_u64; (needed as usize + 7) / 8];
++    let length = (buffer.len() * 8) as u32;
++    // SAFETY: buffer is writable, aligned and at least `needed` bytes long.
++    if unsafe {
++        GetTokenInformation(
++            token.0,
++            TOKEN_USER,
++            buffer.as_mut_ptr().cast(),
++            length,
++            &mut needed,
++        )
++    } == 0
++    {
++        return Err(last_error("cannot read Windows user token"));
++    }
++    // SAFETY: Windows returned a valid TOKEN_USER in the aligned buffer.
++    let user = unsafe { &*buffer.as_ptr().cast::<TokenUser>() };
++    let mut value = ptr::null_mut();
++    // SAFETY: user.user.sid belongs to the live token information buffer.
++    if unsafe { ConvertSidToStringSidW(user.user.sid, &mut value) } == 0 {
++        return Err(last_error("cannot format Windows user SID"));
++    }
++    let value = LocalMemory(value.cast());
++    let mut length = 0;
++    // SAFETY: value points to a NUL-terminated SID string owned by LocalMemory.
++    while unsafe { *value.0.cast::<u16>().add(length) } != 0 {
++        length += 1;
++        if length > 32768 {
++            return Err("invalid Windows user SID".into());
++        }
++    }
++    // SAFETY: the slice covers exactly the initialized characters before NUL.
++    let text = unsafe { std::slice::from_raw_parts(value.0.cast::<u16>(), length) };
++    Ok(String::from_utf16_lossy(text))
++}
++
++fn descriptor_dacl(descriptor: SecurityDescriptor) -> Result<Acl, String> {
++    let mut present = 0;
++    let mut defaulted = 0;
++    let mut dacl = ptr::null_mut();
++    // SAFETY: descriptor remains alive for the returned DACL pointer's use.
++    if unsafe { GetSecurityDescriptorDacl(descriptor, &mut present, &mut dacl, &mut defaulted) } == 0
++    {
++        return Err(last_error("cannot inspect MOI credential ACL"));
++    }
++    if present == 0 || dacl.is_null() {
++        return Err("MOI credential directory has no protected ACL".into());
++    }
++    Ok(dacl)
++}
++
++fn validate_directory_acl(path: &Path) -> Result<(), String> {
++    let name = wide(path);
++    let mut descriptor = ptr::null_mut();
++    // SAFETY: all optional output pointers are null and descriptor is valid.
++    let status = unsafe {
++        GetNamedSecurityInfoW(
++            name.as_ptr(),
++            SE_FILE_OBJECT,
++            DACL_SECURITY_INFORMATION,
++            ptr::null_mut(),
++            ptr::null_mut(),
++            ptr::null_mut(),
++            ptr::null_mut(),
++            &mut descriptor,
++        )
++    };
++    if status != 0 {
++        return Err(format!("cannot read MOI credential ACL: {}", io::Error::from_raw_os_error(status as i32)));
++    }
++    let descriptor = LocalMemory(descriptor);
++    let mut control = 0;
++    let mut revision = 0;
++    // SAFETY: descriptor is a live security descriptor returned by Windows.
++    if unsafe { GetSecurityDescriptorControl(descriptor.0, &mut control, &mut revision) } == 0 {
++        return Err(last_error("cannot inspect MOI credential ACL control"));
++    }
++    if control & SE_DACL_PROTECTED == 0 {
++        return Err("MOI credential directory ACL must be protected".into());
++    }
++    descriptor_dacl(descriptor.0).map(|_| ())
++}
++
++pub(super) fn prepare_directory(path: &Path) -> Result<(), String> {
++    let attributes = attributes(path)?;
++    if attributes & FILE_ATTRIBUTE_DIRECTORY == 0 || attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
++        return Err("MOI auth directory must be a real directory, not a reparse point".into());
++    }
++    let sid = current_user_sid()?;
++    let sddl = format!("D:P(A;OICI;FA;;;{sid})(A;OICI;FA;;;SY)");
++    let sddl: Vec<u16> = std::ffi::OsStr::new(&sddl).encode_wide().chain(Some(0)).collect();
++    let mut descriptor = ptr::null_mut();
++    // SAFETY: sddl is NUL-terminated and descriptor receives a LocalAlloc value.
++    if unsafe {
++        ConvertStringSecurityDescriptorToSecurityDescriptorW(
++            sddl.as_ptr(),
++            SDDL_REVISION_1,
++            &mut descriptor,
++            ptr::null_mut(),
++        )
++    } == 0
++    {
++        return Err(last_error("cannot create MOI credential ACL"));
++    }
++    let descriptor = LocalMemory(descriptor);
++    let dacl = descriptor_dacl(descriptor.0)?;
++    let name = wide(path);
++    // SAFETY: name, descriptor and DACL remain alive throughout this call.
++    let status = unsafe {
++        SetNamedSecurityInfoW(
++            name.as_ptr(),
++            SE_FILE_OBJECT,
++            DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
++            ptr::null_mut(),
++            ptr::null_mut(),
++            dacl,
++            ptr::null_mut(),
++        )
++    };
++    if status != 0 {
++        return Err(format!("cannot secure MOI auth directory: {}", io::Error::from_raw_os_error(status as i32)));
++    }
++    validate_directory_acl(path)
++}
++
++fn validate_private_file(path: &Path, file: &File) -> Result<(), String> {
++    let attributes = attributes(path)?;
++    if attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0 || attributes & FILE_ATTRIBUTE_DIRECTORY != 0 {
++        return Err("MOI credential files must not be reparse points or directories".into());
++    }
++    if !file.metadata().map_err(|_| "cannot inspect MOI credential file")?.is_file() {
++        return Err("MOI credential path is not a regular file".into());
++    }
++    Ok(())
++}
++
++pub(super) fn create_private_file(path: &Path) -> Result<File, String> {
++    let file = OpenOptions::new()
++        .write(true)
++        .create_new(true)
++        .open(path)
++        .map_err(|_| "cannot securely create MOI credential file")?;
++    validate_private_file(path, &file)?;
++    Ok(file)
++}
++
++pub(super) fn open_private_file(path: &Path, create: bool) -> Result<File, String> {
++    let file = OpenOptions::new()
++        .read(true)
++        .write(create)
++        .create(create)
++        .truncate(false)
++        .open(path)
++        .map_err(|_| "cannot securely open MOI credential file")?;
++    validate_private_file(path, &file)?;
++    Ok(file)
++}
++
++pub(super) fn replace_file(source: &Path, destination: &Path) -> io::Result<()> {
++    let source = wide(source);
++    let destination = wide(destination);
++    // SAFETY: both UTF-16 paths are NUL-terminated and live for the call.
++    if unsafe {
++        MoveFileExW(
++            source.as_ptr(),
++            destination.as_ptr(),
++            MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
++        )
++    } == 0
++    {
++        Err(io::Error::last_os_error())
++    } else {
++        Ok(())
++    }
++}
 diff --git a/crates/astra-edge/src/main.rs b/crates/astra-edge/src/main.rs
 index d01fcea..2e21a4e 100644
 --- a/crates/astra-edge/src/main.rs
@@ -780,10 +1296,10 @@ index 1ae6596..c050f28 100644
      #[test]
 diff --git a/scripts/ci/check_windows_binary_dependencies.py b/scripts/ci/check_windows_binary_dependencies.py
 new file mode 100644
-index 0000000..246c4d1
+index 0000000..7fdb848
 --- /dev/null
 +++ b/scripts/ci/check_windows_binary_dependencies.py
-@@ -0,0 +1,65 @@
+@@ -0,0 +1,86 @@
 +#!/usr/bin/env python3
 +"""Reject portable Windows binaries that require redistributable runtime DLLs."""
 +
@@ -797,6 +1313,8 @@ index 0000000..246c4d1
 +FORBIDDEN = re.compile(
 +    r"^(?:vcruntime|msvcp|msvcr|concrt|libssl|libcrypto)", re.IGNORECASE
 +)
++STACK_RESERVE = re.compile(r"^\s*([0-9A-Fa-f]+)\s+size of stack reserve\s*$", re.IGNORECASE)
++MINIMUM_STACK_RESERVE = 8 * 1024 * 1024
 +
 +
 +def parse_dependencies(output):
@@ -814,9 +1332,22 @@ index 0000000..246c4d1
 +    return [name for name in dependencies if FORBIDDEN.match(name)]
 +
 +
-+def check_binary(binary):
++def checked_stack_reserve(output):
++    values = [int(match.group(1), 16) for line in output.splitlines()
++              if (match := STACK_RESERVE.match(line))]
++    if not values:
++        raise RuntimeError("no PE stack reserve was parsed")
++    value = values[-1]
++    if value < MINIMUM_STACK_RESERVE:
++        raise RuntimeError(
++            f"PE stack reserve {value} is below {MINIMUM_STACK_RESERVE} bytes"
++        )
++    return value
++
++
++def dumpbin_output(binary, option):
 +    result = subprocess.run(
-+        ["dumpbin", "/nologo", "/dependents", str(binary)],
++        ["dumpbin", "/nologo", option, str(binary)],
 +        capture_output=True,
 +        text=True,
 +        encoding="utf-8",
@@ -826,9 +1357,13 @@ index 0000000..246c4d1
 +    )
 +    if result.returncode != 0:
 +        raise RuntimeError(
-+            f"dumpbin failed for {binary}: {result.stdout}{result.stderr}".strip()
++            f"dumpbin {option} failed for {binary}: {result.stdout}{result.stderr}".strip()
 +        )
-+    dependencies = parse_dependencies(result.stdout)
++    return result.stdout
++
++
++def check_binary(binary):
++    dependencies = parse_dependencies(dumpbin_output(binary, "/dependents"))
 +    if not dependencies:
 +        raise RuntimeError(f"no DLL dependencies parsed for {binary}")
 +    print(f"{binary}: {', '.join(dependencies)}")
@@ -837,6 +1372,8 @@ index 0000000..246c4d1
 +        raise RuntimeError(
 +            f"{binary} requires redistributable runtime DLLs: {', '.join(forbidden)}"
 +        )
++    stack_reserve = checked_stack_reserve(dumpbin_output(binary, "/headers"))
++    print(f"{binary}: stack reserve {stack_reserve} bytes")
 +
 +
 +def main():
@@ -935,13 +1472,15 @@ index e5ef7a0..06b0cbe 100755
  if "${repo_root}/scripts/validate-release-version.sh" 0.1.0 \
 diff --git a/scripts/ci/test_windows_binary_dependencies.py b/scripts/ci/test_windows_binary_dependencies.py
 new file mode 100644
-index 0000000..dff3346
+index 0000000..f496990
 --- /dev/null
 +++ b/scripts/ci/test_windows_binary_dependencies.py
-@@ -0,0 +1,48 @@
+@@ -0,0 +1,58 @@
 +import unittest
 +
 +from check_windows_binary_dependencies import (
++    MINIMUM_STACK_RESERVE,
++    checked_stack_reserve,
 +    forbidden_dependencies,
 +    parse_dependencies,
 +)
@@ -983,6 +1522,14 @@ index 0000000..dff3346
 +
 +    def test_duplicate_dependencies_are_deduplicated(self):
 +        self.assertEqual(parse_dependencies("  KERNEL32.dll\n  kernel32.dll\n"), ["KERNEL32.dll"])
++
++    def test_stack_reserve_must_be_at_least_eight_mib(self):
++        self.assertEqual(
++            checked_stack_reserve("  800000 size of stack reserve\n"),
++            MINIMUM_STACK_RESERVE,
++        )
++        with self.assertRaisesRegex(RuntimeError, "below"):
++            checked_stack_reserve("  100000 size of stack reserve\n")
 +
 +
 +if __name__ == "__main__":
