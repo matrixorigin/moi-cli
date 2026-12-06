@@ -1,0 +1,8 @@
+Diff in \\?\D:\a\moi-cli\moi-cli\Astra\crates\astra-credentials\src\native.rs:2429:
+                 .contains("interrupted")
+         );
+     }
+[31m-
+[0m }
+ 
+ #[cfg(all(test, windows))]
