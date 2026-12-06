@@ -324,10 +324,10 @@ index 7bb3e47..8afe2d3 100644
          std::process::exit(code);
      }
 diff --git a/crates/astra-credentials/src/native.rs b/crates/astra-credentials/src/native.rs
-index 73e34d8..f738c60 100644
+index 73e34d8..a9bf308 100644
 --- a/crates/astra-credentials/src/native.rs
 +++ b/crates/astra-credentials/src/native.rs
-@@ -6,6 +6,8 @@ mod diagnostics;
+@@ -6,15 +6,20 @@ mod diagnostics;
  #[cfg(all(test, unix))]
  mod publication_tests;
  use diagnostics::{RotationDiagnostic, response_request_id, transport_cause};
@@ -336,7 +336,20 @@ index 73e34d8..f738c60 100644
  use serde::{Deserialize, Serialize};
  use sha2::{Digest, Sha256};
  use std::{
-@@ -440,7 +442,11 @@ impl NativeStore {
+     collections::BTreeMap,
+-    fs::{self, File, OpenOptions},
++    fs::{self, File},
+     io::{Read, Write},
+     path::{Path, PathBuf},
+ };
+ 
++#[cfg(unix)]
++use std::fs::OpenOptions;
++
+ pub const VERSION: u32 = 1;
+ 
+ #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+@@ -440,7 +445,11 @@ impl NativeStore {
              }
              Ok(())
          }
@@ -349,7 +362,7 @@ index 73e34d8..f738c60 100644
          {
              Err("MOI native authentication currently supports macOS and Linux".into())
          }
-@@ -462,6 +468,15 @@ impl NativeStore {
+@@ -462,6 +471,15 @@ impl NativeStore {
                  Err(_) => return Err("cannot create MOI auth directory".into()),
              }
          }
@@ -365,7 +378,7 @@ index 73e34d8..f738c60 100644
          self.check_dir()
      }
  
-@@ -537,7 +552,7 @@ impl NativeStore {
+@@ -537,7 +555,7 @@ impl NativeStore {
              if let Some(control) = control {
                  control.begin_commit()?;
              }
@@ -374,7 +387,7 @@ index 73e34d8..f738c60 100644
                  .map_err(|_| "cannot publish MOI credentials")?;
              // The commit is visible. Never return a pre-commit error here or
              // revoke the newly published session as if publication had failed.
-@@ -559,10 +574,28 @@ impl NativeStore {
+@@ -559,10 +577,28 @@ impl NativeStore {
      }
  }
  
@@ -403,7 +416,7 @@ index 73e34d8..f738c60 100644
  fn private_create(path: &Path) -> Result<File, String> {
      #[cfg(unix)]
      {
-@@ -575,7 +608,11 @@ fn private_create(path: &Path) -> Result<File, String> {
+@@ -575,7 +611,11 @@ fn private_create(path: &Path) -> Result<File, String> {
              .open(path)
              .map_err(|_| "cannot securely create MOI credential file".into())
      }
@@ -416,7 +429,7 @@ index 73e34d8..f738c60 100644
      {
          let _ = path;
          Err("MOI authentication requires macOS or Linux".into())
-@@ -609,7 +646,11 @@ fn private_open(path: &Path, create: bool) -> Result<File, String> {
+@@ -609,7 +649,11 @@ fn private_open(path: &Path, create: bool) -> Result<File, String> {
          }
          Ok(file)
      }
@@ -429,7 +442,7 @@ index 73e34d8..f738c60 100644
      {
          let _ = (path, create);
          Err("MOI native authentication requires macOS or Linux".into())
-@@ -2389,3 +2430,56 @@ mod tests {
+@@ -2389,3 +2433,56 @@ mod tests {
          );
      }
  }
@@ -488,10 +501,10 @@ index 73e34d8..f738c60 100644
 +}
 diff --git a/crates/astra-credentials/src/native/windows.rs b/crates/astra-credentials/src/native/windows.rs
 new file mode 100644
-index 0000000..d672b82
+index 0000000..c3633af
 --- /dev/null
 +++ b/crates/astra-credentials/src/native/windows.rs
-@@ -0,0 +1,491 @@
+@@ -0,0 +1,490 @@
 +//! Windows credential-file security using native ACLs and atomic replacement.
 +
 +use std::{
@@ -709,7 +722,6 @@ index 0000000..d672b82
 +    }
 +    // SAFETY: Windows returned a valid TOKEN_USER in the aligned buffer.
 +    let user = unsafe { &*buffer.as_ptr().cast::<TokenUser>() };
-+    let mut value = ptr::null_mut();
 +    sid_to_string(user.user.sid)
 +}
 +
