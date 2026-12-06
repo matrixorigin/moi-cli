@@ -324,7 +324,7 @@ index 7bb3e47..8afe2d3 100644
          std::process::exit(code);
      }
 diff --git a/crates/astra-credentials/src/native.rs b/crates/astra-credentials/src/native.rs
-index 73e34d8..09cf2c9 100644
+index 73e34d8..fb7a22e 100644
 --- a/crates/astra-credentials/src/native.rs
 +++ b/crates/astra-credentials/src/native.rs
 @@ -6,6 +6,8 @@ mod diagnostics;
@@ -429,15 +429,48 @@ index 73e34d8..09cf2c9 100644
      {
          let _ = (path, create);
          Err("MOI native authentication requires macOS or Linux".into())
-@@ -2388,4 +2429,25 @@ mod tests {
+@@ -2388,4 +2429,58 @@ mod tests {
                  .contains("interrupted")
          );
      }
 +
-+    #[cfg(windows)]
++}
++
++#[cfg(all(test, windows))]
++mod windows_tests {
++    use super::*;
++
++    fn session(subject: &str) -> NativeSession {
++        let issuer = "https://uc.example.test/realms/moi";
++        NativeSession {
++            environment: Environment {
++                issuer: issuer.into(),
++                astra_url: "https://astra.example.test".into(),
++                moi_url: "https://moi.example.test/newmoi".into(),
++                authorization_endpoint: format!("{issuer}/protocol/openid-connect/auth"),
++                token_endpoint: format!("{issuer}/protocol/openid-connect/token"),
++                revocation_endpoint: format!("{issuer}/protocol/openid-connect/revoke"),
++                jwks_uri: format!("{issuer}/protocol/openid-connect/certs"),
++            },
++            generation: String::new(),
++            subject: subject.into(),
++            session_id: "session".into(),
++            astra_user_id: "astra-user".into(),
++            moi_principal_id: "moi-user".into(),
++            catalog_user_id: "catalog-user".into(),
++            access_token: "old-access".into(),
++            refresh_token: "refresh".into(),
++            expires_at: unix_now().unwrap() + 3600,
++            workspace_id: None,
++            role_id: None,
++            refresh_pending: false,
++        }
++    }
++
 +    #[test]
 +    fn windows_native_store_round_trip_uses_private_files() {
-+        let (_directory, store) = store();
++        let root = tempfile::tempdir().unwrap();
++        let store = NativeStore::with_directory(root.path().join("auth"));
 +        let original = session("windows-user");
 +        store.prepare_for_login().unwrap();
 +        let (_published, previous) = store.publish(original.clone()).unwrap();
@@ -457,7 +490,7 @@ index 73e34d8..09cf2c9 100644
  }
 diff --git a/crates/astra-credentials/src/native/windows.rs b/crates/astra-credentials/src/native/windows.rs
 new file mode 100644
-index 0000000..0232cbd
+index 0000000..8e0f3f2
 --- /dev/null
 +++ b/crates/astra-credentials/src/native/windows.rs
 @@ -0,0 +1,348 @@
@@ -551,7 +584,7 @@ index 0000000..0232cbd
 +const SDDL_REVISION_1: u32 = 1;
 +const SE_FILE_OBJECT: i32 = 1;
 +const DACL_SECURITY_INFORMATION: u32 = 0x0004;
-+const PROTECTED_DACL_SECURITY_INFORMATION: u32 = 0x1000;
++const PROTECTED_DACL_SECURITY_INFORMATION: u32 = 0x8000_0000;
 +const SE_DACL_PROTECTED: u16 = 0x1000;
 +const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x0010;
 +const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;

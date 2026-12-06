@@ -21,7 +21,7 @@ jobs:
       CARGO_INCREMENTAL: "0"
       RUSTFLAGS: "-C target-feature=+crt-static -C link-arg=/STACK:8388608"
       ASTRA_BASE: 69c3296f685f877772e9fad579dc39ccaa78a546
-      ASTRA_TREE: 4f7a0e4e39c70cc07eb25b800d0084f02a02ba6a
+      ASTRA_TREE: 2f7f6543fd088c2f36432cd2d5ce0a9d8d0df29e
     steps:
       - name: Checkout probe inputs
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -359,7 +359,7 @@ jobs:
     timeout-minutes: 20
     env:
       ASTRA_BASE: 69c3296f685f877772e9fad579dc39ccaa78a546
-      ASTRA_TREE: 4f7a0e4e39c70cc07eb25b800d0084f02a02ba6a
+      ASTRA_TREE: 2f7f6543fd088c2f36432cd2d5ce0a9d8d0df29e
     steps:
       - name: Checkout probe inputs
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
