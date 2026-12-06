@@ -488,10 +488,10 @@ index 73e34d8..f738c60 100644
 +}
 diff --git a/crates/astra-credentials/src/native/windows.rs b/crates/astra-credentials/src/native/windows.rs
 new file mode 100644
-index 0000000..874d646
+index 0000000..63ad67a
 --- /dev/null
 +++ b/crates/astra-credentials/src/native/windows.rs
-@@ -0,0 +1,498 @@
+@@ -0,0 +1,491 @@
 +//! Windows credential-file security using native ACLs and atomic replacement.
 +
 +use std::{
@@ -587,12 +587,7 @@ index 0000000..874d646
 +        sacl: *mut Acl,
 +        descriptor: *mut SecurityDescriptor,
 +    ) -> u32;
-+    fn GetAclInformation(
-+        acl: Acl,
-+        information: *mut c_void,
-+        length: u32,
-+        class: i32,
-+    ) -> i32;
++    fn GetAclInformation(acl: Acl, information: *mut c_void, length: u32, class: i32) -> i32;
 +    fn GetAce(acl: Acl, index: u32, ace: *mut *mut c_void) -> i32;
 +}
 +
@@ -979,9 +974,7 @@ index 0000000..874d646
 +        }
 +
 +        let sid = current_user_sid().unwrap();
-+        let sddl = format!(
-+            "D:P(A;OICI;FA;;;{sid})(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
-+        );
++        let sddl = format!("D:P(A;OICI;FA;;;{sid})(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)");
 +        set_acl_from_sddl(&root, &sddl).unwrap();
 +        assert!(validate_directory(&root).is_err());
 +
