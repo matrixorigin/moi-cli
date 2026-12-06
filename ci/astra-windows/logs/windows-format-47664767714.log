@@ -1,0 +1,83 @@
+Diff in \\?\D:\a\moi-cli\moi-cli\Astra\crates\astra-credentials\src\native\windows.rs:141:
+     let token = OwnedHandle(token);
+     let mut needed = 0;
+     // SAFETY: the first call only obtains the required TokenUser buffer size.
+[31m-    unsafe {
+[0m[31m-        GetTokenInformation(token.0, TOKEN_USER, ptr::null_mut(), 0, &mut needed)
+[0m[31m-    };
+[0m[32m+    unsafe { GetTokenInformation(token.0, TOKEN_USER, ptr::null_mut(), 0, &mut needed) };
+[0m     if needed == 0 {
+         return Err(last_error("cannot size Windows user token"));
+     }
+Diff in \\?\D:\a\moi-cli\moi-cli\Astra\crates\astra-credentials\src\native\windows.rs:189:
+     let mut defaulted = 0;
+     let mut dacl = ptr::null_mut();
+     // SAFETY: descriptor remains alive for the returned DACL pointer's use.
+[31m-    if unsafe { GetSecurityDescriptorDacl(descriptor, &mut present, &mut dacl, &mut defaulted) } == 0
+[0m[32m+    if unsafe { GetSecurityDescriptorDacl(descriptor, &mut present, &mut dacl, &mut defaulted) }
+[0m[32m+        == 0
+[0m     {
+         return Err(last_error("cannot inspect MOI credential ACL"));
+     }
+Diff in \\?\D:\a\moi-cli\moi-cli\Astra\crates\astra-credentials\src\native\windows.rs:216:
+         )
+     };
+     if status != 0 {
+[31m-        return Err(format!("cannot read MOI credential ACL: {}", io::Error::from_raw_os_error(status as i32)));
+[0m[32m+        return Err(format!(
+[0m[32m+            "cannot read MOI credential ACL: {}",
+[0m[32m+            io::Error::from_raw_os_error(status as i32)
+[0m[32m+        ));
+[0m     }
+     let descriptor = LocalMemory(descriptor);
+     let mut control = 0;
+Diff in \\?\D:\a\moi-cli\moi-cli\Astra\crates\astra-credentials\src\native\windows.rs:233:
+ 
+ pub(super) fn prepare_directory(path: &Path) -> Result<(), String> {
+     let attributes = attributes(path)?;
+[31m-    if attributes & FILE_ATTRIBUTE_DIRECTORY == 0 || attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+[0m[32m+    if attributes & FILE_ATTRIBUTE_DIRECTORY == 0 || attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0
+[0m[32m+    {
+[0m         return Err("MOI auth directory must be a real directory, not a reparse point".into());
+     }
+     let sid = current_user_sid()?;
+Diff in \\?\D:\a\moi-cli\moi-cli\Astra\crates\astra-credentials\src\native\windows.rs:240:
+     let sddl = format!("D:P(A;OICI;FA;;;{sid})(A;OICI;FA;;;SY)");
+[31m-    let sddl: Vec<u16> = std::ffi::OsStr::new(&sddl).encode_wide().chain(Some(0)).collect();
+[0m[32m+    let sddl: Vec<u16> = std::ffi::OsStr::new(&sddl)
+[0m[32m+        .encode_wide()
+[0m[32m+        .chain(Some(0))
+[0m[32m+        .collect();
+[0m     let mut descriptor = ptr::null_mut();
+     // SAFETY: sddl is NUL-terminated and descriptor receives a LocalAlloc value.
+     if unsafe {
+Diff in \\?\D:\a\moi-cli\moi-cli\Astra\crates\astra-credentials\src\native\windows.rs:268:
+         )
+     };
+     if status != 0 {
+[31m-        return Err(format!("cannot secure MOI auth directory: {}", io::Error::from_raw_os_error(status as i32)));
+[0m[32m+        return Err(format!(
+[0m[32m+            "cannot secure MOI auth directory: {}",
+[0m[32m+            io::Error::from_raw_os_error(status as i32)
+[0m[32m+        ));
+[0m     }
+     validate_directory_acl(path)
+ }
+Diff in \\?\D:\a\moi-cli\moi-cli\Astra\crates\astra-credentials\src\native\windows.rs:275:
+ 
+ fn validate_private_file(path: &Path, file: &File) -> Result<(), String> {
+     let attributes = attributes(path)?;
+[31m-    if attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0 || attributes & FILE_ATTRIBUTE_DIRECTORY != 0 {
+[0m[32m+    if attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0 || attributes & FILE_ATTRIBUTE_DIRECTORY != 0
+[0m[32m+    {
+[0m         return Err("MOI credential files must not be reparse points or directories".into());
+     }
+[31m-    if !file.metadata().map_err(|_| "cannot inspect MOI credential file")?.is_file() {
+[0m[32m+    if !file
+[0m[32m+        .metadata()
+[0m[32m+        .map_err(|_| "cannot inspect MOI credential file")?
+[0m[32m+        .is_file()
+[0m[32m+    {
+[0m         return Err("MOI credential path is not a regular file".into());
+     }
+     Ok(())
