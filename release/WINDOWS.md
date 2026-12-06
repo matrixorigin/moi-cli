@@ -5,6 +5,7 @@
 - Windows 10/11 x64。
 - Windows PowerShell 5.1 或 PowerShell 7。
 - 使用系统自带的 `tar.exe`，不需要安装 WSL、Rust、Git、Visual Studio、Perl、NASM 或 Docker。
+- 发布二进制静态链接 CRT，不需要另装 Visual C++ Redistributable。
 - 默认安装到当前用户目录，不需要管理员权限。
 
 ## 一键安装

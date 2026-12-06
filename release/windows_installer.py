@@ -64,6 +64,7 @@ $stage = Join-Path ([IO.Path]::GetTempPath()) ("moi-bootstrap-" + [Guid]::NewGui
 New-Item -ItemType Directory -Path $stage | Out-Null
 try {
   Add-Type -AssemblyName System.Net.Http
+  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
   $handler = New-Object System.Net.Http.HttpClientHandler
   $handler.AllowAutoRedirect = $false
   $client = New-Object System.Net.Http.HttpClient($handler)
@@ -127,10 +128,45 @@ try {
   & $updater @updateArgs
   if ($LASTEXITCODE -ne 0) { throw "moi-cli update install failed" }
   if (-not $NoModifyPath) {
-    $current = [IO.Path]::GetFullPath((Join-Path $Dir "current"))
-    $parts = @([Environment]::GetEnvironmentVariable("Path", "User") -split ";" | Where-Object { $_ })
-    if ($parts -notcontains $current) {
-      [Environment]::SetEnvironmentVariable("Path", (($parts + $current) -join ";"), "User")
+    $current = [IO.Path]::GetFullPath((Join-Path $Dir "current")).TrimEnd('\')
+    $userEnvironment = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Environment", $true)
+    if ($userEnvironment -eq $null) { throw "user environment registry key unavailable" }
+    $pathChanged = $false
+    try {
+      $rawPath = $userEnvironment.GetValue("Path", $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+      $pathKind = [Microsoft.Win32.RegistryValueKind]::ExpandString
+      if ($rawPath -ne $null) { $pathKind = $userEnvironment.GetValueKind("Path") }
+      if ($pathKind -ne [Microsoft.Win32.RegistryValueKind]::String -and
+          $pathKind -ne [Microsoft.Win32.RegistryValueKind]::ExpandString) {
+        throw "unsupported user PATH registry type"
+      }
+      $pathText = if ($rawPath -eq $null) { "" } else { [string]$rawPath }
+      $parts = @($pathText -split ";" | Where-Object { $_ })
+      $present = $false
+      foreach ($part in $parts) {
+        if ([Environment]::ExpandEnvironmentVariables($part).TrimEnd('\') -ieq $current) {
+          $present = $true
+          break
+        }
+      }
+      if (-not $present) {
+        $userEnvironment.SetValue("Path", (($parts + $current) -join ";"), $pathKind)
+        $pathChanged = $true
+      }
+    } finally {
+      $userEnvironment.Dispose()
+    }
+    if ($pathChanged) {
+      if (-not ("AstraInstallerEnvironmentBroadcast" -as [type])) {
+        Add-Type -TypeDefinition 'using System;
+using System.Runtime.InteropServices;
+public static class AstraInstallerEnvironmentBroadcast {
+  [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+  public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, UIntPtr wParam, string lParam, uint flags, uint timeout, out UIntPtr result);
+}'
+      }
+      $broadcastResult = [UIntPtr]::Zero
+      [void][AstraInstallerEnvironmentBroadcast]::SendMessageTimeout([IntPtr]0xffff, 0x1a, [UIntPtr]::Zero, "Environment", 2, 5000, [ref]$broadcastResult)
     }
   }
   Write-Host "Astra CLI installed. Open a new terminal and run astra.exe --version."

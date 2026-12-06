@@ -164,21 +164,34 @@ def execute(args, root):
         })
         env.pop("ASTRA_SERVER_URL", None)
         import winreg
+        path_sentinel = r"%ASTRA_E2E_HOME%\WindowsApps"
+        path_kind_preserved = False
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment", 0,
                             winreg.KEY_READ | winreg.KEY_WRITE) as user_environment:
             try:
                 original_path = winreg.QueryValueEx(user_environment, "Path")
             except FileNotFoundError:
                 original_path = None
+            probe_path = path_sentinel
+            if original_path and original_path[0]:
+                probe_path += ";" + original_path[0]
+            winreg.SetValueEx(user_environment, "Path", 0, winreg.REG_EXPAND_SZ, probe_path)
             try:
                 run([shell, "-NoProfile", "-File", installer, "-Dir", install, "-SkillDir", skills,
                      "-AllowLoopbackHttp"], env, args.timeout)
                 current = install / "current"
-                written_path = winreg.QueryValueEx(user_environment, "Path")[0]
+                written_path, written_kind = winreg.QueryValueEx(user_environment, "Path")
+                if written_kind != winreg.REG_EXPAND_SZ:
+                    raise AssertionError("installer changed the user PATH registry type")
+                original_entries = [entry for entry in probe_path.split(";") if entry]
+                written_entries = [entry for entry in written_path.split(";") if entry]
+                if written_entries[:len(original_entries)] != original_entries:
+                    raise AssertionError("installer changed existing raw PATH entries")
                 expected_path = str(current).rstrip("\\").lower()
-                path_entries = [entry.rstrip("\\").lower() for entry in written_path.split(";") if entry]
+                path_entries = [entry.rstrip("\\").lower() for entry in written_entries]
                 if expected_path not in path_entries:
                     raise AssertionError("installer did not add the managed current directory to the user PATH")
+                path_kind_preserved = True
             finally:
                 if original_path is None:
                     try:
@@ -227,6 +240,7 @@ def execute(args, root):
             "updated": updated,
             "rolled_back": rolled_back,
             "user_path_persisted": True,
+            "user_path_kind_preserved": path_kind_preserved,
             "archive_requests": dict(sorted(archive_requests.items())),
             "manifest_sha256": {label: item["hash"] for label, item in manifests.items()},
         }

@@ -35,8 +35,12 @@ class WindowsInstallerTests(unittest.TestCase):
         script = render_windows(manifest(HTTPS_ORIGIN), HTTPS_ORIGIN + "/channels/qa.json").decode()
         for marker in (
             "AllowAutoRedirect = $false",
+            "[Net.SecurityProtocolType]::Tls12",
             "[System.Security.Cryptography.SHA256]::Create()",
             "$sha256.ComputeHash($hashStream)",
+            "DoNotExpandEnvironmentNames",
+            "[Microsoft.Win32.RegistryValueKind]::ExpandString",
+            "SendMessageTimeout",
             "moi-cli.exe",
             "moi-cli update install",
             '"--channel", \'https://downloads.example.test/channels/qa.json\'',
@@ -45,6 +49,8 @@ class WindowsInstallerTests(unittest.TestCase):
         ):
             self.assertIn(marker, script)
         self.assertNotIn("Get-FileHash", script)
+        self.assertNotIn('[Environment]::SetEnvironmentVariable("Path"', script)
+        self.assertNotIn('[Environment]::GetEnvironmentVariable("Path", "User")', script)
 
     def test_loopback_requires_explicit_opt_in(self):
         channel = LOOPBACK_ORIGIN + "/channels/qa.json"
