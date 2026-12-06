@@ -324,7 +324,7 @@ index 7bb3e47..8afe2d3 100644
          std::process::exit(code);
      }
 diff --git a/crates/astra-credentials/src/native.rs b/crates/astra-credentials/src/native.rs
-index 73e34d8..fb7a22e 100644
+index 73e34d8..f738c60 100644
 --- a/crates/astra-credentials/src/native.rs
 +++ b/crates/astra-credentials/src/native.rs
 @@ -6,6 +6,8 @@ mod diagnostics;
@@ -429,12 +429,10 @@ index 73e34d8..fb7a22e 100644
      {
          let _ = (path, create);
          Err("MOI native authentication requires macOS or Linux".into())
-@@ -2388,4 +2429,58 @@ mod tests {
-                 .contains("interrupted")
+@@ -2389,3 +2430,56 @@ mod tests {
          );
      }
-+
-+}
+ }
 +
 +#[cfg(all(test, windows))]
 +mod windows_tests {
@@ -487,7 +485,7 @@ index 73e34d8..fb7a22e 100644
 +        let _ = store.logout().unwrap();
 +        assert!(store.current().is_err());
 +    }
- }
++}
 diff --git a/crates/astra-credentials/src/native/windows.rs b/crates/astra-credentials/src/native/windows.rs
 new file mode 100644
 index 0000000..8e0f3f2
