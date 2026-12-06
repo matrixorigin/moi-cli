@@ -324,7 +324,7 @@ index 7bb3e47..8afe2d3 100644
          std::process::exit(code);
      }
 diff --git a/crates/astra-credentials/src/native.rs b/crates/astra-credentials/src/native.rs
-index 73e34d8..e38aecb 100644
+index 73e34d8..09cf2c9 100644
 --- a/crates/astra-credentials/src/native.rs
 +++ b/crates/astra-credentials/src/native.rs
 @@ -6,6 +6,8 @@ mod diagnostics;
@@ -343,26 +343,29 @@ index 73e34d8..e38aecb 100644
 -        #[cfg(not(unix))]
 +        #[cfg(windows)]
 +        {
-+            windows::prepare_directory(&self.root)
++            windows::validate_directory(&self.root)
 +        }
 +        #[cfg(all(not(unix), not(windows)))]
          {
              Err("MOI native authentication currently supports macOS and Linux".into())
          }
-@@ -462,6 +468,12 @@ impl NativeStore {
+@@ -462,6 +468,15 @@ impl NativeStore {
                  Err(_) => return Err("cannot create MOI auth directory".into()),
              }
          }
 +        #[cfg(windows)]
-+        match fs::create_dir(&self.root) {
-+            Ok(()) => (),
-+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => (),
-+            Err(_) => return Err("cannot create MOI auth directory".into()),
++        {
++            match fs::create_dir(&self.root) {
++                Ok(()) => (),
++                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => (),
++                Err(_) => return Err("cannot create MOI auth directory".into()),
++            }
++            windows::prepare_directory(&self.root)?;
 +        }
          self.check_dir()
      }
  
-@@ -537,7 +549,7 @@ impl NativeStore {
+@@ -537,7 +552,7 @@ impl NativeStore {
              if let Some(control) = control {
                  control.begin_commit()?;
              }
@@ -371,7 +374,7 @@ index 73e34d8..e38aecb 100644
                  .map_err(|_| "cannot publish MOI credentials")?;
              // The commit is visible. Never return a pre-commit error here or
              // revoke the newly published session as if publication had failed.
-@@ -559,10 +571,28 @@ impl NativeStore {
+@@ -559,10 +574,28 @@ impl NativeStore {
      }
  }
  
@@ -400,7 +403,7 @@ index 73e34d8..e38aecb 100644
  fn private_create(path: &Path) -> Result<File, String> {
      #[cfg(unix)]
      {
-@@ -575,7 +605,11 @@ fn private_create(path: &Path) -> Result<File, String> {
+@@ -575,7 +608,11 @@ fn private_create(path: &Path) -> Result<File, String> {
              .open(path)
              .map_err(|_| "cannot securely create MOI credential file".into())
      }
@@ -413,7 +416,7 @@ index 73e34d8..e38aecb 100644
      {
          let _ = path;
          Err("MOI authentication requires macOS or Linux".into())
-@@ -609,7 +643,11 @@ fn private_open(path: &Path, create: bool) -> Result<File, String> {
+@@ -609,7 +646,11 @@ fn private_open(path: &Path, create: bool) -> Result<File, String> {
          }
          Ok(file)
      }
@@ -426,7 +429,7 @@ index 73e34d8..e38aecb 100644
      {
          let _ = (path, create);
          Err("MOI native authentication requires macOS or Linux".into())
-@@ -2388,4 +2426,25 @@ mod tests {
+@@ -2388,4 +2429,25 @@ mod tests {
                  .contains("interrupted")
          );
      }
@@ -454,10 +457,10 @@ index 73e34d8..e38aecb 100644
  }
 diff --git a/crates/astra-credentials/src/native/windows.rs b/crates/astra-credentials/src/native/windows.rs
 new file mode 100644
-index 0000000..f25c93c
+index 0000000..0232cbd
 --- /dev/null
 +++ b/crates/astra-credentials/src/native/windows.rs
-@@ -0,0 +1,339 @@
+@@ -0,0 +1,348 @@
 +//! Windows credential-file security using native ACLs and atomic replacement.
 +
 +use std::{
@@ -691,6 +694,15 @@ index 0000000..f25c93c
 +        return Err("MOI credential directory ACL must be protected".into());
 +    }
 +    descriptor_dacl(descriptor.0).map(|_| ())
++}
++
++pub(super) fn validate_directory(path: &Path) -> Result<(), String> {
++    let attributes = attributes(path)?;
++    if attributes & FILE_ATTRIBUTE_DIRECTORY == 0 || attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0
++    {
++        return Err("MOI auth directory must be a real directory, not a reparse point".into());
++    }
++    validate_directory_acl(path)
 +}
 +
 +pub(super) fn prepare_directory(path: &Path) -> Result<(), String> {
