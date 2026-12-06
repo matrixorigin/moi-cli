@@ -488,7 +488,7 @@ index 73e34d8..f738c60 100644
 +}
 diff --git a/crates/astra-credentials/src/native/windows.rs b/crates/astra-credentials/src/native/windows.rs
 new file mode 100644
-index 0000000..63ad67a
+index 0000000..d672b82
 --- /dev/null
 +++ b/crates/astra-credentials/src/native/windows.rs
 @@ -0,0 +1,491 @@
@@ -659,7 +659,7 @@ index 0000000..63ad67a
 +}
 +
 +fn sid_to_string(sid: Sid) -> Result<String, String> {
-+    let mut value = ptr::null_mut();
++    let mut value: *mut u16 = ptr::null_mut();
 +    // SAFETY: sid points to a live Windows SID owned by the caller.
 +    if unsafe { ConvertSidToStringSidW(sid, &mut value) } == 0 {
 +        return Err(last_error("cannot format Windows SID"));
