@@ -19,8 +19,9 @@ jobs:
     timeout-minutes: 120
     env:
       CARGO_INCREMENTAL: "0"
+      RUSTFLAGS: "-C target-feature=+crt-static"
       ASTRA_BASE: 69c3296f685f877772e9fad579dc39ccaa78a546
-      ASTRA_TREE: bce3a71939818e129626ac765525a36d063d7663
+      ASTRA_TREE: a5b9708c664bcb482e35ecd9a1da387ecc4939cd
     steps:
       - name: Checkout probe inputs
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -243,11 +244,18 @@ jobs:
           & "Astra/target/x86_64-pc-windows-msvc/debug/astra-edge.exe" --version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Verify portable Windows imports
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          python3 Astra/scripts/ci/check_windows_binary_dependencies.py "Astra/target/x86_64-pc-windows-msvc/debug/astra.exe" "Astra/target/x86_64-pc-windows-msvc/debug/astra-edge.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Checkout managed Windows updater
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: matrixorigin/moi-cli
-          ref: 1227008dcb73b6795ea42fc4c2b4879e967e7597
+          ref: 7761269f412e470cc00c11eb8007891c2926f3ab
           path: managed-updater
           persist-credentials: false
 
@@ -333,7 +341,7 @@ jobs:
     timeout-minutes: 20
     env:
       ASTRA_BASE: 69c3296f685f877772e9fad579dc39ccaa78a546
-      ASTRA_TREE: bce3a71939818e129626ac765525a36d063d7663
+      ASTRA_TREE: a5b9708c664bcb482e35ecd9a1da387ecc4939cd
     steps:
       - name: Checkout probe inputs
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

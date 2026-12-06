@@ -1,8 +1,8 @@
 diff --git a/.github/workflows/release-binaries.yml b/.github/workflows/release-binaries.yml
-index 86fbfb7..262dfaa 100644
+index 86fbfb7..c703926 100644
 --- a/.github/workflows/release-binaries.yml
 +++ b/.github/workflows/release-binaries.yml
-@@ -32,18 +32,27 @@ jobs:
+@@ -32,19 +32,30 @@ jobs:
              target: x86_64-unknown-linux-musl
              suffix: linux-amd64
              features: astra-cli/release-vendored-openssl
@@ -28,9 +28,12 @@ index 86fbfb7..262dfaa 100644
 +            features: astra-cli/release-vendored-openssl
 +            exe_suffix: .exe
  
++    env:
++      RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
      steps:
        - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-@@ -90,6 +99,10 @@ jobs:
+         with:
+@@ -90,6 +101,10 @@ jobs:
            sudo apt-get "${apt_options[@]}" update
            sudo apt-get "${apt_options[@]}" install -y --no-install-recommends musl-tools
  
@@ -41,7 +44,7 @@ index 86fbfb7..262dfaa 100644
        - name: Build client candidates
          shell: bash
          env:
-@@ -128,14 +141,14 @@ jobs:
+@@ -128,14 +143,14 @@ jobs:
          shell: bash
          run: |
            set -euo pipefail
@@ -58,7 +61,23 @@ index 86fbfb7..262dfaa 100644
              reported_version="$("${candidate}" --version)"
              expected_version="${binary} ${RELEASE_VERSION}"
              if [ "${reported_version}" != "${expected_version}" ]; then
-@@ -186,14 +199,15 @@ jobs:
+@@ -156,6 +171,15 @@ jobs:
+             fi
+           done
+ 
++      - name: Verify portable Windows imports
++        if: ${{ runner.os == 'Windows' }}
++        shell: bash
++        run: |
++          set -euo pipefail
++          python3 scripts/ci/check_windows_binary_dependencies.py \
++            "target/${{ matrix.target }}/release/astra.exe" \
++            "target/${{ matrix.target }}/release/astra-edge.exe"
++
+       - name: Verify Darwin session execution lease contract
+         if: ${{ contains(matrix.target, 'apple-darwin') }}
+         shell: bash
+@@ -186,14 +210,15 @@ jobs:
            mkdir -p "${package_dir}"
            for binary in astra astra-edge; do
              install -m 0755 \
@@ -79,10 +98,10 @@ index 86fbfb7..262dfaa 100644
        - name: Upload client candidate
 diff --git a/.github/workflows/windows-native-probe.yml b/.github/workflows/windows-native-probe.yml
 new file mode 100644
-index 0000000..b861637
+index 0000000..8ed3dc0
 --- /dev/null
 +++ b/.github/workflows/windows-native-probe.yml
-@@ -0,0 +1,91 @@
+@@ -0,0 +1,100 @@
 +name: Windows Native Probe
 +
 +permissions:
@@ -102,6 +121,8 @@ index 0000000..b861637
 +    name: Build and smoke Windows AMD64
 +    runs-on: windows-latest
 +    timeout-minutes: 120
++    env:
++      RUSTFLAGS: -C target-feature=+crt-static
 +    steps:
 +      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 +        with:
@@ -163,6 +184,13 @@ index 0000000..b861637
 +          & "target/x86_64-pc-windows-msvc/debug/astra.exe" --help | Out-Null
 +          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 +          & "target/x86_64-pc-windows-msvc/debug/astra-edge.exe" --version
++          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
++
++      - name: Verify portable Windows imports
++        shell: pwsh
++        run: |
++          $ErrorActionPreference = "Stop"
++          python3 scripts/ci/check_windows_binary_dependencies.py "target/x86_64-pc-windows-msvc/debug/astra.exe" "target/x86_64-pc-windows-msvc/debug/astra-edge.exe"
 +          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 +
 +      - name: Upload Windows probe binaries
@@ -750,8 +778,79 @@ index 1ae6596..c050f28 100644
      }
  
      #[test]
+diff --git a/scripts/ci/check_windows_binary_dependencies.py b/scripts/ci/check_windows_binary_dependencies.py
+new file mode 100644
+index 0000000..246c4d1
+--- /dev/null
++++ b/scripts/ci/check_windows_binary_dependencies.py
+@@ -0,0 +1,65 @@
++#!/usr/bin/env python3
++"""Reject portable Windows binaries that require redistributable runtime DLLs."""
++
++import argparse
++import re
++import subprocess
++from pathlib import Path
++
++
++DEPENDENCY = re.compile(r"^\s*([A-Za-z0-9_.-]+\.dll)\s*$", re.IGNORECASE)
++FORBIDDEN = re.compile(
++    r"^(?:vcruntime|msvcp|msvcr|concrt|libssl|libcrypto)", re.IGNORECASE
++)
++
++
++def parse_dependencies(output):
++    """Extract DLL names from dumpbin /dependents output."""
++    dependencies = {}
++    for line in output.splitlines():
++        match = DEPENDENCY.match(line)
++        if match:
++            name = match.group(1)
++            dependencies.setdefault(name.lower(), name)
++    return sorted(dependencies.values(), key=str.lower)
++
++
++def forbidden_dependencies(dependencies):
++    return [name for name in dependencies if FORBIDDEN.match(name)]
++
++
++def check_binary(binary):
++    result = subprocess.run(
++        ["dumpbin", "/nologo", "/dependents", str(binary)],
++        capture_output=True,
++        text=True,
++        encoding="utf-8",
++        errors="replace",
++        timeout=60,
++        check=False,
++    )
++    if result.returncode != 0:
++        raise RuntimeError(
++            f"dumpbin failed for {binary}: {result.stdout}{result.stderr}".strip()
++        )
++    dependencies = parse_dependencies(result.stdout)
++    if not dependencies:
++        raise RuntimeError(f"no DLL dependencies parsed for {binary}")
++    print(f"{binary}: {', '.join(dependencies)}")
++    forbidden = forbidden_dependencies(dependencies)
++    if forbidden:
++        raise RuntimeError(
++            f"{binary} requires redistributable runtime DLLs: {', '.join(forbidden)}"
++        )
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("binaries", type=Path, nargs="+")
++    args = parser.parse_args()
++    for binary in args.binaries:
++        check_binary(binary)
++
++
++if __name__ == "__main__":
++    main()
 diff --git a/scripts/ci/test_release_contract.sh b/scripts/ci/test_release_contract.sh
-index e5ef7a0..8e832e0 100755
+index e5ef7a0..06b0cbe 100755
 --- a/scripts/ci/test_release_contract.sh
 +++ b/scripts/ci/test_release_contract.sh
 @@ -8,15 +8,20 @@ fixture_root="$(mktemp -d "${TMPDIR:-/tmp}/astra-release-contract.XXXXXX")"
@@ -824,6 +923,70 @@ index e5ef7a0..8e832e0 100755
  if "${repo_root}/scripts/create_reproducible_release_archive.py" \
      "$package_dir" "${second_dist_dir}/invalid.tar.gz" not-an-epoch >/dev/null 2>&1; then
      echo "release archiver accepted an invalid source date epoch" >&2
+@@ -237,6 +266,9 @@ if grep -Fqi "astra-suite" <<< "$installer_output"; then
+     exit 1
+ fi
+ 
++# Windows dependency parsing must accept OS DLLs and reject redistributable runtimes.
++python3 "${repo_root}/scripts/ci/test_windows_binary_dependencies.py"
++
+ # Selected-source validation must reject a pre-reference source before building.
+ mkdir -p "${fixture_root}/pre-reference"
+ if "${repo_root}/scripts/validate-release-version.sh" 0.1.0 \
+diff --git a/scripts/ci/test_windows_binary_dependencies.py b/scripts/ci/test_windows_binary_dependencies.py
+new file mode 100644
+index 0000000..dff3346
+--- /dev/null
++++ b/scripts/ci/test_windows_binary_dependencies.py
+@@ -0,0 +1,48 @@
++import unittest
++
++from check_windows_binary_dependencies import (
++    forbidden_dependencies,
++    parse_dependencies,
++)
++
++
++class WindowsBinaryDependencyTests(unittest.TestCase):
++    def test_static_crt_and_system_dependencies_are_allowed(self):
++        output = """
++Dump of file astra.exe
++
++Image has the following dependencies:
++  KERNEL32.dll
++  WS2_32.dll
++  api-ms-win-crt-runtime-l1-1-0.dll
++  ucrtbase.dll
++"""
++        dependencies = parse_dependencies(output)
++        self.assertEqual(forbidden_dependencies(dependencies), [])
++
++    def test_redistributable_runtime_and_openssl_are_rejected(self):
++        dependencies = parse_dependencies("""
++  VCRUNTIME140.dll
++  VCRUNTIME140_1.dll
++  MSVCP140.dll
++  MSVCR120.dll
++  concrt140.dll
++  libssl-3-x64.dll
++  libcrypto-3-x64.dll
++""")
++        self.assertEqual(forbidden_dependencies(dependencies), [
++            "concrt140.dll",
++            "libcrypto-3-x64.dll",
++            "libssl-3-x64.dll",
++            "MSVCP140.dll",
++            "MSVCR120.dll",
++            "VCRUNTIME140.dll",
++            "VCRUNTIME140_1.dll",
++        ])
++
++    def test_duplicate_dependencies_are_deduplicated(self):
++        self.assertEqual(parse_dependencies("  KERNEL32.dll\n  kernel32.dll\n"), ["KERNEL32.dll"])
++
++
++if __name__ == "__main__":
++    unittest.main()
 diff --git a/scripts/create_reproducible_release_archive.py b/scripts/create_reproducible_release_archive.py
 index 980c1e5..cd45fa6 100755
 --- a/scripts/create_reproducible_release_archive.py
