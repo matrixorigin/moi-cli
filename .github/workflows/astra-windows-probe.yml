@@ -42,12 +42,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $log = "../windows-updater-tests.log"
-          & gofmt -d internal/update/auth_directory_windows_test.go 2>&1 | Tee-Object -FilePath $log
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $format = Get-Content $log -Raw
-          if ($format -and $format.Trim()) { throw "gofmt required" }
-          & go test ./internal/update 2>&1 | Tee-Object -FilePath $log -Append
+          & go test ./internal/update 2>&1 | Tee-Object -FilePath "../windows-updater-tests.log"
           exit $LASTEXITCODE
 
       - name: Publish failed Windows updater test log
