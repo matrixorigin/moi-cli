@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -34,6 +35,50 @@ func TestPrepareAuthDirectoryWindows(t *testing.T) {
 	data, err := os.ReadFile(credentials)
 	if err != nil || string(data) != "preserve" {
 		t.Fatalf("credentials changed: %q %v", data, err)
+	}
+}
+
+func TestAuthDirectoryAcceptsAstraRustSDDL(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "auth")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	userSID, err := currentWindowsUserSID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// This is the exact DACL shape written by astra-credentials on Windows.
+	sddl := "D:P(A;OICI;FA;;;" + userSID + ")(A;OICI;FA;;;SY)"
+	value, err := windows.UTF16PtrFromString(sddl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	convert := windows.NewLazySystemDLL("advapi32.dll").NewProc(
+		"ConvertStringSecurityDescriptorToSecurityDescriptorW",
+	)
+	var raw uintptr
+	ok, _, callErr := convert.Call(
+		uintptr(unsafe.Pointer(value)),
+		1,
+		uintptr(unsafe.Pointer(&raw)),
+		0,
+	)
+	if ok == 0 {
+		t.Fatal(callErr)
+	}
+	defer windows.LocalFree(windows.Handle(raw))
+	descriptor := (*windows.SECURITY_DESCRIPTOR)(unsafe.Pointer(raw))
+	acl, _, err := descriptor.DACL()
+	if err != nil || acl == nil {
+		t.Fatalf("Astra DACL unavailable: %v", err)
+	}
+	if err := windows.SetNamedSecurityInfo(root, windows.SE_FILE_OBJECT,
+		windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION,
+		nil, nil, acl, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := validateAuthDirectoryACL(root, userSID, systemSID); err != nil {
+		t.Fatalf("Astra Rust DACL rejected by the Windows updater: %v", err)
 	}
 }
 
