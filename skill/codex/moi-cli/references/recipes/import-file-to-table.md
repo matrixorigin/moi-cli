@@ -111,10 +111,6 @@ JSON local-upload本次只证明暂存成功，两次返回不同文件ID，不�
 ## 坏数据与恢复
 
 失败先查原task与task-runs；需要实际错误时按返回的workflow_execution_id查get-run，不猜任务ID。
-2026-10-31两份CSV中一份INT字段为非数字，整批两文件均失败；独立COUNT确认目标表0行。
-修正文件后，重新发现原表ID，以`new_table:false`和已确认的同表映射新建一次append导入，三行逐行查回、合计71且无重复。
-这是“改正输入后的新任务”通过，不是原文件重试或部分成功已通过，也不承诺所有失败都会回滚。
-恢复前必须先确认已写入多少行及唯一键，不能把此样例的0行推广到其它任务。
 
 常规CLI的`task-files`缺少task-id/分页过滤参数且实测返回500，但这不代表没有失败文件定位入口。
 先`connector task-runs --task-id`，保存对应run的`workflow_app_id`、`workflow_execution_id`，再调用：
@@ -142,9 +138,7 @@ LoadTaskFile `id`。这些ID即使偶尔与暂存ID数值相同，也不能推�
 ### 同表多文件失败的额外核验
 
 同一张表一次提交多个文件时，不能把 `workflow list-run-import-files` 的文件状态直接当作每个文件
-的成功/失败结论。2026-10-31 的隔离演练中，同表两个CSV遇到预置主键冲突，execution 为failed，
-task 的 `load_results` 也显示失败，但文件列表把两个文件返回为同一状态。独立SQL只查到预置冲突行，
-两个输入文件的数据都未落地；不能据文件顺序推断第一个已经写入，也不能把列表状态当作真实写入结果。
+的成功/失败结论。
 
 发生这类情况时必须同时保存并核对：
 
@@ -163,22 +157,9 @@ task 的 `load_results` 也显示失败，但文件列表把两个文件返回�
 真实LoadTaskFile ID。恢复后逐表核对数据，并核对第一文件没有新增运行或重复写入、原失败execution仍保留。
 这套修复只适用于已授权的隔离演练；业务任务必须先制定针对真实故障的修复和副作用核验，不能照搬删行。
 
-2026-10-31该两表样例已实际完成：首次1成功1失败，A表2行合计56、B表只有预置999；
-修复后同task只补B文件，新的execution completed，A仍2行56，B仅新记录23，旧execution仍failed。
-未再次上传文件或调用run-task-now。该样例恢复后仍有`TARGET_PATH_RELATION_INVALID`，需按每表真实ID核验，
-不能忽略错误或把空table_path当无数据。`latest_rows`与`cumulative_rows`均为补跑1行，不等于两表共3行。
-LoadTaskFile记录的run归属会迁移：重试前先保存原失败列表，之后原run的列表可能不再含该失败文件；
-这不表示原来没有失败，原execution及已保存快照分别核对。其它格式/去重策略仍未完整验收。
-
-2026-11-01 复核同表原始恢复证据：精确清理隔离预置冲突后，仅选择conflict文件的LoadTaskFile ID重试；
-新的execution输入`retry_file_ids`与文件列表都只含该ID，但目标SQL最终同时查回good与conflict两行，金额11+22=33。
-任务表配置仍含两个`conn_file_ids`，说明选择范围不等于文件内容的重放范围；同表分组可能一起处理。
-最新运行读入/成功均2行、失败0，而task仍保留历史`failed_file_count=1`和旧失败原因，不能用累计摘要推翻
-新execution与SQL，也不能隐藏旧失败。此样例首次整批未落地，不证明已有成功数据时重放不会重复写入。
-
 ## 已有成功数据的同表分文件恢复
 
-同表整组`conn_file_ids`与“每文件独立配置、多个配置指向同一table_id”须分别判断。2026-11-01后者已验：表中先有baseline一行5，新批两个配置各含一个文件；good写11成功，bad因演练主键冲突失败。保存SQL、原execution、原文件列表后，精确修复本次冲突，仅retry bad的真实LoadTaskFile ID；没有重传、没有另建任务。新execution完成，原失败保留，最终baseline/good/bad三行5/11/22合计38，先成功数据未重复。
+同表整组`conn_file_ids`与“每文件独立配置、多个配置指向同一table_id”须分别判断。
 
 这个结果限于本次按文件独立配置的任务，不覆盖同一配置含多个文件的整组重放。恢复前读取真实table_config，不能只因table_id相同就合并或拆分既有业务配置。
 
@@ -194,24 +175,13 @@ CSV的`csv.separator`、`delimiter`、`isEscape`和`null_values`按实际文件�
 
 已有表配置的`conflict`是表行冲突策略，与Volume文件`--dedup`不同。正式上传合同支持：`0`普通INSERT（省略同0）、`1` INSERT IGNORE保留已有行、`2`重复键时更新非主键列。必须先确认真实主键、字段映射及用户要保留还是更新旧值；不为消除报错自动改成忽略或覆盖，也不把`2`当作清空整表的`overwrite`。无正确唯一键时，这些策略不能保证业务去重。
 
-2026-11-01单配置含good_changed/bad两文件，已有baseline5、good旧11及演练冲突seed999，首次执行failed、输入新值均未写入。精确移除演练seed后，只retry bad的LoadTaskFile ID，新execution仍failed：bad22已实际入表，writer却也读取未选good并因其主键200冲突。真实`tables.write-table.runtime_input.file_ids`含两份物理文件，SQL最终三行38。**选中bad且bad入表，不等于整次恢复成功，也不等于未选文件没有执行。**首个文件列表可能暂报成功，延迟task/run才收敛为失败；后来新任务重用暂存文件会迁移文件run归属，必须保留重试前快照。
-
 在同样两份暂存输入上，另建已授权的明确策略任务：`conflict:1`完成、两行均skipped，旧11保持、整表三行38；`conflict:2`完成、处理两行且把11更新为17，整表仍三行、合计44。处理/成功2行不是新增2行；分别核对latest_rows的read/succeeded/skipped/failed/complete及SQL。此处是新配置任务，不是修改原失败task的冲突策略或原任务无损续跑。只证明本次有主键的限定配置，不保证所有格式、其它约束或任意并发。
-
-2026-11-15 对原生产任务再次只选择 bad 文件重试，仍因未选择 good 文件的主键 200 冲突失败；
-重试前后表中都只有 baseline 100 和 good 200，bad 300 未写入。这是当前生产 writer 的
-选择范围缺陷，不是 Skill 选错 ID。本地 dev 源码虽有过滤修复逻辑，但原任务尚未复验通过，
-不得据源码或独立配置的成功改记原场景恢复，也不要继续盲重试。
 
 节点详情以真实trace的flow/node名核对。此例job_summary复合路径返回404，而trace的`tables.write-table`能读到实际输入；不能凭一次错误node key判执行缺失，更不能猜工作项ID代替node key。
 
 ## 复合主键、字段子集与坏值的范围
 
-单主键策略2成功不能外推复合主键。2026-11-01复合`(order_id,line_no)`的策略1保旧/新增通过（2读1成功1跳过）；策略2两次独立任务均报`unsupported DML: update primary key on duplicate`，前后SQL完全不变。第二次已校正CSV配置且用纯文本控制，不能归咎NULL/中文。SHOW COLUMNS确认两列PRI，真实writer无显式key_columns；没有捕获线上生成SQL/部署commit，不断言具体实现根因，不向开放table-config猜加未支持字段。
-
-2026-11-15 已对原失败任务和原文件再做一次定向重试，仍在写表节点返回同一主键错误，
-前后两行及保留字段完全不变。当前生产原场景仍失败；本地 dev 源码排除主键列的逻辑
-不能作为线上通过证据。继续采用下面的暂存表加显式 SQL 时，必须明确这是另一业务路径。
+单主键策略2成功不能外推复合主键。
 
 业务明确允许另建暂存及SQL合并时，可在同一正式CLI内采用已验替代：创建隔离暂存表→正常导入→查询全部小样本，确认源复合键唯一及金额/日期/NULL→`sql execute`明确列出目标字段，使用`INSERT INTO ... SELECT ... ON DUPLICATE KEY UPDATE`，仅更新业务允许的非主键列→独立核对新增键、旧值和未映射字段。此为新任务/新SQL，不是原失败task续跑，不静默切换。样例3→4行、合计62.84，旧保留字段不变，SQL rows_affected=3不等于新增3行；不外推重复源键、大表或任意事务合同。
 
@@ -221,14 +191,7 @@ CSV的`csv.separator`、`delimiter`、`isEscape`和`null_values`按实际文件�
 
 ## 文件为空、编码与列位置
 
-2026-11-02限定CSV样例已验UTF-8 BOM、CRLF、中文emoji、引号及字段内真实换行；VARCHAR前导0保持。按实际字节和字段配置解析，用独立SQL的文本/HEX及下载原文件核对，不能经浮点或表格软件自动转换后判断精度。
-
 只有表头与零字节文件是不同场景：表头文件完成零行导入，read/succeeded/failed/skipped均为0，目标表独立COUNT为0，`catalog download-table`可下载纯表头。该结果不修复SQL异步空查询结果读取/下载的历史失败。零字节上传本轮exit1/ErrServer、错误包络内status=200，无任务或文件ID；已观察原表与Volume不变，但错误语义和未知ID问题保留为部分完成，不把它叫作正常拒绝或自动重传。
-
-2026-11-15 补充暂存路径：0 字节 CSV 可以先经`local-upload`取得真实暂存 ID，schema结构校验也通过，
-但`create-task`仍返回`ErrServer`、包络status=200，request ID为`da57d852-89a0-436c-99c4-167152db65fe`。
-任务列表没有目标，原表两行和Volume 0文件保持。暂存成功只证明文件被接收，schema通过只证明结构有效；
-没有任务ID时不得猜测任务已创建或重复提交。
 
 列改序和多余列必须按正式file_position显式映射：本轮4/3/2映射正确，多余列未写入，原有两行保留、最终四行逐格一致。缺少已映射的第三列在upload阶段即400/ErrParamInvalid、没有任务ID，原数据不变；这不证明writer已经运行或目标NOT NULL约束已验。报告区分上传校验、执行写入及最终数据，不能只看其中一层。
 
@@ -236,11 +199,7 @@ CSV的`csv.separator`、`delimiter`、`isEscape`和`null_values`按实际文件�
 
 ## 混合媒体上传与文件去重
 
-本地上传的格式验收要同时检查任务终态、Catalog 扩展名和下载字节。2026-11-17 在同一隔离
-Volume 上传 PNG、WAV、MP4，任务 `status=4`、`success_file_count=3`，Catalog 分别显示
-`png/wav/mp4`；三个下载文件的 SHA-256 均与源文件完全一致。结合此前 Markdown 和无扩展名
-样例，通用“文档、图片、音频、视频等混合本地上传”可判通过。只证明受管文件字节保存与下载，
-不证明媒体内容解析、转写或图片索引已经执行。
+本地上传的格式验收要同时检查任务终态、Catalog 扩展名和下载字节。
 
 `connector upload --dedup` 的 `by` 使用 `name` 或 `md5`，`strategy` 当前正式实现支持
 `skip` 和 `overwrite`；省略 `by` 时默认 MD5。名称去重实测：

@@ -32,11 +32,7 @@ authoritative slot/binding。但不传 `--files-file` 的最小 spec 也可能�
 drawing 类型、图片 embedding 绑定或真实图片准备/问答验收。
 
 若空 spec 的 `get/export` 都没有 files 配置，先停止 append，分别记录 source/job 为空和 embedding 未初始化。
-不要把旧 SDK 的“update 补 files 初始化”当成当前服务必然支持的恢复：2026-11-14 QA 的 dev 实测中，
-最小 standard/drawing spec 均无 files；对空 standard 库提交已确认的 `bge-m3`、空 file_ids 仍返回
-400 `Knowledge base embedding configuration cannot be changed`，回读未变。该请求没有修复原库，也不证明
-其它已发布初始化路径均不可用。文件知识库准备应使用已初始化的原生 create-empty/create-with-sources
-生命周期，或先在创建时提交经验证的 files 配置；创建失败和配置缺失不得靠重复建库掩盖。
+用当前命令和部署合同查证配置更新路径后，再决定是否追加文件。
 
 ## 新建知识库
 
@@ -117,12 +113,11 @@ case 和完整节点终态。此时 `{}` 只能标记“source-job 观察入口�
 
 ## 任务内检索与正式引用
 
-`find-files`、`search`、`read-source`、`list-passages`、`read-document`、`search-images`、
-`read-evidence` 和 `cite` 是带 task authorization proof 的运行时命令。native Astra 登录或 PAT
-本身不授予这类任务范围；在普通外部终端不要把它当成独立检索 API，也不要复制任务证明。
-在已准备会话中沿[检索与引用 Recipe](../recipes/query-knowledge-and-check-citations.md#任务内检索证据与-cite)
-保存检索结果、完整读取证据并生成 `cite` 回执。`cite` 回执与 Agent 最终
-`knowledge.answer.metadata.source_refs` 是两层证据，二者不能互相替代。
+本地 CLI 使用 Product 登录态，智能体沙箱使用发起用户的 UC runtime PAT。新检索显式指定
+`--knowledge-base-id`，读取和引用基于保存的检索结果。MOI 在目标工作区检查用户的知识库权限。
+按[检索与引用 Recipe](../recipes/query-knowledge-and-check-citations.md#任务内检索证据与-cite)
+保存检索结果、完整读取证据并生成 `cite` 回执。MOI 智能体可用 `select_final_sources` 把
+回执用于当前回答，最终以 `knowledge.answer.metadata.source_refs` 核验引用。
 
 ## 图片知识库
 
@@ -147,13 +142,6 @@ case 和完整节点终态。此时 `{}` 只能标记“source-job 观察入口�
 [知识来源维护中的条目往返](../recipes/maintain-knowledge-sources.md#语义条目导出再导入)。
 
 ## 创建失败与响应兼容
-
-2026-11-14 QA 的 dev `create-with-sources` 对本次唯一名称和 local_file 返回 500，完整 model 列表
-没有该名称；另一个带文本/图片 embedding 配置的 drawing spec 也返回 500且未出现在列表。两次均保留
-request ID并停止原写意图，没有重发、换名制造成功或把后续 create-empty+append 的通过记到它们名下。
-这组结果只判定本次输入未通过，不推断所有来源创建或 embedding 组合均失败。
-
-2026-11-02常规0.1.8的`create-empty`、`list`、`get`在本次环境遇到`unknown field "semantic_model_kind"`解码错误。创建命令虽exit1，实际已创建知识库；不能再次create或换名掩盖原结果，也不要归因登录。
 
 已验的正式发现路径是`agent resource-get --resource agent-builder --tail-path /resources`：用本次明确记录的唯一名称与workspace确认候选真实ID，再由`semantic-model export --model-id`返回的model.id/name独立核实归属。只在身份关联足够可靠时继续`list-entries`、export/import等实际可用的管理入口；typed模型详情仍失败，保留兼容缺口。既不猜资源ID，也不从开放tail-path猜其它路由或绕SDK/raw HTTP。若正式列表覆盖不了原对象，保持未知，不以未找到断言未创建。
 

@@ -20,9 +20,6 @@ Workflow 写入 Volume 的文件走 `catalog download-file --volume-id ID --file
 `file-info`、`preview-file` 和 `download-file`。源文件与下载文件至少核对字节数/SHA256；文本或 CSV
 还要核对解析内容。`preview-file` 是预览，不保证返回完整文件，完整交付以实际下载产物为准。
 
-2026-11-01 小表对照：table-info、table-data、preview-table、download-table 的3列6行一致，
-CSV独立合计1500。只覆盖当前完整小表；默认预览窗口或 table-info 统计不保证任意大表已全部导出。
-
 ## 导出到外部系统
 
 1. 固定源表、目标 Connector、目标对象、字段映射及追加/覆盖语义。目标凭证通过产品已有安全路径提供。
@@ -37,11 +34,6 @@ CSV独立合计1500。只覆盖当前完整小表；默认预览窗口或 table-
 CSV 空字段。可复用[Catalog 文件与结构化表核验](verify-catalog-file-and-table.md)的证据清单。
 
 ## 展示窗口、完整CSV与历史结果
-
-2026-11-02合成表1007行：table-data/preview各返回100行且total_rows=1007；
-异步query-result返回1000行、total=1000、truncated=true，而表CSV及同一原statement CSV都完整1007行，
-18091字节且字节一致。不要用预览或result.total冒充完整表行数；独立COUNT/业务主键/聚合与真实下载相互核对。
-这只覆盖1007行小样本，当前query-result没有已确认分页输入，不能承诺任意大结果。
 
 本次execute请求limit=2000仍是1000行结果窗口；另一请求limit=3加SQL LIMIT 9，结果及CSV实际9行。
 不能把CLI limit当严格最多返回行数的保证，也不能推断所有入口均忽略它。需要严格业务范围时，

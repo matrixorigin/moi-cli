@@ -29,8 +29,7 @@
 
 当前 dev CLI 可用 `retry-run --values-file` 提供本次新运行值，并按当前 help 选择
 `--replace-saved-defaults`。field_id、授权和副作用检查与初次 run 相同；修正输入后仍要保存
-新 execution ID，不能用原 ID 查询新结果。2026-11-14 QA 的纯 jq 负例在 root.gate 失败后，
-以 `should_fail=false` 重试，新的 execution completed、输出正确，原 failed 记录保留。
+新 execution ID，不能用原 ID 查询新结果。
 
 隔离验收可用“只读SQL读取开关→jq受控报错”：首次开关0失败，修正获准的隔离开关为1，再重试一次，
 核验新执行成功且原执行保留。这个只读开关样例不包含重试副作用；本轮另验了[业务唯一键保护的SQL重试](create-and-run-workflow.md#失败后重放-sql-写入)，不证明导入、任意文件写入或外发节点可安全重放。
@@ -54,9 +53,7 @@ node_key 来自当前执行的真实节点名/attrs（例如 `root.check_gate`�
 
 如果是顺序重发或上次结果未知，先用 `workflow list-run-rerun-branches --workflow-id ... --execution-id ...`
 读取已有恢复，只按本次已记录的 `source_execution_id`、`node_key`、`source_node_execution_id` 和 `mode`
-精确匹配。找到同一恢复意图的已成功分支后，先读原 rerun/新 execution，不重复创建。2026-11-14/15
-生产隔离样例中，第二次创建因此被跳过，分支数保持 1。列表不含 values override 或合同 hash，
-不能据此阻止一个明确的新恢复意图；该方法只证明顺序查重，不证明服务端幂等或两个并发首发只执行一次。
+精确匹配。找到同一恢复意图的已成功分支后，先读原 rerun/新 execution，不重复创建。
 
 ```sh
 moi-cli -o -no-interactive -workspace-id "$workspace_id" workflow create-run-node-rerun --workflow-id "$workflow_id" --execution-id "$execution_id" --node-key "$node_key" --source-node-execution-id "$source_node_execution_id" --mode continue_from_node --expected-rerun-contract-hash "$rerun_contract_hash"
@@ -78,11 +75,6 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" workflow create-run-nod
   --expected-rerun-contract-hash "$rerun_contract_hash" --values-file "$recovery_values_file"
 ```
 
-2026-11-14 QA 已用纯 jq 的 root.gate 受控失败验证上述入口：计划允许两种继续模式，传入
-`should_fail=false` 后 rerun succeeded，新 execution completed，trace 只有 gate 和 end，
-上游 prepare 未重跑，原 failed execution 保留。这证明当前 dev 的 values override 和该只读
-节点恢复；未验证 config-override-file 的线上行为，也不证明写入、外发或任意节点安全。
-
 判断 values override 是否影响业务结果时必须读目标节点的表达式和最终 `case_result`。
 `runtime_vars` 出现新值只证明运行值已进入节点上下文；若表达式仍读取 `$data.prepared.text`
 等上游输出，最终文本保持原值是正确行为，不能把它写成覆盖失败或覆盖成功。需要输出变化时，
@@ -91,14 +83,6 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" workflow create-run-nod
 `config-override-file` 只接受计划 `overrideable_config_schema` 声明的路径和类型。普通
 `mowl:jq` 没有该声明时，提交 `__output` 返回 400，不能猜字段或把 values override 当成
 任意节点输出编辑。artifact revision 是另一条对象与合同，二者不能互相替代。
-
-2026-11-01 只读 jq 节点样例：服务端将请求模式记录为 `rerun_current_and_downstream`，
-新分支 succeeded，新 execution completed；trace 只有目标 check_gate 和 end 节点，
-原执行、上游读表/文件结果保持。只证明本次不带 overrides 的节点恢复，不能外推写入、外发或任意节点。
-同一原节点传错误 hash 时返回409 `rerun_contract_mismatch`，前后执行集合不变；
-合同冲突后保留错误并重新核对，不静默移除 hash 或重发创建。
-查询入口 `get-run[-result]-by-id` 与带 workflow ID 的入口已在同一历史 execution 上回读一致。
-`workflow history --context-id` 需要真实 authoring context；execution ID 不是 context ID，传错后的404不证明历史接口故障。
 
 ## Volume部分成功后只重试失败文件
 
@@ -111,10 +95,6 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" workflow batch-retry-fa
 ```
 
 显式选择真实失败execution，不能传file ID或父dispatch代替；多ID格式以当前help为准。`--all-failed`会扩大到原批全部失败部分，仅在用户目标与完整清单确实覆盖该范围时选择。request-id固定用于这一次恢复；超时先查原请求/新dispatch，不生成新键盲重发。已对同一完成请求键做一次顺序和两次并发重放，均返回原dispatch、replayed=true，执行集合仍为原三条。
-2026-11-01 又以同一个全新 request-id 同时发出两个首次请求：返回同一个新dispatch，其中一个为replayed=true；
-延后两次list-runs均只新增一个目标失败文件的execution，同原版本completed，case_result确认recovered=true，
-原失败保留，原成功文件未重跑。该结果只证明本次两个请求与只读恢复流程，不保证任意并发规模、不同键
-或外发/写入节点的业务副作用防重。
 
 保存返回的 `source_dispatch_job_id`、新 `dispatch_job_id`、`accepted_count`。再通过list-runs精确筛新dispatch，核对只含目标失败文件，逐一get-run/result，检查新终态、版本、case_result。原失败记录应保留，原成功文件不应新增execution；提交accepted不等于恢复完成。
 
@@ -124,29 +104,23 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" workflow batch-retry-fa
 
 节点继续会重跑目标节点和下游，不提供自动回滚或自动业务去重。先独立读取目标数据，区分恢复点在写入之前、写入本身还是写入之后；读取真实计划/hash后只提交一次，再核对新分支的trace和目标数据。
 
-2026-11-01 三个隔离对照已通过：普通INSERT从写节点继续，原1行17变2行34，trace确有write_event；同输入改用业务主键和`ON DUPLICATE KEY UPDATE`，仍1行17，trace也确有写节点，说明保护来自业务键。第三个流程先写入1行33、后续检查失败，SQL证明失败未回滚；修正已授权隔离开关后从`root.read_gate`继续，新分支只读开关/检查/结束，没有write_event，仍1行33。新旧execution版本一致，原结果分别保持completed/failed。
-
 不能把唯一键样例推广为文件、通知或任意外发动作的全局幂等；不能照搬演练删行或修改真实业务数据。需要修改恢复输入时，当前dev可按真实计划使用values override，但仍须先评估重跑节点和下游副作用；稳定版是否具备相同输入以其help为准。只读状态查询超时后沿原query ID继续查，不重发写入。
 
 ## 文件写入后的恢复
 
 文件sink也是副作用。保存真实写节点runtime_output的file_id/file_ids和目标volume_id，再用file-info、按file ID查询placement、Volume统计和完整下载核对已写内容。文件名或相同内容不是幂等键；同名文件可能并存，不能只按名字核验或删除。
 
-2026-11-01隔离文本sink对照：写入128字节后下游检查失败，原文件仍在；修正演练开关后从`root.read_gate`继续，新trace无sink，case_result、原file/placement和下载字节不变。从原失败任务`root.write_file`继续，则新trace含sink，产生不同file ID及新placement，Volume由1文件128字节变2文件256字节，原文件仍在；两个同名文件完整下载字节/SHA256一致。三条execution同版本，原失败和前次恢复历史保持。
-
 此前只证明该文本sink和两个恢复点；取消后文件保持及限定继续补验见下文。小型两来源ZIP另见[产物核对](catalog-workflow-knowledge-pipeline.md#小型多来源zip与抽取字段)，大文件、复制/复用已有file、不同内容覆盖和外发仍未验；相同计划重复提交的文件副作用补验见下文。先确认写入已发生，再按业务需要选择写后恢复点；获准重跑写节点时，必须分别处理新旧文件身份及新增副作用，不能承诺自动去重。
 
 ## 写后取消与取消任务的继续分支
 
-暂停/取消不撤销已落地文件。2026-11-01写入130B后paused→cancelled，file/placement及完整下载不变；对cancelled直接`resume-run`返回409，原状态保持。取消不是暂停，不以resume拒绝判断所有节点继续都不可用。
+暂停/取消不撤销已落地文件。
 
 节点继续先取得真实计划/合同hash，再按允许动作创建独立分支。含eval等待节点流程的三处计划均422 `workitem_rerun_contract_missing`；另一个仅SQL只读节点的隔离对照，取消后从已完成写后checkpoint继续成功，同版本，新trace无sink，原103B文件不变，原cancelled保留。这是不同合同流程的对照，不是修复原eval任务，也不保证任意节点/状态皆可恢复；不凭可见节点或available_actions跳过计划检查。
 
 ## 节点恢复的合同hash不是幂等键
 
 当前正式`create-run-node-rerun` help只有原Workflow/execution/节点、来源节点执行ID、mode及expected hash，没有request/idempotency key；无typed schema的命令按help使用，不猜字段。不要套用带request-id的批量失败文件恢复合同。
-
-2026-11-01文本sink→8只读SQL样例：原paused时取计划409 `workflow_execution_not_terminal`，同execution恢复至completed才可取计划；本例错误、跨节点和跨execution的hash均409且不新增执行。仅证明对应状态与上下文保护，未制造同源合同真实改动或TTL过期，不以此宣称所有旧计划都会失效。
 
 同一写节点计划的两个相同请求并发提交，各创建不同rerun/branch/execution并各写一份文件：原1份142B变3份426B。完成后顺序再交同一计划仍新增一分支和文件，变4份568B，原计划/hash保持。hash不是一次性令牌或防重键。副作用次数从真实trace、各file/placement及完整下载核对，不能只按同名或相同hash去重后计数。
 

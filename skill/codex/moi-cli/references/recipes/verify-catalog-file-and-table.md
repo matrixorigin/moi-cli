@@ -21,10 +21,7 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" catalog files --volume-
 
 `file_id` 来自上传回执；挂载回执和 Volume 数量仍不能替代列表中的真实条目。根目录使用空
 `parent-id`；子文件夹也使用空或省略的 `parent-id`，但 `volume-id` 必须换成该 folder 自己的真实
-Volume ID。2026-11-14 QA 中两种非空 parent 组合均返回 400，不把 folder 输出的 `parent_id` 直接
-当成可用筛选输入。按名称、扩展名、file IDs、`file/folder` 类型筛选时保存全部条件和返回 ID；
-翻页保持 `volume_id/parent-id/筛选/排序` 不变，不把第一页当完整清单。Volume 汇总可能递归统计
-后代文件，当前目录列表则可能包含 folder 而不含后代文件，须按实际范围解释数量和字节数。
+Volume ID。
 
 ## 3. 详情、预览与下载互证
 
@@ -63,8 +60,6 @@ FROM isolated_table;
 
 保存 `query_id` 与 `statement_id`，核对字段元数据、每行有效性和精确小数合计。`note = ''` 不命中
 NULL，不能用显示层的 `NULL` 文本、CSV 空单元格或字符串长度代替这两个判断。
-2026-11-14 QA 的 MatrixOne 返回 `invalid argument aggregate function sum, bad value [BOOL]`，
-因此不要直接 `SUM(note IS NULL)`；上面的 `CASE WHEN` 已实测返回 4 行、NULL=1、空串=1。
 
 ## 5. 表与查询结果下载
 

@@ -33,8 +33,3 @@
 
 先检查当前 workspace 的完整 `workitem-catalog` 及相关节点 input schema。普通 LLM 生成节点
 只收 prompt/text/model 时，不等于拥有知识库检索工具；不能编造 knowledge_base_id 或 tools 参数。
-2026-10-31 样例可见的 51 个节点里未发现专门的知识检索节点，`moi:llm.output.generate` v3
-也未暴露 KB/tool 输入。这只证明当前发现入口未提供直接路径，不证明后端永远做不到。
-通用 HTTP 节点也不提供隐含身份或授权；不把个人 PAT 写进 DSL 或用它绕过 Product API。
-可以继续使用已验证的 Codex 检索→Workflow 计算交付编排，并把“单次 Workflow 内动态检索”
-单列为待接入，后续需要正式节点或可传递身份的 Agent 调用合同。

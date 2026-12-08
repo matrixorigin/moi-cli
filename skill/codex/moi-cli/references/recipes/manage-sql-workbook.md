@@ -20,18 +20,9 @@ save-workbook-version的JSON文件内容是一个JSON字符串，例如 `"SELECT
 [execute → describe → result](run-sql-and-fetch-result.md)；保存并不自动执行。
 改名用update-workbook，删除用delete-workbook；仅对用户授权的目标执行并回读确认。
 
-2026-10-31隔离验收已证明创建、草稿修改、保存版本保持不变、改名、执行得527和删除后404。
-这不证明共享工作簿、并发编辑、所有SQL类型或SQL历史详情均已通过。
-
 ## 已保存版本、并发与执行时点
 
-2026-11-02隔离样例：`update-workbook-version`对已finalize版本返回404且正文保持；但对同一workbook/version再次`save-workbook-version`传不同JSON字符串，成功覆盖同ID正文，仍只一份finalize版本。因此不能把finalize当冻结快照，也不能把重复save视作创建新版。业务需要保留旧SQL时先读版本列表和完整detail，明确另建版本，再核旧版未被一起改变；没有覆盖授权时不对已保存ID重存。
-
 同草稿两个不同正文并发update都成功，最终只保留其中一份；另一个草稿双save也都成功，最终只一份正文且finalize，没有合并。当前正式help未提供已确认revision/CAS参数，不猜字段，不用CLI返回先后推断服务端提交顺序或“最后写入一定胜出”。多方编辑需协调单一写入者；冲突/回执不明先读原ID与内容差异，不盲重存。
-
-2026-11-15 生产隔离复测已实际完成“另建版本保留旧 SQL”：A 保存并执行 `SELECT 31 * 17 AS answer`
-得到 527，另建 B 保存并执行 `SELECT 31 * 18 AS answer` 得到 558，A 的正文未被覆盖。需要历史版本时
-使用这条正式路径；它仍不证明同 ID 不可变、服务端 CAS 或多人并发合并。
 
 保存前还应比较当前正文与本地旧快照。另一组隔离验证中，两位写入者共享 `SELECT 41 * 7`，第一人保存
 `SELECT 41 * 8` 后，第二人重读发现变化，因此没有提交旧保存，而是另建 B 保存 `SELECT 41 * 9`；最终

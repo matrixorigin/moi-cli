@@ -29,8 +29,6 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" workflow get --workflow
 
 最终应看到 `execution_mode=one_shot`、`cron_expression` 为空（缺失或 null），且没有本轮配置
 产生的非预期执行。
-本轮 QA 在 cron 配置后恢复了 one_shot，并用最终 v5 手动执行验证图和默认值仍可用。
-
 ## 配置 Volume trigger
 
 先用 `catalog volume-info --volume-id "$volume_id"` 确认真实 Volume 和授权范围。配置文件结构以
@@ -50,20 +48,11 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" workflow update \
 moi-cli -o -no-interactive -workspace-id "$workspace_id" workflow get --workflow-id "$workflow_id"
 ```
 
-核对 `execution_mode=volume_trigger`、`trigger_summary.volume_id` 和新版 ID。当前 QA 对
-`enabled:false` 的回读只显示 `mode/configured/volume_id`，没有显式回显 `enabled`；不要把字段
-缺席单独当成已禁用的充分证据。临时验收后立即恢复 one_shot；正式启用则需保留服务端明确的
-启停证据并观察真实文件 execution。
+核对 `execution_mode=volume_trigger`、`trigger_summary.volume_id` 和新版 ID。再用当前环境的已知文件核对触发状态及子执行。
 
 Volume 新文件触发按文件分发，不能把父 dispatch 当普通 execution。实际运行时沿
 [领域批处理规则](../domains/workflow.md#单次执行与-volume-批处理必须分开)展开子 execution，
 逐个读取结果；配置回读和父 dispatch completed 都不是全部文件成功。
-
-2026-11-17 生产隔离验收使用 `enabled:true` 的直接 Volume 挂载，而不是只保存 disabled
-配置。上传新文件后，按返回的分发 ID 在 `list-runs` 中精确匹配 `dispatch_job_id`，再用
-子 execution 读取 completed 和业务结果 42；随后恢复 one_shot。五字段和六字段 Cron 也在
-同一轮分别保存回读。真实触发与 Cron 语法保存是不同证据，不能互相替代，也不能从一次
-触发外推全部 Cron 边界或跨版本组合。
 
 ## 发布并调用 dynamic service
 
@@ -99,6 +88,4 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" workflow invoke-workflo
 ```
 
 需要指定版本时按部署回执的 body example 添加 `version_number`。检查返回 `status=COMPLETED`、实际 `result` 和
-本次 `case_id`；部署 ready 或 schema 合法不等于调用成功。本轮 QA 已验证 dynamic service 回读
-及 oneshot 调用，返回固定合成 payload；未覆盖异步 result mode、文件上传、schema 复杂约束和
-高并发调用。
+本次 `case_id`；部署 ready 或 schema 合法不等于调用成功。按实际服务支持的调用模式核对执行状态、输出和结果合同。

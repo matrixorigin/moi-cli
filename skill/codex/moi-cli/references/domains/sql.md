@@ -28,10 +28,6 @@ DDL/DML、删除/截断、工作簿保存和查询取消具有副作用，不能
 ## 工作簿与已知限制
 
 工作簿保存和版本回读见[工作簿Recipe](../recipes/manage-sql-workbook.md)。
-2026-10-31当前CLI的query-detail/query-profile只暴露statement-id，但服务要求同时提交非零start/end时间范围；
-自己的真实statement也返回400。保留为CLI缺输入，不猜时间参数、不改用raw HTTP，也不误报登录失败。
-本轮sql run执行SELECT SLEEP(0)时返回405（两种认证相同），但共享表的有界SELECT通过sql run成功。
-因此不能判定sql run整体不可用；常规execute→describe→query-result在本轮工作簿/导入核验中已通过，按实际查询记录差异。
 
 本轮空表有界SELECT的query-result返回500 `invalid input: empty query result`，因此错误响应不能当作零行证据；
 需要确认内容时另做COUNT等有实际结果行的查询。本次COUNT独立证明零行，不推断所有空结果行为均相同。

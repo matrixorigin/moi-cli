@@ -18,8 +18,6 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" agent get-plugin-releas
 Skill类型的描述会返回包内完整 `skill_path`；`read-plugin-skill --path` 需要的却是 Skill 根目录下的
 相对路径。主文件传 `SKILL.md`，嵌套引用传 `references/...`，不能照抄 `skills/github/SKILL.md`，
 否则服务端会再次拼接 Skill 根目录并形成重复目录。此前完整路径404属于调用输入错误，不是产品缺正文。
-2026-11-15 改用 `--path SKILL.md` 后读取成功，正文3574字节，SHA256与发布源逐字节一致。
-其它插件和其它路径仍需分别核验，不能用release可读代替正文可读验收。
 
 把插件capability ID传给托管Skill的`get-skill-file`会404，`list-resource-meta`导出另返回401
 `RUNTIME_GRANT_REJECTED`；这些都不是已验证的正文替代入口，不能拿元数据或其它资源的下载命令拼接出插件正文。
@@ -49,8 +47,7 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" agent list-plugin-insta
 moi-cli -o -no-interactive -workspace-id "$workspace_id" agent get-plugin-installation --id "$installation_id"
 ```
 
-本次Context7测试安装已删除，列表恢复原两个安装，单独详情404。原GitHub/企业微信安装对象保持一致；
-未发送外部消息、未做OAuth或真实渠道事件。插件调用成功不证明这些分支也通过。
+清理经授权的安装后，分别核对安装列表、原对象详情及共享连接的状态。
 
 ## 重复安装、安装版本和卸载后的新任务
 

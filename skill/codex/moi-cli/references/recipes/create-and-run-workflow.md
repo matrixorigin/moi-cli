@@ -86,9 +86,6 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" workflow deploy \
 `latest-published-version` 确认新版 published。最后实际运行，检查 execution 的
 `moi_workflow_version_id` 和输出；旧 execution 仍应归属旧版。
 
-2026-11-14 QA 的隔离 jq 验收已从 v1 更新到 v2，并验证新旧默认值、显式运行值和版本绑定。
-触发方式更新也可能生成后续版本，不能拿这里的 v2 ID 继续代表最终 App 当前版本。
-
 ## 用现有 MOWL 创建独立副本
 
 当前没有独立 `copy` 命令时，可用正式 `workflow get` 取得源 App 的完整 `workflow` 图、
@@ -101,16 +98,12 @@ jq 表达式仍是字符串，不能一律二次编码或全部改成对象。�
 但不复制源 App/version/execution ID。
 
 部署后分别读取源和副本，规范化名称后比较图、节点参数、输入字段、默认值和执行方式，
-确认两个 App ID 不同；再实际运行副本并核对本次 `case_result`。2026-11-17 隔离副本与源
-这些字段全部一致，运行结果同为 42。该方法只适用于已确认的 manual MOWL，不能冒充
-Workflow Agent 候选或任意 YAML/动态服务的一键复制。
+确认两个 App ID 不同；再实际运行副本并核对本次 `case_result`。
 
 如果手工 `create-version` / `publish-version` 后 `latest-published-version` 已是目标 v2，但 App 的
 `latest_workflow_version_id` 仍停在 v1、运行返回 400，可以在同一 App 上用上述普通 `workflow deploy`
 恢复。保存原图、字段和默认值并传入原 App ID，部署后同时核对新恢复版本、App 指针、execution 绑定版本
-和实际输出。2026-11-14/15 生产隔离复测中，普通 deploy 生成 v3 后，App 和 execution 均指向 v3，
-v2 业务输出正确。该方法是受影响 App 的恢复路径，不表示手工发布原路径已经修复，也不能只凭
-`latest-published-version` 判断指针已恢复。
+和实际输出。
 
 ## 用 YAML DSL 创建独立 Workflow
 
@@ -139,11 +132,11 @@ root:
         expr: '{text: $state.cleaned, matched: ($state.cleaned == "Codex MOI")}'
 ```
 
-先将 DSL 保存到本地文件，再把其**内容**作为 `--dsl-yaml` 的单个参数传入：
+先将 DSL 保存到本地文件，再用 `@<path>` 直接以文件输入部署（也可把内容作为内联参数传入）：
 
 ```sh
 moi-cli -o -no-interactive -workspace-id "$workspace_id" workflow workitem-catalog-item --node-id moi:parser.clean.text
-moi-cli -o -no-interactive -workspace-id "$workspace_id" workflow deploy --name "$name" --dsl-yaml "$dsl_yaml"
+moi-cli -o -no-interactive -workspace-id "$workspace_id" workflow deploy --name "$name" --dsl-yaml @"$dsl_yaml_file"
 ```
 
 `deploy` 创建可手动运行的定义，返回 `workflow.id`、`workflow.status` 和
@@ -221,13 +214,6 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" workflow deploy --name 
 真实 task/artifact/proposal，候选测试通过后接受并部署，再用真实隔离输入运行；不能只凭
 `test_status=passed` 或 Agent 的完成说明把整个功能点标为通过。
 
-2026-11-17 的生产隔离复核中，训练数据 3 条样例保留 2 条并丢弃 1 条；信息提取返回两个
-订单及金额、来源 file ID；多模态读出图片标题、唯一标记、表格和框线。RAG 第一次正式运行
-发现 `vector_table=schema.table` 被整体拿去匹配 `information_schema.tables.table_name`，
-得到空库名并拼出 `FROM .schema.table`。随后在同一 Workflow Agent 会话中自然语言修改候选，
-新候选同时覆盖带库名与裸表名测试，再部署为原 App v2；正式执行绑定 v2，回答每车 8 箱、
-53 箱至少 7 辆，5 条引用与真实 model/source/file/chunk 一致。
-
 这类解析修复应让带库名输入直接拆出 schema 和裸表名，只有裸表名才回查 information_schema；
 检索与索引自检查询共用同一份全限定表名。表单准备可能规范化知识库句柄，不能只看测试输入
 字面值就认定生产节点收到相同形状；需要分别核对候选测试、部署版本、正式执行和来源分段。
@@ -284,10 +270,10 @@ completed，说明请求未使执行停住，不能记为暂停成功；终态�
 
 模板是独立对象，template ID 不是 Workflow App ID。先读对应 help；常规0.1.8已验证
 `create-workflow-template`、`get-workflow-template`、`update-workflow-template` 和
-`delete-workflow-template`。创建/更新用 `--name`、`--dsl-yaml` 内容，更新带真实 `--template-id`；
+`delete-workflow-template`。创建/更新用 `--name`、`--dsl-yaml`（内联内容、`@<path>` 文件或 `@-` 标准输入），更新带真实 `--template-id`；
 若 schema 报 CLI_SCHEMA_NOT_FOUND，不能只凭这一点判定该命令没有能力，继续核对正式 help 和输入合同。
 
-导出可以把 get 返回的权威 dsl_yaml 原文保存到新本地文件；导入时读这个文件的内容交给
+导出可以把 get 返回的权威 dsl_yaml 原文保存到新本地文件；导入时以 `@<path>` 交给
 `workflow deploy`。核对模板回读、文件内容和部署版本，再只运行一次，读取本次结果。
 本次从更新后模板导出再部署，真实输出48而非旧版42。无需另造“export”命令。
 这只证明模板和手动运行路径；cron、Volume 和 dynamic service 另按
