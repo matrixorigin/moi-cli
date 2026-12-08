@@ -324,7 +324,7 @@ index 7bb3e47..8afe2d3 100644
          std::process::exit(code);
      }
 diff --git a/crates/astra-credentials/src/native.rs b/crates/astra-credentials/src/native.rs
-index 73e34d8..a9bf308 100644
+index 73e34d8..89155cb 100644
 --- a/crates/astra-credentials/src/native.rs
 +++ b/crates/astra-credentials/src/native.rs
 @@ -6,15 +6,20 @@ mod diagnostics;
@@ -362,12 +362,13 @@ index 73e34d8..a9bf308 100644
          {
              Err("MOI native authentication currently supports macOS and Linux".into())
          }
-@@ -462,6 +471,15 @@ impl NativeStore {
+@@ -462,6 +471,16 @@ impl NativeStore {
                  Err(_) => return Err("cannot create MOI auth directory".into()),
              }
          }
 +        #[cfg(windows)]
 +        {
++            windows::validate_directory_path(&self.root)?;
 +            match fs::create_dir(&self.root) {
 +                Ok(()) => (),
 +                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => (),
@@ -378,7 +379,7 @@ index 73e34d8..a9bf308 100644
          self.check_dir()
      }
  
-@@ -537,7 +555,7 @@ impl NativeStore {
+@@ -537,7 +556,7 @@ impl NativeStore {
              if let Some(control) = control {
                  control.begin_commit()?;
              }
@@ -387,7 +388,7 @@ index 73e34d8..a9bf308 100644
                  .map_err(|_| "cannot publish MOI credentials")?;
              // The commit is visible. Never return a pre-commit error here or
              // revoke the newly published session as if publication had failed.
-@@ -559,10 +577,28 @@ impl NativeStore {
+@@ -559,10 +578,28 @@ impl NativeStore {
      }
  }
  
@@ -416,7 +417,7 @@ index 73e34d8..a9bf308 100644
  fn private_create(path: &Path) -> Result<File, String> {
      #[cfg(unix)]
      {
-@@ -575,7 +611,11 @@ fn private_create(path: &Path) -> Result<File, String> {
+@@ -575,7 +612,11 @@ fn private_create(path: &Path) -> Result<File, String> {
              .open(path)
              .map_err(|_| "cannot securely create MOI credential file".into())
      }
@@ -429,7 +430,7 @@ index 73e34d8..a9bf308 100644
      {
          let _ = path;
          Err("MOI authentication requires macOS or Linux".into())
-@@ -609,7 +649,11 @@ fn private_open(path: &Path, create: bool) -> Result<File, String> {
+@@ -609,7 +650,11 @@ fn private_open(path: &Path, create: bool) -> Result<File, String> {
          }
          Ok(file)
      }
@@ -442,7 +443,7 @@ index 73e34d8..a9bf308 100644
      {
          let _ = (path, create);
          Err("MOI native authentication requires macOS or Linux".into())
-@@ -2389,3 +2433,56 @@ mod tests {
+@@ -2389,3 +2434,65 @@ mod tests {
          );
      }
  }
@@ -498,13 +499,22 @@ index 73e34d8..a9bf308 100644
 +        let _ = store.logout().unwrap();
 +        assert!(store.current().is_err());
 +    }
++
++    #[test]
++    fn windows_auth_directory_rejects_unsafe_paths() {
++        for path in [r"C:\", r"relative-astra-auth", r"C:\unsafe\.."] {
++            let store = NativeStore::with_directory(PathBuf::from(path));
++            assert!(store.prepare_for_login().is_err(), "accepted {path}");
++        }
++        assert!(!PathBuf::from(r"relative-astra-auth").exists());
++    }
 +}
 diff --git a/crates/astra-credentials/src/native/windows.rs b/crates/astra-credentials/src/native/windows.rs
 new file mode 100644
-index 0000000..c3633af
+index 0000000..5f25048
 --- /dev/null
 +++ b/crates/astra-credentials/src/native/windows.rs
-@@ -0,0 +1,490 @@
+@@ -0,0 +1,506 @@
 +//! Windows credential-file security using native ACLs and atomic replacement.
 +
 +use std::{
@@ -512,7 +522,7 @@ index 0000000..c3633af
 +    fs::{File, OpenOptions},
 +    io,
 +    os::windows::ffi::OsStrExt,
-+    path::Path,
++    path::{Component, Path},
 +    ptr,
 +};
 +
@@ -850,7 +860,22 @@ index 0000000..c3633af
 +    validate_dacl_entries(dacl, false)
 +}
 +
++pub(super) fn validate_directory_path(path: &Path) -> Result<(), String> {
++    if !path.is_absolute()
++        || path.parent().is_none()
++        || path
++            .components()
++            .any(|component| matches!(component, Component::ParentDir))
++    {
++        return Err(
++            "MOI auth directory must be an absolute, non-root path without parent traversal".into(),
++        );
++    }
++    Ok(())
++}
++
 +pub(super) fn validate_directory(path: &Path) -> Result<(), String> {
++    validate_directory_path(path)?;
 +    let attributes = attributes(path)?;
 +    if attributes & FILE_ATTRIBUTE_DIRECTORY == 0 || attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0
 +    {
@@ -860,6 +885,7 @@ index 0000000..c3633af
 +}
 +
 +pub(super) fn prepare_directory(path: &Path) -> Result<(), String> {
++    validate_directory_path(path)?;
 +    let attributes = attributes(path)?;
 +    if attributes & FILE_ATTRIBUTE_DIRECTORY == 0 || attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0
 +    {
