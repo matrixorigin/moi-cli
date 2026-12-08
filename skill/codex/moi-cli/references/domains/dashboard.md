@@ -44,7 +44,7 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" dashboard chart-result 
 
 ## SQL校验、失效来源与恢复
 
-先保存目标chart完整配置与关联托管Workflow，再修改一次并独立回读。2026-11-02坏SQL被`ErrDataDashboardSQLInvalid`/400拒绝，原配置完整保持；配置校验通过与实际源表仍有效是两件事。
+先保存目标chart完整配置与关联托管Workflow，再修改一次并独立回读。
 
 本例删除隔离源表后run仍返回execution，但执行failed，live结果503。重建同名表会得到新table ID，图表仍绑定已失效旧ID，不能靠同名重建宣称恢复。按正式dashboard schema更新真实source ID并核SQL/数据库引用，新execution才completed且数据正确；不直接改托管Workflow，也不把此错误自动归因登录。保留旧failed执行与完整结果，不用新成功覆盖旧失败。
 
@@ -63,8 +63,5 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" dashboard chart-result 
 图表汇总成功不证明钻取可用。本轮两张JOIN图的聚合及CSV与独立SQL一致，但正确role:x的JOIN钻取和下载仍400/ErrDataDashboardDrillThroughUnsupported；现有合同只支持单物理表钻取。保存原错误，不通过改参数把它说成已修复。
 
 若业务允许额外物化且用户已授权，可另建JOIN明细的物理快照表，再绑定单表图：本轮钻取/CSV与独立JOIN明细逐行一致。快照是另一条有维护成本的路径；源增删改和维度改名后，整板refresh只让JOIN图读取新值，快照图仍读旧表。必须显式同步快照、独立核表，再运行快照图并核本次execution和钻取/CSV，才能交付当前明细。分步同步不是原子更新。
-
-2026-11-15 的另一组生产快照再次验证：原生JOIN钻取仍400，物理快照钻取成功，CSV只含`open/east/100.00`，
-并正确排除`closed/50.00`。这同时核对筛选条件和实际文件内容，不把快照成功当作原生JOIN已支持。
 
 同一看板的各图分别核execution、statement和数据；创建自动执行与手动执行可能竞争live结果，按各自ID保存历史，不拼成同一次成功。本轮重排顺序及layout.order回读一致；删除一图后其余图仍能运行/下载且源数据保持。配置顺序不等于页面视觉验收，删除后历史入口404也不等于物理擦除。

@@ -11,7 +11,7 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" catalog volume-info --v
 moi-cli -o -no-interactive -workspace-id "$workspace_id" catalog file-info --file-id "$file_id"
 ```
 
-保存原文件集合、大小/哈希（可取得时）、Volume 数量和读取时间。明确为 0 或未就绪的实际输入不提交批处理；缺字段、空响应和不可用的列表不能当作 0。当前 `catalog files` 缺少 Volume 筛选输入，不能机械调用它证明清单完整。隔离新 Volume 可用本轮挂载收据与数量核对；未知现有 Volume 无法枚举时报告缺口，不能假定已掌握全部输入。
+保存原文件集合、大小/哈希（可取得时）、Volume 数量和读取时间。明确为 0 或未就绪的实际输入不提交批处理；缺字段、空响应和不可用的列表不能当作 0。用支持 Volume 筛选的 `catalog files` 分页核对文件集合。当前二进制缺少所需参数时，只处理已经独立确认的输入范围。
 
 表输入按 `table-info` 和有界 SQL 另验结构、行数与关键值。表、Volume、文件 ID 不互换。
 
@@ -44,13 +44,8 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" workflow get-run --work
 moi-cli -o -no-interactive -workspace-id "$workspace_id" workflow get-run-result --workflow-id "$workflow_id" --execution-id "$execution_id"
 ```
 
-可用[只读本地检查脚本](../../scripts/inspect_batch_runs.py)检查已保存的原始 `list-runs` JSON 或含 `exit_code/response` 的收据：
-
-```sh
-python3 "$skill_dir/scripts/inspect_batch_runs.py" "$runs_json" --dispatch-id "$dispatch_id" --expected-file-id "$first_file_id" --expected-file-id "$second_file_id" --version-id "$version_id"
-```
-
-`skill_dir` 为本次读取的 Skill 目录；每个已确认原文件各传一次 `--expected-file-id`。脚本不联网、不写 MOI，只按精确 ID 检查执行集合。退出码 0 仅证明该集合 completed；2 为输入/关联不符，3 为子执行失败，4 为待完成或列表范围不足。后续仍要核验业务结果、产物和引用。
+对本机保存的 JSON 先确认分页完整，再按精确 dispatch ID 投影子执行。核对预期 file ID 是否各自出现，
+保留版本、失败和未终态的子执行；对缺失文件继续核查列表范围。然后分别核对各子执行的业务结果和产物。
 
 直接查父分发 ID 返回 404 不等于文件失败；`list-file-executions` 返回 `{}` 也不能证明没有子执行。只有子执行终态与业务结果都通过才能报告本轮处理成功。失败重试在授权内只选择失败子执行，使用原分发 ID 的 `--source-dispatch-job-id` 和真实失败 ID；保留新旧执行，不把重试提交当作成功。
 
@@ -95,11 +90,11 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" semantic-model get-sour
 在新会话中用相同、未预填答案的问题检查检索正文、结果和正式引用是否一起改变；选择会触发
 非整数向上取整等业务边界的数值。完成后以最新 ETag 恢复原正文/启用状态，独立回读，再以
 另一新会话核验回答回到原值。保留原始→修订→恢复三轮证据，不用旧会话记忆充当刷新。
-这只证明分段编辑后的检索可见性。原文件来源替代按[来源维护](maintain-knowledge-sources.md#新版原文件替代旧知识来源)执行；Workflow 内的动态检索按[运行时检索](run-runtime-knowledge-workflow.md)执行。两者2026-10-31均已在隔离样例中通过，新file身份替代与Automation生成的Workflow是各自限定路径；同file ID原位覆盖、任意DSL直接RAG、向量单路更新仍未证明。
+这只证明分段编辑后的检索可见性。原文件来源替代按[来源维护](maintain-knowledge-sources.md#新版原文件替代旧知识来源)执行；Workflow 内的动态检索按[运行时检索](run-runtime-knowledge-workflow.md)执行。
 
 ## 小型多来源ZIP与抽取字段
 
-交付ZIP时独立下载每个输出，检查CRC、完整文件列表、Markdown/parse正文、原file ID及额外字段。2026-11-01两份合成documents绑定真实源ID，两个ZIP正文43/29箱分别正确，不串源；但实际输入`documents[].metadata.extraction_result`未出现在parse JSON或抽取侧文件，即使execution completed也不能称抽取字段完整。
+交付ZIP时独立下载每个输出，检查CRC、完整文件列表、Markdown/parse正文、原file ID及额外字段。
 
 显式顶层`extraction_result`另一路已产生各包的`*_extract.json`，保存同一aggregate总计72及双源ID；这是聚合语义，不是逐文档缺失的修复，不能按各包file_name将72算成每源数量。无血缘登记节点时，不把包内源ID当作Catalog artifact血缘已登记。
 

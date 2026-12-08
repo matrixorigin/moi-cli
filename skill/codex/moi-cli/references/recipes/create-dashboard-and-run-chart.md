@@ -31,8 +31,6 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" dashboard download-dril
 ```
 
 `east`只是合成样例，使用用户选定的真实点。核对生成SQL的筛选条件、visible_total、明细行和下载内容。
-2026-10-31样例查回两行400和200，CSV一致。其它图形各有维度要求，不套用bar合同。
-`ErrDataDashboardDrillThroughUnsupported`也可能由配置或维度错误触发，先复核输入，不能直接判功能不支持。
 
 更新图表前读取当前完整配置并使用当前schema。本次只传chart_config被拒为SQLInvalid；带原name、
 chart_type、sql_text、layout_config、refresh_interval及新chart_config后成功。不把update当作已证明支持任意局部PATCH。
@@ -45,6 +43,4 @@ chart_type、sql_text、layout_config、refresh_interval及新chart_config后成
 `run-chart`/`chart-result`，核对 completed、真实列和行；只保存配置不算通过。
 
 尺寸矩阵使用同一真实数据源，对每种类型分别保存 `layout_config` 的 `third`、`half`、
-`full`，再读取 dashboard 逐项核对 chart_type 和尺寸。2026-11-17 生产隔离验收的
-9 类图表均有真实结果，27 个类型×尺寸组合全部回读一致。这个矩阵证明配置与查询结果，
-不证明 SQL 编辑器或看板页面的实际渲染、颜色和交互；这些仍归 UI 验收。
+`full`，再读取 dashboard 逐项核对 chart_type 和尺寸。

@@ -2,7 +2,7 @@
 
 使用正式 `agent resource-*`，资源名为 `agent-automation-tasks` 和 `agent-automation-runs`。
 `schema agent resource-post` 是开放对象，不证明业务字段合法。先固定 Agent/owner、用户指令、触发器、
-模型、权限及外部副作用范围；默认 DeepSeek、省略 effort。
+模型、权限及外部副作用范围。选择目标环境和入口支持的模型，推理等级按实际合同。
 
 ## 创建和变更
 
@@ -12,7 +12,7 @@
 {
   "id":"本次独立任务ID", "name":"用户选择的名称",
   "agent_workspace_id":"实际owner", "agent_id":"实际AgentID",
-  "model":"deepseek-v4.1-flash", "instruction_text":"本次授权要求",
+  "model":"所选环境支持的实际模型", "instruction_text":"本次授权要求",
   "trigger":{"mode":"api"},
   "auth_policy":{"type":"workspace_api_key"},
   "output_contract":{}, "status":"disabled"
@@ -58,14 +58,9 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" agent resource-get --re
 
 生命周期验收分别保存创建、disable、enable、Cron 修改和归档回执。每次修改后读取
 task.version、trigger 和 status；归档后同时检查活动列表不再出现、归档列表仍可查询，
-以及历史 run/result 是否按业务语义保留。2026-11-17 隔离任务已完成启停、Cron 修改、
-版本增长和归档。归档是软删除，不应把“历史仍保留”误判为删除失败，也不能把它写成
-物理擦除全部元数据。
+以及历史 run/result 是否按业务语义保留。
 
-缺少 `trigger.input_schema` 必填字段时，提交前应直接拒绝且不产生业务 run；2026-11-15 缺 b 返回400
-`b is required`，属于预期拒绝。合法 a/b 若进入 run 后仍出现 `INPUT_VALIDATION_FAILED`，必须沿真实 run
-读取错误，不能把缺参拒绝和合法输入失败混为一谈。结果查询使用 `agent-automation-runs/{run_id}/result`，
-任务级 `/result` 404不能代替终态，也不应提前归档；只有原 run 明确结束后才停用归档。
+缺少 `trigger.input_schema` 必填字段时，提交前应直接拒绝且不产生业务 run。
 
 外部事件、callback、channel、OAuth 是另一分支；见[自动化领域](../domains/agent-automation.md)。
 
@@ -76,11 +71,3 @@ task.version、trigger 和 status；归档后同时检查活动列表不再出�
 修订后回读task.version、trigger和instruction，再沿新run核automation_task_version、trigger_config_snapshot及实际答案。task为v2而last_run_summary仍v1，只说明旧运行还在，不能证明新版已执行。公开resource-patch caller未建立expected_version/CAS合同，不猜字段或承诺陈旧写保护。
 
 频繁cron测试保存绝对截止、服务端next_trigger_at和每次观测时间；首条目标新run出现即停用。到期无新run先停用并独立回读，再有限只读检查原runs有无晚到记录；不以手动触发替代cron验收，也不自动重新启用延长测试。
-
-2026-11-02样例v1真实cron成功；disabled时修订指令和cron为v2，启用后120秒内23次轮询仍仅旧run，due后约31秒已停用，后续归档及延迟只读仍无第二run。新版实际执行判partial、原因未知，不能外推所有修订任务均不通，也不能以配置保存或旧答案冒充通过。归档后重新active返回400且对象保持archived v2；旧run/result/events完整保持。归档不是硬删，空output_contract校验passed也不是严格JSON输出通过。
-
-2026-11-15 再次复现同类边界：v1 返回 `SKILL045_A`，修订 v2 的 `next_trigger_at` 正确但 200 秒内无新版 run，
-随后停用归档。另建独立 B 任务使用 `*/2 * * * *` 后，真实 cron run 返回 `SKILL045_B`，result/events
-完整并已归档。修订不生效时，先按截止时间停用旧任务；只有用户明确允许替换，才用新 ID 创建目标配置
-并核验实际触发。该替换路径不证明原修订已修复，真实任务还必须单独核对历史、输入、权限和外部副作用，
-不能简单改名或复用旧 ID 后宣称无缝迁移。

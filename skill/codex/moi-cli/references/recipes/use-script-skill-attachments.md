@@ -30,12 +30,8 @@ resource命令tail-path需为空或以/开始，不把单独查询字符串当ta
 
 `import-skill-package`每次创建独立Skill ID；当前常规CLI元数据更新无files/content输入。因此已验路径是导入独立新版包→切换Agent绑定，不是同一Skill ID原位替换附件。后一目标应明确提示当前入口缺口，不猜更新body。
 
-2026-11-15 dev补测仍只有`import-skill-package`，没有`update-skill`专用入口；通用`resource-put`只提供开放JSON，未形成已核实的同ID附件更新合同，不能把它当成正式替代命令。独立新包切换与同ID原位更新必须分开报告。
-
 公开 Product API 也只提供元数据 PATCH 和附件 GET；`ImportSkillPackage` 固定 `Version: 1` 并调用
 `CreateWithFiles`，内部ID用于新建或幂等确认，不是替换既有附件。当前缺口不只在CLI，公开产品写合同也不存在，
 必须由产品owner先提供同ID附件更新合同，Skill不能猜字段或发送覆盖请求。
-
-2026-11-01旧task working时切Agent默认/绑定，新task在旧task完成前提交并完成。旧task在切换后才下载A，仍取得A完整脚本并实际输出1221；新task读取B输出2333。源ZIP、导入digest、正式get-skill-file、沙箱完整源码SHA256及真实执行一致，两个task均completed。需保存新旧Skill ID、版本、Agent版本、绑定回读、任务manifest及实际下载时间。
 
 若包声明skills为空，切default后要重新增量绑定并独立回读，不能先绑定再切默认后直接运行。下载目标目录必须不存在；先mkdir会导致file exists，需明确失败后换新的不存在目录，保留原错误。同一工具外层exit0不覆盖内部下载/执行错误。

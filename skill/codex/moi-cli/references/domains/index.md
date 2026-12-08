@@ -1,0 +1,14 @@
+# 领域和操作指南 / Domains and recipes
+
+Choose a domain for command discovery and a recipe for a concrete result. 按目标选择领域与操作指南。
+
+| 任务 / Task | 领域 / Domains | 操作指南 / Recipes |
+| --- | --- | --- |
+| 工作区、账号与权限 / Workspace, account, and access | [Workspace](workspace.md), [Account and configuration](account-config.md), [Members](workspace-member.md), [IAM](iam.md), [Audit logs](operation-logs.md) | [Member management](../recipes/manage-workspace-members.md), [Review and change permissions](../recipes/review-and-change-iam.md) |
+| 数据与文件 / Data and files | [Catalog](catalog.md), [Connectors](connector.md), [SQL](sql.md), [Workspace files](catalog-runtime-files.md) | [Import](../recipes/import-file-to-table.md), [Verify Catalog data](../recipes/verify-catalog-file-and-table.md), [SQL results](../recipes/run-sql-and-fetch-result.md), [SQL workbook](../recipes/manage-sql-workbook.md), [Export](../recipes/export-and-verify.md), [Local filtering](../recipes/query-cli-results-locally.md) |
+| 工作流 / Workflows | [Workflow](workflow.md) | [Create and run](../recipes/create-and-run-workflow.md), [Statuses and recovery](../recipes/inspect-and-recover-workflow-job.md), [Triggers](../recipes/configure-workflow-triggers-and-service.md), [Parser output](../recipes/verify-parser-workitems.md) |
+| 知识库 / Knowledge | [Knowledge](semantic-model.md) | [Prepare](../recipes/create-and-prepare-knowledge-base.md), [Maintain sources](../recipes/maintain-knowledge-sources.md), [Check citations](../recipes/query-knowledge-and-check-citations.md), [Cross-domain lineage](../recipes/catalog-workflow-knowledge-pipeline.md), [Workflow retrieval](../recipes/run-runtime-knowledge-workflow.md) |
+| 智能体 / Agents | [Agent](agent.md), [Teams and ingress](agent-extended.md), [Automation](agent-automation.md), [Sandbox files](file-runtime.md) | [Agent packages](../recipes/build-load-and-use-agent-package.md), [Tools and files](../recipes/agent-tools-and-deliver-files.md), [Skill attachments](../recipes/use-script-skill-attachments.md), [Plugins](../recipes/manage-plugin-capabilities.md), [Team and ingress](../recipes/configure-agent-team-ingress.md), [Configure automation](../recipes/configure-agent-automation.md), [Inspect automation](../recipes/agent-automation.md), [Runtime configuration](../recipes/configure-agent-runtime.md) |
+| 看板、分享与计算 / Dashboards, sharing, and compute | [Dashboards](dashboard.md), [Data shares](data-share.md), [Compute](compute.md), [Models](model.md), [Provider backends](provider-backend.md) | [Run a chart](../recipes/create-dashboard-and-run-chart.md), [Share data](../recipes/publish-and-subscribe-data-share.md), [Compute lifecycle](../recipes/manage-compute-lifecycle.md), [Data and reports](../recipes/compose-data-knowledge-report.md) |
+
+For multi-step tasks, see [task plans](../recipes/use-task-blueprints.md) and [record and resume](../recipes/record-and-resume-task.md).

@@ -12,10 +12,8 @@
 
 每次恢复都要说明：原操作、已知 ID、服务端状态、可恢复动作、执行的恢复动作以及仍待核验的结果。
 
-多步任务在每次继续前可运行 `task_blueprint.py recover --run-dir DIR` 做只读判断。只有返回
-`ready_for_single_execution` 时才考虑一次新的主调用；`blocked_unknown_submission` 只能查原对象，
-`acceptance_incomplete` 只能补原回执的验收，`acceptance_failed` 需要另建明确授权的恢复步骤。
-恢复检查不会执行 CLI，也不会把修改目录、改 invocation ID 或改验收预期当作重试依据。
+多步任务每次继续前先按[任务接续](../recipes/record-and-resume-task.md)确认原提交状态和验收范围。
+已受理或结果未知时只查询原对象；验收未完成时只补原回执的核验。明确失败时另行确定恢复动作和授权。
 
 覆盖或验收报告还要分清下面四种情况：
 

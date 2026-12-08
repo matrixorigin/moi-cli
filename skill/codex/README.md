@@ -1,48 +1,17 @@
-# Codex MOI CLI Skill
+# MOI CLI for Codex
 
-This directory is the standalone Codex owner. It is intentionally separate from
-the prepared-MOI owner in `../moi-cli`.
+[Quick start in English](USAGE.en.md) · [中文快速开始](USAGE.md)
 
-Both use the latest verified `moi-cli-dev` content as their baseline, while the
-repository-facing Skill name and release are unified as `moi-cli` / `5.2.3`.
-The Codex edition preserves the proven `MOI_DEV_CLI_BIN` execution model and
-`agents/openai.yaml`; it does not install or replace Astra, moi-cli, credentials
-or workspaces.
+Use `$moi-cli` to work with MOI from Codex. Install the Skill, connect your local CLI to a MOI environment, and start by listing the workspaces you can access.
 
-## Install from GitHub
+在 Codex 中用 `$moi-cli` 操作 MOI。安装后，用本机 CLI 连接目标环境，从列出账号可访问的工作区开始。
 
-```text
-请使用 skill-installer，以 --method git 稀疏检出方式安装这个 Skill：
-https://github.com/<owner>/<repo>/tree/<ref>/sdk/cli/skill/codex/moi-cli
-```
+| Capability / 能力 | Examples / 示例 |
+| --- | --- |
+| Data / 数据 | Browse Catalog, import files, query SQL, export results / 浏览 Catalog、导入文件、查询 SQL、导出结果 |
+| Workflows / 工作流 | Run workflows and check executions, node results, and files / 运行工作流、核对执行状态、节点结果和产物 |
+| Knowledge / 知识库 | Prepare sources and check citations in answers / 准备知识来源并核对答案引用 |
+| Agents / 智能体 | Use tools, retrieve files, and manage automation / 使用工具、获取成果和管理自动化 |
+| Workspace operations / 工作区管理 | Inspect permissions, dashboards, data shares, and compute / 查看权限、看板、数据分享和计算资源 |
 
-The path basename and frontmatter name are both `moi-cli`, so the official
-installer creates `~/.codex/skills/moi-cli`. Use `$moi-cli` on the next turn or
-in a new conversation. WorkBuddy is outside this change.
-
-## Files
-
-- `moi-cli/SKILL.md`: latest execution, capability, recovery and domain routing.
-- `moi-cli/USAGE.md`: GitHub installation, dev CLI prerequisite and updates.
-- `moi-cli/agents/openai.yaml`: Codex discovery metadata.
-- `moi-cli/assets/task-blueprints/`: three optional complex-task plans.
-- `moi-cli/scripts/`: preflight, capability, evidence and recovery helpers.
-- `moi-cli/references/`: latest domain recipes, capability catalog and 5.2.3
-  reports. Business results are identified as the 0.4.12 content baseline;
-  private GitHub installation verification is recorded separately.
-- `tests/`: offline identity, contract, preflight and report checks.
-
-No ZIP, WorkBuddy adapter, raw evidence directory, credential, fixed workspace,
-machine-local path or second copy of the prepared-MOI owner is introduced.
-
-## Validate
-
-Run from the repository root:
-
-```bash
-python3 -m unittest discover -s sdk/cli/skill/codex/tests -v
-```
-
-After pushing to a private ref, install that exact ref with the official
-installer into a clean temporary `CODEX_HOME` and run the installed preflight.
-Public installation is verified only after the private-repository check passes.
+See [domains and recipes / 领域和操作指南](moi-cli/references/domains/index.md) for more tasks.

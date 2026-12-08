@@ -46,50 +46,16 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" semantic-model create-w
 因此空 model 创建成功不等于任何文档已上传或准备。有文档时按既定 `create-with-sources` 路径创建，
 或在明确授权的后续步骤向原 model 追加。
 
-2026-11-14 QA 实测：最小 standard spec 和 `drawing_structured_enabled:false` + `keep_versions`
-均返回 model；后者回读 kind=drawing、policy=keep_versions、tables=[]，false 开关在 JSON 中省略。
-两个 model 的 get/export 都没有 files。空 standard 库随后用正式 `update --files-file` 提交
-`{"embedding_model":"bge-m3","file_ids":[]}` 被 400 `Knowledge base embedding configuration cannot be changed`
-拒绝，回读仍为空。另一个带文本/图片 embedding 和投影开关的 drawing spec 返回 500且列表无对象。
-这些结果要求把“类型/策略创建成功”“embedding 已初始化”“带来源准备成功”分开报告；不得把后续
-create-empty 初始化的 `bge-m3` 和 append 成功补记为上述 spec 已通过。
-
 需要创建时初始化 embedding 时，必须在创建命令中同时提供完整 `--files-file`，不能指望事后 `update`
-补齐。2026-11-15 生产实测的标准库配置为：
+补齐。
 
 ```json
 {"file_ids":[],"embedding_model":"bge-m3","embedding_dimension":1024}
 ```
 
-drawing 本次同时初始化文本和图片的配置为：
-
-```json
-{
-  "file_ids": [],
-  "embedding_model": "bge-m3",
-  "embedding_dimension": 1024,
-  "image_embedding_model": "qwen3-vl-embedding",
-  "image_embedding_dimension": 2560,
-  "image_embedding_backend_id": -900002,
-  "image_distance_metric": "cosine"
-}
-```
-
-其中 backend 是当前生产已验证值，其它环境应先发现可用绑定，不能照抄。向量表名由服务端生成，
-再用 get/export 回读。标准 model `110007` 已创建即生成 `kb045std.kb_110007_text_index`；
-drawing model `110008` 同时生成文本和图片向量表，后续 append/reconcile 的来源 succeeded，4 个分段和 ETag
-完整。旧失败与缺少完整维度等配置有关，但这些成功也不证明任意模型、维度、私有 backend、
-`create-with-sources`、问答、正式引用或图片检索已经通过。
-
-最小 spec 本身也已是可独立验收的元数据合同：2026-11-15 的标准 model `130007` 和 drawing model
-`110009` 类型、策略均正确，get/export 均无 files。应把“最小 spec 元数据创建通过”和“未初始化 embedding”
-同时写清，不再用同一个 partial 混淆两种合同。
-
-`create-with-sources` 也已用同一完整配置单独验证，不能再只引用 `create-with-spec` 的成功替代它。
-model `130009` 通过 `create-with-sources --files-file ... --image-index-enabled` 创建，随后追加、准备和
-一次终态 reconcile 完成，来源 succeeded、4 个分段和 ETag 可读，待协调 job 清空。返回类型为 standard
-并带图片索引，不要改写成另一种 drawing kind。旧 500 与缺少完整维度等配置有关，不是该命令不可用；
-本次仍只覆盖当前生产配置和本地合成文档。
+Drawing 配置还需使用目标环境提供的图片 embedding 模型、维度和 backend 绑定。
+用模型目录及 `get/export` 核对实际绑定、维度和服务生成的向量表，再独立验证来源准备、问答和引用。
+`create-with-spec` 与 `create-with-sources` 的输入和后续核验分别按各自合同处理。
 
 ## reconcile 的两阶段推进与终态
 
@@ -105,10 +71,7 @@ model `130009` 通过 `create-with-sources --files-file ... --image-index-enable
 - failed source：先保存 `job_id`、`source_row_id`、错误和失败阶段。`--retry-source-row-id` 是另一个
   需要明确授权的重试动作，不属于普通 reconcile。
 
-终态投影也必须独立核对。2026-11-15 出现来源列表 `succeeded`、持久文档 `pending`，且 job 虽 succeeded
-仍 `reconcile_required=true` 的状态；仅做一次终态 reconcile 后，文档变为 succeeded、6 个分段和 ETag
-完整，待协调 job 列表清空。该结果只证明终态投影恢复，不允许在 job running 时反复 reconcile，
-也不能推广到 failed source。
+终态投影也必须独立核对。
 
 任何 reconcile 超时、断连或未知都不得重发；先回原 model/source/job 查询。准备完成的严格判据仍是
 当前 model/source/file 身份一致、持久来源 succeeded、完整文档分段和 ETag 可回读。后续检索与问答另验。

@@ -14,12 +14,7 @@
 结果行可能是 `result[][]` 的 `{String, Valid}` 单元格，按 columns 类型解释；不要把
 `Valid=false` 的空值当作空字符串。分别报告请求 limit 与结果 limit，它们可能不同。
 
-空结果与 NULL 不同。2026-11-01 同环境对照中，一行内的 NULL、空串和数字0分别返回
-`{String:"",Valid:false}`、`{String:"",Valid:true}`、`{String:"0",Valid:true}`，可以区分；
-而 `SELECT CAST(1 AS SIGNED) AS synthetic_id WHERE 1=0` 执行和状态均 success，
-`query-result` 仍返回 HTTP 500 / `Error 20301 (HY000): invalid input: empty query result`。
-遇到该错误保存原 query/statement 与 request_id，报告“查询成功、空结果读取失败”，
-不能转成空数组、说成登录失效，或用另一次 COUNT 成功冒充原结果读取已修复。
+空结果与 NULL 不同。
 
 DML/DDL、查询取消、下载结果和工作簿保存不由只读查询自动扩展；已有明确授权则在其范围内执行。
 
@@ -39,13 +34,9 @@ Workflow 跨节点失败不会自动回滚前一节点已提交的 SQL。重试�
 
 ## 合法零行查询的内联路径
 
-需要直接取得有界只读结果时，正式`sql run --query ...`提供内联结果。2026-11-01对同一隔离表和零行谓词，它返回独立新query/statement、status=success及三列schema，result/total零值字段缺省；同表非空对照返回一行正确数据。此合法成功响应可按该合同解释为零行，不能把任意缺字段或错误响应视作空结果。
+需要直接取得有界只读结果时，正式`sql run --query ...`提供内联结果。
 
 原`execute → describe-query → query-result`对另一原statement仍500 empty query result，`download-query-result`也500；没有修复这些路径。应在任务开始按目标选择内联或异步路径；已有查询失败时保存原错误，不静默重执行。只有用户目标允许重新执行只读查询且数据时点差异可接受时，才能明确另发内联查询；它不能取回旧查询的历史快照，更不能用于重跑DML、未知副作用SQL或未知状态操作。
-
-2026-11-15 生产补测再次确认：真实表内联 `WHERE 1=0` 返回 success 和三列 schema，但同一 statement 的
-`query-result` 与下载仍分别为 500，未生成 CSV。纯常量零行 SELECT 在省略和显式数据库时又返回 405
-`ErrResponseInvalid`，没有 statement ID。真实表内联、纯常量内联、异步读取和下载是不同路径，不能互相借用成功。
 
 ## 多表对账、晚到版本与结果落表
 
@@ -61,8 +52,6 @@ Workflow 跨节点失败不会自动回滚前一节点已提交的 SQL。重试�
 
 ## 精度、CSV表达与重复列名
 
-2026-11-02新增有界常量对照：JSON中的`BIGINT`超2^53、`UNSIGNED BIGINT`最大值、负`DECIMAL`六位小数、VARCHAR前导0及中文emoji/引号/字段换行均逐格保持。读取时先保存`columns`类型和单元格`String/Valid`，大整数与DECIMAL不能先转IEEE浮点再格式化。DATETIME(6)本次返回微秒及`+0000 UTC`文字后缀；这不证明用户时区转换或所有时间类型的语义。
-
 同一statement的CSV对非NULL内容保持逐位/逐格一致，但`NULL`与有效空串都变成空字段，**此CSV不能无损恢复二者区别**。需要保留该区别时交付JSON的`Valid`与列类型，不能凭空串推断NULL，也不宣称CSV可作为无损往返备份。用CSV解析器核对引号和内嵌换行，不按文本换行数算数据行。
 
 两个相同SQL alias在本次响应中改名为`repeated_0`、`repeated_1`，CSV表头与返回`columns`一致，值和类型保持。只按本次实际metadata和列位置解释，不把原SQL alias当作固定输出字段，也不硬编码所有重复名都会按同一规律改写。
@@ -71,20 +60,8 @@ Workflow 跨节点失败不会自动回滚前一节点已提交的 SQL。重试�
 
 真实接续验收也通过：本地任务读取原成功statement，按5项预先声明判据完成后，新进程`resume`不新增CLI调用。原405步骤保持未完成、没有用成功的另一任务覆盖。使用方法见[保存任务与接续](record-and-resume-task.md)。
 
-## SQL历史、详情与profile的分层
+## SQL 历史与详情
 
-`sql query-history-overview`是当前已验的只读统计入口；本轮返回`total=8/success=8`。稳定版 0.1.8 的
-`sql query-history`曾只返回`limit=10`，已知statement的`query-detail`和`query-profile`也曾返回400；
-这些 regular 失败继续保留。当前 dev 在 2026-11-14 生产复测中已能读取历史列表、按时间范围筛选，
-并对已知statement取得详情和profile，不能再把旧稳定版失败描述成 dev 当前限制。两条 CLI 的状态和证据
-必须分别报告，详情仍只能使用真实statement ID。
-
-2026-11-17 dev 补测进一步验证 `--statement SELECT`、`--status Success`、
-`--selected-fields statement_id,statement,status,duration,result_count`、`--order desc
---order-by request_at` 和 `--limit/--offset`。筛选结果、字段投影和排序均可读；字段名必须
-来自真实响应，不能把旧猜测的 `result_rows` 当成当前 `result_count`。组合请求若返回 400，
-应拆成单参数定位，保留原失败，不能反复提交同一个无效组合。
-
-列表下载和精确 `statement-id` 筛选仍是独立子项。此前同一 statement 能由 `query-result`
-取出数据，但精确筛选、`query-detail`、`query-profile` 返回400的记录继续保留；本轮通用筛选
-成功不证明该指定 statement 已恢复，也不证明页面下载或通过。
+使用 `sql query-history-overview` 查看统计，用 `sql query-history` 发现范围内的记录。
+按当前帮助传入时间、分页或状态条件。历史列表可读后，再用原 statement ID 读取详情、profile 或结果。
+分别报告每个入口的返回状态；某个历史入口的错误不能用另一路径的成功覆盖。

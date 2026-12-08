@@ -21,6 +21,16 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" agent get-task --agent-
 工具与正式文件闭环见[交付Recipe](../recipes/agent-tools-and-deliver-files.md)，Team见[协作Recipe](../recipes/configure-agent-team-ingress.md)。
 模型计算、实际工具执行、文件产物、知识引用、包加载是独立验收条件。
 
+## 会话归档
+
+工作区 Agent 会话不公开 DELETE。归档使用现有 PATCH 合同，历史消息保留，默认会话列表不再显示该会话：
+
+```sh
+moi-cli -o -no-interactive -workspace-id "$workspace_id" agent resource-patch --resource conversations --tail-path "/$conversation_id" --json '{"status":"archived"}'
+```
+
+`agent resource-delete --resource conversations` 会返回 HTTP 405 和 `ErrMethodNotAllowed`，不能用它归档会话。
+
 ## 绑定资源的正式入口
 
 可用资源通过 `agent resource-get --resource agent-builder --tail-path /resources` 发现；
@@ -30,7 +40,7 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" agent get-task --agent-
 整类 skill_refs/tool_refs/knowledge_base_refs 数组可能替换原绑定，先保存原状态并确认范围。
 
 Agent knowledge-bases资源ID不自动等于 semantic-model ID，需从正式资源发现或桥接结果取得真实引用。
-模型专用 `/AGENT_ID/bindings/model` 接收 `{"model":{"default_model":"deepseek-v4.1-flash"}}`，
+模型专用 `/AGENT_ID/bindings/model` 接收 `{"model":{"default_model":"所选环境支持的模型"}}`，
 默认省略 params_override/effort。仅在用户授权的目标Agent上变更，不改系统MOMO来凑验收。
 绑定保存后仍需本次真实工具调用或带来源问答；知识库列表出现、包verify成功均不能替代。
 
@@ -57,7 +67,6 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" agent get-skill-file --
 运行时由skills/read给出当前task冻结Skill文件版本及正式download-skill-files指令；按这条指令在该task沙箱中物化文件，
 读取真实附件后处理输入。宿主Codex不拼装runtime身份，也不把别的会话的冻结版本输入拿来调用。
 成功要有同task的附件下载、实际读取支持文件、符合附件规则的结果与completed，不仅是读到SKILL.md正文。
-2026-10-31样例完整通过，源附件与独立下载字节一致；测试Skill已解绑并删除，Skill与附件详情404，原绑定保留。
 
 收尾仅对已授权的测试资源进行：先用binding_ops的remove解绑精确Skill引用，再用resource-delete删除该Skill，
 回读原Agent绑定及Skill/附件状态。此前无脚本样例不单独证明脚本及更新冻结；脚本与独立A/B切换的限定实测见下文，同ID附件原位更新仍缺入口。
@@ -80,11 +89,6 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" agent polish-skill-stre
 moi-cli -o -no-interactive -workspace-id "$workspace_id" agent resource-post --resource skills --json-file "$polished_skill"
 ```
 
-2026-11-17 的生产隔离复核中，搜索、design 分类和两页分页均返回预期对象；内置财务技能
-完成金额审查并算出差额 20 元。自然语言草稿保存为独立 Skill 后，绑定 Agent 的新任务返回
-唯一合成标记，随后解绑、删除且详情 404。这个结论只覆盖当次市场技能和合成自定义技能，
-不等于同 ID 附件原位更新或任意外部插件都可用。
-
 ## 成果批量删除与文件边界
 
 通用成果批量删除使用正式 `agent-artifacts` 资源入口，请求中列出真实 artifact ID；分别保存
@@ -95,7 +99,3 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" agent resource-post --r
 ```sh
 moi-cli -o -no-interactive -workspace-id "$workspace_id" agent resource-post --resource agent-artifacts --tail-path /batch-delete --json-file "$artifact_batch"
 ```
-
-2026-11-17 的隔离复核中，两个真实成果删除成功，一个不存在对象返回 `not_found`，成果总数
-和 placement 均归零；两个物理文件的 file-info 仍可读。普通成员或无权限成果的跳过原因
-需要专用成员另验，不能用管理员删除成功代替。

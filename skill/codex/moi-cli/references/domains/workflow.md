@@ -59,7 +59,8 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" workflow list-runs --wo
 Agent 会话编写、部署和实测原生 MOWL 使用普通 `workflow deploy --workflow-file`，不经过
 Workflow 页面的候选接受流程。图、运行字段、默认值和测试输入的写法见
 [创建与运行 Recipe](../recipes/create-and-run-workflow.md)。YAML DSL 仍是另一种定义格式，
-`--dsl-yaml` 接收内容而非文件路径，且与 `--workflow-file` 互斥；不要把两种格式混用。
+`--dsl-yaml` 接受内联内容、`@<path>` 文件、`@-` 标准输入或自动识别的裸值（详见
+[文件输入合同](../contracts/cli-file-inputs.md)），且与 `--workflow-file` 互斥；不要把两种格式混用。
 解析档位、附件、音视频、清洗和 XML 的结果断言见
 [解析节点核验 Recipe](../recipes/verify-parser-workitems.md)。
 
@@ -79,15 +80,12 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" workflow deploy \
 
 同名但未传 `--workflow-id` 是新建，不是更新。部署后同时核对部署回执的
 `previous_workflow_version_id`、`versions`、`latest-published-version`、App 的
-`latest_workflow_version_id` 和本次 execution 的 `moi_workflow_version_id`。2026-11-14 QA
-已实测同一 App 从 v1 更新到 v2，v1 deprecated、v2 published，新执行绑定 v2 且业务输出为新版；
-这只证明普通 MOWL deploy 路径，不代表旧手工 create-version/publish-version 的历史问题已修复。
+`latest_workflow_version_id` 和本次 execution 的 `moi_workflow_version_id`。
 
 cron、Volume trigger 和 dynamic service 的配置及调用见
 [触发器与 API 服务 Recipe](../recipes/configure-workflow-triggers-and-service.md)。
 `workflow update` 只改名称、描述或默认值时，省略触发字段；不要无意重提交它们。触发方式更新
-复用保存的图，但本轮 QA 的 cron、volume_trigger、恢复 one_shot 三次更新分别产生了新版，
-最终为 v5。每次配置后都必须重新读取 latest version 和 `trigger_summary`，不能沿用更新前版本 ID。
+复用保存的图。每次配置后都重新读取 latest version 和 `trigger_summary`，后续执行使用回读确认的版本。
 
 Workflow 编辑器候选生命周期是独立入口。`deploy-candidate --workflow-id` 仍要求真实 Workflow
 Agent 候选和服务端验收；不要把普通 MOWL 文件伪造成 acceptance，也不要把候选路径当成 Agent
@@ -117,6 +115,3 @@ Agent 候选和服务端验收；不要把普通 MOWL 文件伪造成 acceptance
 结果未知时用相同请求键和相同内容查询/重放，不换键提交；核对返回的dispatch、accepted_count、
 replayed和原子execution集合。键的防重范围与节点业务副作用防重是两件事。
 本次已完成请求的一次顺序重放和两次并发重放均返回原dispatch、replayed=true，执行集合仍为原三条。
-2026-11-01 又完成同一全新键的双请求同时首发：只新增一个目标文件execution，同版本完成、结果正确，
-延后两次列表执行集合均为四条。完整条件见[恢复Recipe](../recipes/inspect-and-recover-workflow-job.md#volume部分成功后只重试失败文件)。
-不据此承诺任意并发规模、不同键或外部副作用恰好执行一次。

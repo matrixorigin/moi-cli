@@ -17,10 +17,6 @@
 跨库复用使用短、合法且唯一的知识库名称，并在创建前发现重名。长名称会拼入内部
 `operation_id`，已有超过 128 字符导致复用失败的产品缺陷；短名称是已验证的适用条件，
 不是缺陷修复。失败时先保留原 model/source/job 和错误，不要重复 append 或重建多个长名称库。
-2026-11-15 使用短名称 `s048r` 复用同一 Catalog 原文件和表来源，两个来源均 succeeded，
-文档 3 段及 ETag 可读；独立新会话回答 53 箱、银杉-053、7 辆车、orders 6 笔及总额 1500，
-正式引用命中当前 model/source/file/chunk 和真实 SQL 结果。该通过不覆盖长名称缺陷，
-也不证明任意文档规模或普通成员权限。
 
 准备完成后的深度核对至少包括：model 详情的 file_ids/vector_table、source 列表、每个 source
 的文档分段和 ETag，以及源 job 是否已进入终态。source 列表为空或 job 列表为空不能
@@ -125,18 +121,6 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" semantic-model delete-s
 `effective_enabled`。过期后仅 enabled=true 不足以恢复有效状态；只有用户明确要求过期后继续使用才设置
 force。治理写入不需要重新上传、append 或重解析，但新会话检索/正式引用仍需另验。
 
-2026-11-14 QA 的 dev 实测已完成同一 source 的加标签+停用、独立会话拒答、恢复+清空标签、
-另一独立会话正式引用。停用后 enabled/effective_enabled 在 proto JSON 中省略，恢复后为 true；
-分段和 ETag随治理状态变化，恢复后 ETag回到原值。清空标签后的列表/document 将 tags 省略，
-经 `jq` 读取为 null，而不是字面 `[]`；可据此确认空集合投影，但不能声称响应包含空数组字段。
-上述 QA 子场景未覆盖 expires_at 和 force-enabled-after-expiry；生产完整链如下。
-
-另有 2026-11-14 生产 `governance-*` 直接回执覆盖上述 QA 之外的完整治理链：同一 source
-先写入 `codex-prod-governance` 标签，设置有效期后自动失效，强制启用后恢复检索，再清除
-过期限制并恢复正常使用；启停、恢复、有效期、强制启用和标签都有保存值及独立问答对照。
-这些证据可同时支撑数据视角的来源维护和 Agent 视角的文件信息维护，不能只报告启停而漏记
-标签和有效期。各功能仍按实际字段与问答结果验收，不把 source 标签误写成知识库整体标签。
-
 当前 dev 的 `get-source-document` 使用可重复 `--query-param name=value`，没有专用
 `--page-size` / `--cursor` flag。按该产品操作支持的 `page_size`、`cursor` 逐页读取，保留原 cursor
 字符串，不把数字外观的 cursor 转成数值。合并时要求 total 稳定、segment ID 唯一、cursor 不重复、
@@ -147,23 +131,19 @@ force。治理写入不需要重新上传、append 或重解析，但新会话�
 
 保存规则写入请求与问答请求时用不同文件名，不覆盖历史请求快照。条目管理成功后，用未预填答案的独立新会话核对实际`search_rag_chunks`产物的`semantic_entries`（id/model_id/domain/kind/key/rule）、最终任务和独立计算，不从保存回执推定运行消费。`spec.files`为空的rag规则为库内全局规则，具体作用域仍需按正式返回核对。
 
-2026-11-01文档只含47箱/琥珀仓，不含容量或口令；独立rag/business_rule规定8箱及唯一口令，新会话检索到条目、答6车及正确口令。同一条目改13箱和新口令，保持文档分段与ETag不变，新会话检索到新版条目、答4车及新口令，均completed。写入请求文件曾被问答请求复用覆盖，因此规则写入正文原始快照缺失；消费结论依据真实写入响应、独立回读和任务工具产物，不声称原请求完好。
-
 语义条目不是文档chunk。不得拼`semantic_entry:<id>`或`file_id=semantic-entry`冒充rag_chunk；正式select_final_sources会拒绝unknown rag chunk source。本轮原任务纠正为真实文件引用后完成。条目消费由真实检索产物证明，文件source_refs只覆盖实际原文事实，不能为规则本身背书。
 
 ## 标准问答、文件匹配及删除后的消费
 
 `rag/standard_qa`的Spec使用`question`、`answer`及可选`files`，业务规则使用`rule`及可选`files`；沿当前schema保留外层`Domain/Kind/Key/Tables/Spec`。`Spec.files`保存真实原始file ID，不用文件名、source或chunk ID。创建后回读只是管理验收，运行消费仍须实际semantic_entries和最终答案。
 
-范围对照用同库A/B文件各自条目，Agent真实`search_rag_chunks`使用其正式`file_ids`输入，核对chunks、semantic_entries和正式source_refs均在目标文件范围。这个工具字段不是新增CLI flag；只在提示里说“看A”不能证明已限范围。2026-11-01 A检索命中自己的standard_qa口令及7箱/车规则，41箱至少6车；B仅命中自己的5箱规则，22箱至少5车且拒答A口令。问题与原文未预填条目独有事实，四个原任务最终completed。
+范围对照用同库A/B文件各自条目，Agent真实`search_rag_chunks`使用其正式`file_ids`输入，核对chunks、semantic_entries和正式source_refs均在目标文件范围。这个工具字段不是新增CLI flag；只在提示里说“看A”不能证明已限范围。
 
 精确删除A的两个条目并回读后，保持原文/分段/ETag不变，用独立新会话检索：被删条目不再出现，仍能正式引用41箱及仓库，但拒答旧口令、容量和车数，也不串入B规则。不能拿旧会话记忆验收删除，也不能承诺历史会话、物理向量擦除、普通成员权限或恶意越权隔离。该样例省略usage_mode，不外推所有kind/模式。
 
 请求正文逐次独立保存、不得复用覆盖；摘要可以补算但要如实注明时间，不能冒充发送前留存。task ID从原SSE/账本程序化取得，读错ID的404属于输入错误；删除进程尚在运行时的回读不是最终清理判定。
 
 ## 文档级版本冲突与两类条目更新
-
-2026-11-01两请求拿同一ETag并发改同段，客户端实际重叠约1.95秒，只有一条成功，另一条409；保留的正文和新会话正式引用均为赢家67箱/紫砂仓。旧ETag再写仍409，不覆盖现文。两个不同分段拿同一文档ETag并发修改也仅一成功，说明本次保护按文档版本；不是按段互不影响的锁。冲突后重读整文档及新ETag，保留两方意图，由业务决定是否重组请求，不自动拿新ETag覆盖别人结果。
 
 `rag/business_rule`与`rag/standard_qa`原ID更新后，独立回读两条Spec和文档/ETag；文档未变，新会话真实semantic_entries采用13箱与新校验词、67箱算6车，旧已完成任务仍保持53箱/7容量的历史结果。条目更新和文档修改是两条状态链，管理响应不代替运行消费。
 
@@ -173,13 +153,9 @@ force。治理写入不需要重新上传、append 或重解析，但新会话�
 
 当前正式`append-sources`与`delete-source`是分开的来源动作，没有已确认的一步原子replace、CAS或请求幂等键输入。要替换资料时，先把允许的新旧共存范围、生效规则及旧源移除条件说清楚；先准备新版并核正文，再精确删除旧source，最后用无file过滤的独立新会话验整库检索和正式引用。没有该合同不等于后端永远做不到；不能承诺跨这些步骤的原子切换。
 
-2026-11-01小样本：不同新file双请求并发追加均保留；同一新file双请求返回同source且只新增一个file/source。已存在同file再次追加也保持source/job身份、正文及ETag，但来源列表被置pending、job标记reconcile_required=true，同时文档详情仍succeeded。因此“未重复新增”不代表无副作用no-op，也不能只凭旧文档可读宣布来源ready。按真实job准备状态统一reconcile并复查，不为让状态变绿重新append。
-
 新旧四源共存时，独立问答按正文明确修订日期取47箱、另站26箱，11箱/车不可混装得5+3=8车，仍能回答旧源独有历史内容。旧source双请求删除一成功一404，剩余三源正文/ETag保持；删后整库新会话不带file_ids/文件名过滤，实际检索和正式refs均只含三源，旧独有内容拒答。四份Catalog原文件删源前后全文hash相同，说明删KB来源与删除原文件分开。不能据此声称物理向量清除、旧会话遗忘、任意并发规模或来源切换全程一致性。
 
 ## 条目迁移的重复、冲突与批次拒绝
-
-2026-11-02两空隔离库的条目管理对照：首次跨库导入两条rag规则/标准问答成功，目标有独立entry ID，源条目不变；完全相同正文再次导入返回409 `ErrConflict`，目标两条的ID、Spec和时间均保持。不能把重复导入当幂等成功，或声称import会覆盖同key正文。
 
 现有key换Spec，以及一批内两条新记录使用相同key，均明确409且原目标不变。一个有效条目与一个非法kind同批导入，两种顺序均400 `ErrParamInvalid`，后续完整list/export未出现任何新条目。空数组import返回`ErrEntriesRequired`，独立export仍空。这些负例只证明本次小批次明确拒绝、未观察到部分落地，不推广成所有输入和并发情况下的事务原子保证。修改已有条目应按真实entry ID使用正式update-entry并核对，不用import重放或擅自删旧条目消除冲突。
 
@@ -198,7 +174,3 @@ force。治理写入不需要重新上传、append 或重解析，但新会话�
 查询和标准问答分别准备不含答案的问题，保存真实 task/session；检查实际生成的 SQL、执行
 结果和最终答案，表来源还要核对正式 `sql_table` 引用。约束条目要确认它确实进入生成 SQL，
 例如限额或过滤条件，而不是只在 `list-entries` 中存在。
-
-2026-11-17 的隔离订单/地区样例已覆盖 7 类条目：字段和表说明影响取数，指标与关系完成
-汇总/JOIN，约束注入查询，动态查询和标准问答返回答案。条目 kind 与原型页面分类不必
-机械一一对应，验收以真实业务作用为准；其它数据源、复杂 dialect 和普通成员权限仍需另验。

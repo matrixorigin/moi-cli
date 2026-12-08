@@ -16,8 +16,7 @@ Skill 不自行合并角色、owner 或 grants 推断 allow/deny。
 ## 隔离角色的已验证边界
 
 create-role 使用实时 permission-schema 的 schema_version、唯一 request_id、name、statements 和 data_privilege_mutations。
-两类授权均为空会被拒绝；不要把400误报认证失败。无成员的隔离角色可用一条明确目标表的 table.read 应用权限验证管理链路，
-但不能据此承诺表SQL可读：table.query/SELECT的数据面授权是另一分支。
+两类授权均为空会被拒绝；不要把400误报认证失败。测试指定表的读取权限时，可为无成员的隔离角色授予该表的 table.query，并在 data-privileges 中核对目标表。
 按实时Schema把应用权限放入statements、SELECT放入data_privilege_mutations；不能把table.query塞进普通应用语句。
 
 角色创建后回读 role-permission-view、role-members 和 data-privileges，确认没有额外授权或成员。
@@ -41,46 +40,11 @@ table + select + grant 的数据权限变更要求非空 `row_column`；不改�
 }
 ```
 
-2026-10-30 应用Role生命周期/CAS/impact/删除已通过。首次SELECT请求缺少row_column.mode，
-返回ErrIAMRoleWriteRolledBack且无角色残留；按合同补keep的一次重试成功，独立data-privileges回读
-确认目标表select、source=matrixone、drift_status=in_sync。测试角色零成员，删除后列表回到基线。
-因此该项是补齐输入后写入/回读通过，不再标为未知服务端故障。session_invalidation_status=unknown仍保留；
-未切换普通成员身份，不能据角色配置正确声称普通角色SQL的allow/deny或会话失效已通过。
+## 失败后的权限核验
 
-## 当前CLI响应兼容与失败后的实际权限
+遇到响应解码、策略冲突或写入失败时，保留原请求和错误，同时读取目标角色、
+`data-privileges`、`role-inheritance-graph` 和影响分析。角色版本未变化仍需核对数据权限及
+`drift_status`。缺少实际数据面证据时保留未知状态，暂停自动修复、重复变更和身份切换。
 
-2026-11-02在正式0.1.8上，`current-principal-capabilities`因未知响应字段
-`unsupported_capability_ids`解码失败，`role-permission-view`因`lifecycle_state`失败。
-这不是未登录或空策略；重复登录不能补齐响应类型。角色列表、graph、impact及data-privileges
-仍可作各自范围的核对，但不能替代完整策略正文。缺完整版本/策略回读时，不根据诊断值猜版本并继续用户权限写入。
-历史角色配置通过不代表当前这两个入口仍能解析；先按当前真实返回判断。
-
-零成员隔离Role的独立应用策略写入取得policy3；原policy2重交被409/ErrIAMPolicyConflict拒绝，
-impact保持两条授权，但完整策略正文仍无法回读。因此只确认此管理路径的限定写入/冲突证据，
-不承诺统一编辑、继承或普通主体allow/deny。禁用角色的策略写入也被拒绝，禁用状态保持。
-
-SELECT grant的`row_column.mode=keep`已有限定创建成功证据，不能照搬到revoke。
-本地业务owner提示revoke应clear、set从draft构建；本地代码不等于线上版本。先查正式schema及合法业务例子，
-不把结构校验通过当业务有效。本轮canonical-only和补draft的set都返回400，未建立可推荐的行列变更方法；
-继承add返回400/ErrResponseInvalid且graph未变，实际原因未确认，不宣称后端没有继承能力。
-
-本轮另建一个获准隔离零成员Role，先确认select/in_sync，再以正式schema合法的revoke+clear和
-实际policy/lifecycle/data版本提交一次：返回500/ErrIAMRoleWriteFailed；独立data-privileges仍为data版本1，
-但source=moi_operation、drift_status=missing_in_mo、disabled_reason=MISSING_IN_MATRIXONE。
-撤权业务验收失败，且失败后数据面状态发生变化；不能凭角色/版本不变、错误名或exit非零就断言全回滚。
-此前revoke+keep的422与本次clear的500分别保留，不能混成同一个输入错误。
-
-遇这类响应兼容、写入失败或漂移时，保存原请求/错误，沿原Role读roles、data-privileges、graph/impact，
-分别说明哪些可读、哪些缺失；停止自动repair、重交或替换身份。真实用户Role需向操作者明确当前状态与未知原因，
-仅对已批准的隔离对象按影响分析精确收尾。本轮自建角色/库表已清理，不表示生产Role可用删除重建恢复。
-
-## 继承图与 `clear` 的已验证路径
-
-继承是否存在以 `role-inheritance-graph` 为准，`role-permission-view` 只列直接授权，不能代替角色图。
-2026-11-15 使用双方当前 `lifecycle_version=1`，子角色 `50004` 添加父角色 `50003` 后出现对应边，
-移除后边消失、图版本恢复。角色删除前 `role-delete-impact` 也需要显式当前 expected-lifecycle-version。
-
-同一轮先用 `data-privileges` 确认 SELECT 为 `in_sync`、`data_privilege_version=1`，再提交一次 revoke+clear：
-返回 ready，数据版本升到2，SELECT项消失，trace为`db203529-3503-4c9c-8ad3-4af9063850b9`。
-这证明当前初始授权和真实版本下 `clear` 可完成，不能把此前失败简单归为不支持；它仍不覆盖
-`mo_fact_only`、损坏历史授权或普通成员会话失效。旧表已不存在导致的回滚属于失效输入，不是继承或撤权故障。
+继承关系用 `role-inheritance-graph` 确认。直接授权与继承分别检查。
+回收数据权限前按正式 schema 和当前 policy/lifecycle/data 版本准备请求，并独立验证目标权限是否移除。

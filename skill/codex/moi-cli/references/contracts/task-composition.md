@@ -7,8 +7,7 @@
 尚未覆盖、已知失败或缺条件的步骤；已有补测授权时按其边界继续，不能以部分可用承诺整个目标。
 
 复杂任务使用[本地任务记录与接续](../recipes/record-and-resume-task.md)落盘，不只保存在对话里。
-步骤发送前持久占用；依赖核验后才可向下游执行；未知结果不得重发。
-`resume` 仅检查本地证据，不调用产品、不添加授权，已核验步骤冻结。
+步骤发送前记录当前意图；依赖核验后才向下游执行。接续时先核验原提交，复用已经确认的结果。
 
 ## 目标拆解
 
@@ -17,16 +16,13 @@ goal: 用户最终可以观察到的结果
 scope: {workspace_id: 已确认, environment: 当前 CLI endpoint}
 acceptance: [内容、数量、引用、目标可见性等用户关心的断言]
 steps:
-  - capability_id: 从目录选择已有业务能力；未验证场景保持 unverified
+  - action: 计划执行的具体操作
     inputs: [已发现的对象引用、用户选定的数据、参数]
     outputs: [服务端返回的引用及所属类型]
     depends_on: [真正需要的上游步骤]
     verify: 对目标结果的断言和查询方式
     resume: 原对象的状态查询方式
 ```
-
-`task_run.py` 拒绝未知 capability ID。新场景挂到已有业务目标并保留未验证边界；
-确需独立能力时先维护唯一目录，不能为继续执行伪造 ID。
 
 仅加载依赖能力的 domain/Recipe。步骤间连接带类型引用：`workspace + object_type + id`，
 需要时附带 version；字段同名不代表 ID 可互换。数值型 Catalog ID 和 UUID 不能自行转换出关联。

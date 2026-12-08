@@ -74,6 +74,10 @@ moi-cli skill export --dir ./moi-cli-skill
 
 MOI CLI 采用 [Apache License 2.0](LICENSE)。依赖和独立分发的组件保留各自的许可证与版权声明。
 
+## 客户端 Skill
+
+安装 [Codex Skill](skill/codex/README.md) 或 [WorkBuddy Skill](skill/workbuddy/README.md)，即可按对应指南准备本机 CLI 并连接 AI Studio。
+
 ## 文档
 
 - [AI Studio CLI 快速开始](https://docs.matrixorigin.cn/moi/zh/5.0/developer/quickstart/ai-studio/cli.html)

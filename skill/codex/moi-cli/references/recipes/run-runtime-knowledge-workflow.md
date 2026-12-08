@@ -28,8 +28,6 @@ moiResourceRefs:
 
 这里的 Knowledge ref **不支持 `workspaceID`**，按加载目标 workspace 的精确名称解析；Agent 资源 binding 则使用真实 ID，不混用两种格式。包中不写 endpoint、凭据、runtime binding 或签名。跨工作区名称解析未经本流程验收。
 
-2026-10-31 实测：先将本次隔离 Agent 的 `runtime` 正式 PATCH 为 `{"provider":"astra","profile":"default"}`，再加载其包，正式加载流程创建 runnable 版本并注册运行绑定。该步骤会采用产品的 Momo foundation；不能未经核对就迁移已有业务 Agent。回读：
-
 ```sh
 moi-cli -o -no-interactive -workspace-id "$workspace_id" agent resource-get --resource agents --tail-path "/$agent_id/versions"
 moi-cli -o -no-interactive -workspace-id "$workspace_id" agent resource-get --resource agents --tail-path "/$agent_id"
@@ -60,7 +58,5 @@ Astra events 的实际工具字段为 `payload.tool_id/arguments/output`，artif
 当前自动化 HTTP DTO 未公开 generated Workflow app/execution ID，events 也裁掉内部 Data。可以据正式提交/准备事件与 run→manifest→task→检索→引用证明这条链路，但不能猜出 Workflow ID 后声称已直接读取节点 trace。
 
 ## 失败如何判断
-
-2026-10-31 同样的 DeepSeek 在 `default/default` 自动化首轮模型调用零输出失败，错误 `MODEL_EXECUTION_FAILED`，没有工具调用；补齐正式包发布及 Astra 绑定后成功。知识绑定和工具注入原本已成功，因此首个失败不能归为“知识库检索失败”，也不是缺登录。实际更底层模型错误未由当前 CLI 暴露，不能断言唯一根因是某个 service slot。
 
 本次环境可见的 `moi:llm.output.generate` v3 schema 未提供 Knowledge/tools 输入；Python WorkItem 的 execution SDK 也不等于 Product SDK。不要把令牌塞进 DSL、复制内部运行授权或用 raw HTTP 拼一个未经产品支持的 RAG 节点。需要任意 DSL 内直接检索时，仍应记录正式节点/输入入口的缺口。

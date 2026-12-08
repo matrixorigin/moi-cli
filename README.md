@@ -74,6 +74,10 @@ Agent package authoring commands `agent init`, `agent verify`, `agent build`, an
 
 MOI CLI is licensed under the [Apache License 2.0](LICENSE). Dependencies and separately distributed components retain their own licenses and copyright notices.
 
+## Client Skills
+
+Install the [Codex Skill](skill/codex/README.md) or the [WorkBuddy Skill](skill/workbuddy/README.md) to use MOI from that client. Each guide lists the local CLI requirements.
+
 ## Documentation
 
 - [AI Studio CLI quickstart](https://docs.matrixorigin.cn/moi/en/5.0/developer/quickstart/ai-studio/cli.html)
