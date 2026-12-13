@@ -10,6 +10,7 @@ import (
 	"io"
 	"maps"
 	"net/http"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -88,10 +89,13 @@ func main() {
 	command := args[0]
 	commandArgs := args[1:]
 	timeout := commands.RequestTimeout(command, commandArgs)
-	var timeoutProvided bool
+	var timeoutProvided, explicitEndpoint bool
 	flag.Visit(func(f *flag.Flag) {
-		if f.Name == "request-timeout" {
+		switch f.Name {
+		case "request-timeout":
 			timeoutProvided = true
+		case "endpoint":
+			explicitEndpoint = true
 		}
 	})
 	if timeoutProvided {
@@ -132,54 +136,42 @@ func main() {
 		}
 		return
 	}
+	if connection, injected := commands.SandboxProductConnection(); injected {
+		if err := executeSandboxPATCommand(connection, *endpoint, explicitEndpoint, *apiKey, *authMode, *workspaceID, *verbose, *outputJSON, command, commandArgs, timeout); err != nil {
+			writeCommandError(os.Stderr, err, *outputJSON)
+			os.Exit(1)
+		}
+		return
+	}
 	// Help and version output above must work in restricted roots such as the
 	// sandbox image, where /proc/self/exe is intentionally unavailable. Online
 	// commands still initialize the managed updater before contacting the API.
-	// Runtime child commands run inside that same sandbox, so their task-bound
-	// credentials are resolved before os.Executable and the managed updater,
-	// and they skip the updater entirely.
-	cfg, runtimeProof, err := runtimeChildConfiguration()
+	exe, err := os.Executable()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "CLI_UPDATE_EXECUTABLE_UNAVAILABLE")
+		os.Exit(1)
+	}
+	lease, err := update.Acquire(exe)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, update.PublicError(err))
+		os.Exit(1)
+	}
+	if lease != nil {
+		defer lease.Close()
+	}
+	update.Startup(exe, os.Args[1:])
+
+	cfg, err := commands.LoadConfig()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error loading config: %v\n", err)
 		os.Exit(1)
 	}
-	if runtimeProof == "" {
-		exe, err := os.Executable()
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "CLI_UPDATE_EXECUTABLE_UNAVAILABLE")
-			os.Exit(1)
-		}
-		lease, err := update.Acquire(exe)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, update.PublicError(err))
-			os.Exit(1)
-		}
-		if lease != nil {
-			defer lease.Close()
-		}
-		update.Startup(exe, os.Args[1:])
-
-		cfg, err = commands.LoadConfig()
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "Error loading config: %v\n", err)
-			os.Exit(1)
-		}
-	}
-	native := false
-	if runtimeProof == "" {
-		native, err = nativeauth.Selected(*authMode)
-	}
+	native, err := nativeauth.Selected(*authMode)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}
 	if native {
-		explicitEndpoint := false
-		flag.Visit(func(f *flag.Flag) {
-			if f.Name == "endpoint" {
-				explicitEndpoint = true
-			}
-		})
 		if err := executeNativeCommand(cfg, *endpoint, explicitEndpoint, *apiKey, *workspaceID, *verbose, *outputJSON, *noInteractive, command, commandArgs, timeout); err != nil {
 			writeCommandError(os.Stderr, err, *outputJSON)
 			os.Exit(1)
@@ -204,17 +196,14 @@ func main() {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}
-	if runtimeProof != "" {
-		runtimeClient := runtimeHTTPClient()
-		clientOptions = append(clientOptions, sdk.WithRuntimeAuthorization(runtimeProof), sdk.WithHTTPClient(runtimeClient))
-		*noInteractive = true
-	}
 
 	if *endpoint == "" {
 		fmt.Fprintf(os.Stderr, "Error: endpoint is required (use -endpoint or set in ~/.moi-cli.json)\n")
 		os.Exit(1)
 	}
-	machineCredentialCommand := command == "runtime-gateway" || (command == "system" && len(commandArgs) > 0 && (commandArgs[0] == "service-account-workspaces" || commandArgs[0] == "service-account-assignable-roles"))
+	machineCredentialCommand := command == "runtime-gateway" ||
+		(command == "system" && len(commandArgs) > 0 && (commandArgs[0] == "service-account-workspaces" || commandArgs[0] == "service-account-assignable-roles")) ||
+		(command == "dashboard" && len(commandArgs) > 0 && (commandArgs[0] == "get-public-data-dashboard" || commandArgs[0] == "get-public-data-dashboard-chart-result"))
 	if *apiKey == "" && !machineCredentialCommand {
 		fmt.Fprintf(os.Stderr, "Error: api-key is required (use -api-key or set in ~/.moi-cli.json)\n")
 		os.Exit(1)
@@ -237,21 +226,9 @@ func main() {
 	ctx := commands.NewContext(client, *workspaceID, *verbose, *outputJSON, *noInteractive)
 	ctx.Endpoint = *endpoint
 	ctx.APIKey = *apiKey
-	var stopTrace func()
-	if runtimeProof != "" {
-		stopTrace = trace.BeginRuntimeChild()
-	}
-
 	if err := executeCommand(ctx, command, commandArgs); err != nil {
-		trace.MarkError()
-		if stopTrace != nil {
-			stopTrace()
-		}
 		writeCommandError(os.Stderr, err, *outputJSON)
 		os.Exit(1)
-	}
-	if stopTrace != nil {
-		stopTrace()
 	}
 }
 
@@ -267,55 +244,6 @@ func writeCommandError(out io.Writer, err error, outputJSON bool) {
 	}
 }
 
-// Runtime environment supplies connection defaults without reading saved login
-// or Role configuration. Explicit -endpoint/-api-key flags that differ from the
-// runtime bundle are rejected, so the task proof only reaches the bound
-// endpoint. MOI
-// validates the request identity, task proof and workspace authorization.
-func runtimeChildConfiguration() (*commands.Config, string, error) {
-	proof, present := os.LookupEnv("MOI_RUNTIME_AUTHORIZATION")
-	if !present {
-		return nil, "", nil
-	}
-	token, bearer := strings.CutPrefix(proof, "Bearer ")
-	if !bearer || token == "" || strings.ContainsAny(token, " \t\r\n") {
-		return nil, "", fmt.Errorf("CLI_RUNTIME_AUTHORIZATION_INVALID: MOI_RUNTIME_AUTHORIZATION must be a single \"Bearer <token>\" line with no leading, trailing or embedded whitespace")
-	}
-	cfg, _ := commands.RuntimeConfig()
-	// An explicit flag that repeats the bound value is not a conflict; only a
-	// different endpoint or key could send the task proof elsewhere.
-	explicitConnectionFlag := ""
-	flag.Visit(func(f *flag.Flag) {
-		bound := ""
-		switch f.Name {
-		case "endpoint":
-			bound = cfg.Endpoint
-		case "api-key":
-			bound = cfg.APIKey
-		default:
-			return
-		}
-		if f.Value.String() != bound && explicitConnectionFlag == "" {
-			explicitConnectionFlag = "-" + f.Name
-		}
-	})
-	if explicitConnectionFlag != "" {
-		return nil, "", fmt.Errorf("CLI_RUNTIME_CONNECTION_CONFLICT: %s must not be combined with MOI_RUNTIME_AUTHORIZATION; the runtime binds MOI_ENDPOINT and MOI_API_KEY as one bundle, so remove the explicit flag or unset MOI_RUNTIME_AUTHORIZATION", explicitConnectionFlag)
-	}
-	if cfg.Endpoint == "" || cfg.APIKey == "" {
-		return nil, "", fmt.Errorf("CLI_RUNTIME_CONNECTION_INCOMPLETE: MOI_RUNTIME_AUTHORIZATION is bound but the connection bundle is incomplete; runtime child mode carries MOI_ENDPOINT and MOI_API_KEY as a whole, so export both together or unset MOI_RUNTIME_AUTHORIZATION to fall back to saved login")
-	}
-	for _, value := range []string{cfg.Endpoint, cfg.APIKey, cfg.WorkspaceID} {
-		if value != strings.TrimSpace(value) || strings.ContainsAny(value, "\r\n\t") {
-			return nil, "", errRuntimeIdentityInvalid
-		}
-	}
-	if strings.ContainsAny(cfg.APIKey, " ") || strings.ContainsAny(cfg.WorkspaceID, " /\\") {
-		return nil, "", errRuntimeIdentityInvalid
-	}
-	return cfg, proof, nil
-}
-
 // Role selection belongs to moi-cli configuration, independently of the
 // credential provider. Validate every mapping before any authentication or
 // business request and freeze the complete workspace map for this command.
@@ -329,6 +257,42 @@ func workspaceRoleOptions(cfg *commands.Config) ([]sdk.Option, error) {
 		opts = append(opts, sdk.WithWorkspaceCurrentRoleID(workspaceID, roles[workspaceID]))
 	}
 	return opts, nil
+}
+
+func executeSandboxPATCommand(connection commands.SandboxConnection, endpoint string, explicitEndpoint bool, apiKey, authMode, workspaceID string, verbose, outputJSON bool, command string, args []string, timeout time.Duration) error {
+	origin, err := url.ParseRequestURI(connection.Endpoint)
+	if err != nil || (origin.Scheme != "https" && origin.Scheme != "http") || origin.Host == "" || origin.User != nil ||
+		origin.RawQuery != "" || origin.Fragment != "" || connection.APIKey == "" || strings.ContainsAny(connection.APIKey, " \r\n\t") ||
+		connection.WorkspaceID == "" || (apiKey != "" && apiKey != connection.APIKey) || (authMode != "auto" && authMode != "pat") ||
+		(explicitEndpoint && endpoint != connection.Endpoint) {
+		return &sdk.Error{Code: "CLI_SANDBOX_PAT_INVALID", Message: "Use the injected MOI_API_KEY, MOI_ENDPOINT, and MOI_WORKSPACE_ID to run this sandbox command."}
+	}
+	cfg, err := commands.LoadConfig()
+	if err != nil {
+		return fmt.Errorf("load workspace role configuration: %w", err)
+	}
+	options, err := workspaceRoleOptions(cfg)
+	if err != nil {
+		return err
+	}
+	if workspaceID == "" {
+		workspaceID = connection.WorkspaceID
+	}
+	client, err := sdk.NewWithPersonalAccessToken(connection.Endpoint, connection.APIKey,
+		append(options, sdk.WithHTTPClient(runtimeHTTPClient()), sdk.WithTimeout(timeout))...)
+	if err != nil {
+		return err
+	}
+	defer client.Close()
+	stopTrace := trace.BeginRuntimeChild()
+	defer stopTrace()
+	ctx := commands.NewContext(client, workspaceID, verbose, outputJSON, true)
+	ctx.Endpoint = connection.Endpoint
+	if err := executeCommand(ctx, command, args); err != nil {
+		trace.MarkError()
+		return err
+	}
+	return nil
 }
 
 func executeNativeCommand(cfg *commands.Config, endpoint string, explicitEndpoint bool, apiKey, workspaceID string, verbose, outputJSON, noInteractive bool, command string, args []string, timeout time.Duration) error {

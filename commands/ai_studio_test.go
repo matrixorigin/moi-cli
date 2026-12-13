@@ -9,10 +9,47 @@ import (
 	"net/http/httptest"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 
 	sdk "github.com/matrixorigin/moi-go-sdk/v5"
 )
+
+type aiStudioSandboxTestTransport func(*http.Request) (*http.Response, error)
+
+func (transport aiStudioSandboxTestTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	return transport(request)
+}
+
+func TestAIStudioSandboxCLIRequiresAnExplicitEnabledValue(t *testing.T) {
+	var sent []map[string]bool
+	transport := aiStudioSandboxTestTransport(func(request *http.Request) (*http.Response, error) {
+		if request.Method != http.MethodPatch || request.URL.Path != "/newmoi/admin/aistudio/sandbox-specs/CC0/enabled" || request.Header.Get("X-Workspace-ID") != "" {
+			t.Fatalf("unexpected request: %s %s, workspace %q", request.Method, request.URL.Path, request.Header.Get("X-Workspace-ID"))
+		}
+		var body map[string]bool
+		if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		sent = append(sent, body)
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"code":"OK","data":{"id":"CC0","enabled":false}}`))}, nil
+	})
+	client, err := sdk.New("https://product.example/newmoi", sdk.WithToken("admin-token"), sdk.WithHTTPClient(&http.Client{Transport: transport}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := NewContext(client, "workspace-must-not-leak", false, true, true)
+	args := []string{"set-sandbox-specification-enabled", "--spec-id", "CC0"}
+	if err := ExecuteAIStudioCommand(ctx, args); err == nil || len(sent) != 0 {
+		t.Fatalf("omitted --enabled: err=%v, sent=%v", err, sent)
+	}
+	if _, err := executeAIStudioHTTPContract(ctx, append(args, "--enabled", "false")); err != nil {
+		t.Fatal(err)
+	}
+	if want := []map[string]bool{{"enabled": false}}; !reflect.DeepEqual(sent, want) {
+		t.Fatalf("sent=%v, want=%v", sent, want)
+	}
+}
 
 func TestAIStudioCLIMatchesSDKHTTPContracts(t *testing.T) {
 	type recorded struct {

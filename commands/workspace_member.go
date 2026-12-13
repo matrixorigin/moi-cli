@@ -72,6 +72,8 @@ func ExecuteWorkspaceMemberCommand(ctx *Context, args []string) error {
 		return runWorkspaceMemberServiceMembers(ctx, args[1:])
 	case "invite":
 		return runWorkspaceMemberServiceInvite(ctx, args[1:])
+	case "resolve-invitation-sso-account":
+		return runWorkspaceMemberServiceResolveInvitation(ctx, args[1:])
 	case "member":
 		return runWorkspaceMemberServiceMember(ctx, args[1:])
 	case "update":
@@ -108,6 +110,7 @@ Subcommands:
   current-principal                WorkspaceMemberService.CurrentPrincipal
   members                          WorkspaceMemberService.Members
   invite                           WorkspaceMemberService.Invite
+  resolve-invitation-sso-account    WorkspaceMemberService.ResolveInvitationSSOAccount
   member                           WorkspaceMemberService.Member
   update                           WorkspaceMemberService.Update
   delete                           WorkspaceMemberService.Delete
@@ -230,6 +233,28 @@ func runWorkspaceMemberServiceInvite(ctx *Context, args []string) error {
 		options = append(options, sdk.WithCreateUserTag(tag.id, tag.value))
 	}
 	result, err := ctx.Client.WorkspaceMembers(wid).Invite(context.Background(), *name, *defaultRoleID, options...)
+	if err != nil {
+		return err
+	}
+	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
+}
+
+func runWorkspaceMemberServiceResolveInvitation(ctx *Context, args []string) error {
+	fs := flag.NewFlagSet("workspace-member resolve-invitation-sso-account", flag.ExitOnError)
+	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
+	account := fs.String("sso-account", "", "Exact enterprise SSO account")
+	fs.Usage = func() {
+		fmt.Fprintf(os.Stderr, "Usage: moi-cli workspace-member resolve-invitation-sso-account [options]\n\nProduct SDK: WorkspaceMemberService.ResolveInvitationSSOAccount\n\nOptions:\n")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	wid, err := resolveWorkspaceID(ctx, *workspaceID)
+	if err != nil {
+		return err
+	}
+	result, err := ctx.Client.WorkspaceMembers(wid).ResolveInvitationSSOAccount(context.Background(), *account)
 	if err != nil {
 		return err
 	}
@@ -424,6 +449,7 @@ func runWorkspaceMemberServiceDeleteUserTag(ctx *Context, args []string) error {
 func runWorkspaceMemberServiceAuditLogs(ctx *Context, args []string) error {
 	fs := flag.NewFlagSet("workspace-member audit-logs", flag.ExitOnError)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
+	scope := fs.String("scope", "", "Member scope: self (default) or workspace")
 	method := fs.String("method", "", "HTTP method")
 	result := fs.String("result", "", "Audit result")
 	statusCode := fs.Int("status-code", 0, "HTTP status code")
@@ -449,6 +475,8 @@ func runWorkspaceMemberServiceAuditLogs(ctx *Context, args []string) error {
 			return
 		}
 		switch current.Name {
+		case "scope":
+			options = append(options, sdk.WithAuditScope(*scope))
 		case "method":
 			options = append(options, sdk.WithAuditMethod(*method))
 		case "result":
@@ -488,6 +516,7 @@ func runWorkspaceMemberServiceAuditLogs(ctx *Context, args []string) error {
 
 func runWorkspaceMemberServiceAuditLogOverview(ctx *Context, args []string) error {
 	fs := flag.NewFlagSet("workspace-member audit-log-overview", flag.ExitOnError)
+	scope := fs.String("scope", "", "Member scope: self (default) or workspace")
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli workspace-member audit-log-overview [options]\n\nProduct SDK: WorkspaceMemberService.AuditLogOverview\n\nOptions:\n")
@@ -500,7 +529,11 @@ func runWorkspaceMemberServiceAuditLogOverview(ctx *Context, args []string) erro
 	if err != nil {
 		return err
 	}
-	result, err := ctx.Client.WorkspaceMembers(wid).AuditLogOverview(context.Background())
+	var options []sdk.AuditLogOption
+	if *scope != "" {
+		options = append(options, sdk.WithAuditScope(*scope))
+	}
+	result, err := ctx.Client.WorkspaceMembers(wid).AuditLogOverview(context.Background(), options...)
 	if err != nil {
 		return err
 	}

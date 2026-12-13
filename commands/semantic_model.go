@@ -159,6 +159,10 @@ func ExecuteSemanticModelCommand(ctx *Context, args []string) error {
 		return runKnowledgeServiceUpdateSegmentEnabled(ctx, args[1:])
 	case "reembed-segments":
 		return runKnowledgeServiceReembedSegments(ctx, args[1:])
+	case "get-embedding-settings":
+		return runKnowledgeServiceGetEmbeddingSettings(ctx, args[1:])
+	case "submit-embedding-update":
+		return runKnowledgeServiceSubmitEmbeddingUpdate(ctx, args[1:])
 	case "list-source-jobs":
 		return runKnowledgeServiceListSourceJobs(ctx, args[1:])
 	case "reconcile-source-jobs":
@@ -177,10 +181,6 @@ func ExecuteSemanticModelCommand(ctx *Context, args []string) error {
 		return runKnowledgeServiceExport(ctx, args[1:])
 	case "validate":
 		return runKnowledgeServiceValidate(ctx, args[1:])
-	case "search-drawings":
-		return runKnowledgeServiceSearchDrawings(ctx, args[1:])
-	case "get-drawing-provenance":
-		return runKnowledgeServiceGetDrawingProvenance(ctx, args[1:])
 	default:
 		return fmt.Errorf("unknown semantic-model subcommand: %s", sub)
 	}
@@ -228,6 +228,8 @@ Subcommands:
   create-segment                   KnowledgeService.CreateSegment
   update-segment-enabled           KnowledgeService.UpdateSegmentEnabled
   reembed-segments                 KnowledgeService.ReembedSegments
+  get-embedding-settings           KnowledgeService.GetEmbeddingSettings
+  submit-embedding-update          KnowledgeService.SubmitEmbeddingUpdate
   list-source-jobs                 KnowledgeService.ListSourceJobs
   reconcile-source-jobs            KnowledgeService.ReconcileSourceJobs
   list-entries                     KnowledgeService.ListEntries
@@ -237,8 +239,6 @@ Subcommands:
   import                           KnowledgeService.Import
   export                           KnowledgeService.Export
   validate                         KnowledgeService.Validate
-  search-drawings                  KnowledgeService.SearchDrawings
-  get-drawing-provenance           KnowledgeService.GetDrawingProvenance
 
 Complex arguments accept --json / --json-file.
 Stream methods accept --output <path>.
@@ -1137,6 +1137,60 @@ func runKnowledgeServiceReembedSegments(ctx *Context, args []string) error {
 	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
 }
 
+func runKnowledgeServiceGetEmbeddingSettings(ctx *Context, args []string) error {
+	fs := flag.NewFlagSet("semantic-model get-embedding-settings", flag.ExitOnError)
+	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
+	modelID := fs.String("model-id", "", "modelID")
+	fs.Usage = func() {
+		fmt.Fprintf(os.Stderr, "Usage: moi-cli semantic-model get-embedding-settings [options]\n\nProduct SDK: KnowledgeService.GetEmbeddingSettings\n\nOptions:\n")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	wid, err := resolveWorkspaceID(ctx, *workspaceID)
+	if err != nil {
+		return err
+	}
+	result, err := ctx.Client.Knowledge(wid).GetEmbeddingSettings(context.Background(), *modelID)
+	if err != nil {
+		return err
+	}
+	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
+}
+
+func runKnowledgeServiceSubmitEmbeddingUpdate(ctx *Context, args []string) error {
+	fs := flag.NewFlagSet("semantic-model submit-embedding-update", flag.ExitOnError)
+	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
+	modelID := fs.String("model-id", "", "modelID")
+	bodyJSON := fs.String("json", "", "Update request with request_id and text or image settings")
+	bodyFile := fs.String("json-file", "", "Update request JSON file")
+	fs.Usage = func() {
+		fmt.Fprintf(os.Stderr, "Usage: moi-cli semantic-model submit-embedding-update [options]\n\nProduct SDK: KnowledgeService.SubmitEmbeddingUpdate\n\nOptions:\n")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	wid, err := resolveWorkspaceID(ctx, *workspaceID)
+	if err != nil {
+		return err
+	}
+	raw, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	if err != nil {
+		return err
+	}
+	var request sdk.KnowledgeEmbeddingUpdateRequest
+	if err := protojson.Unmarshal(raw, &request); err != nil {
+		return fmt.Errorf("parse embedding update: %w", err)
+	}
+	result, err := ctx.Client.Knowledge(wid).SubmitEmbeddingUpdate(context.Background(), *modelID, &request)
+	if err != nil {
+		return err
+	}
+	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
+}
+
 func runKnowledgeServiceListSourceJobs(ctx *Context, args []string) error {
 	fs := flag.NewFlagSet("semantic-model list-source-jobs", flag.ExitOnError)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
@@ -1370,86 +1424,6 @@ func runKnowledgeServiceValidate(ctx *Context, args []string) error {
 		return err
 	}
 	result, err := ctx.Client.Knowledge(wid).Validate(context.Background(), *modelID)
-	if err != nil {
-		return err
-	}
-	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
-}
-
-func runKnowledgeServiceSearchDrawings(ctx *Context, args []string) error {
-	fs := flag.NewFlagSet("semantic-model search-drawings", flag.ExitOnError)
-	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
-	knowledgeBaseID := fs.Int64("knowledge-base-id", 0, "knowledge_base_id")
-	query := fs.String("query", "", "text query")
-	queryImage := fs.String("query-image", "", "local query image path")
-	queryImageFilename := fs.String("query-image-filename", "", "filename sent with the query image (default: local path base)")
-	topK := fs.Int("top-k", 0, "top_k")
-	bodyJSON := fs.String("json", "", "JSON DrawingSearchRequest (overrides individual flags when set)")
-	bodyFile := fs.String("json-file", "", "JSON file for DrawingSearchRequest")
-	fs.Usage = func() {
-		fmt.Fprintf(os.Stderr, "Usage: moi-cli semantic-model search-drawings [options]\n\nProduct SDK: KnowledgeService.SearchDrawings\n\nOptions:\n")
-		fs.PrintDefaults()
-	}
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-	wid, err := resolveWorkspaceID(ctx, *workspaceID)
-	if err != nil {
-		return err
-	}
-	req := sdk.DrawingSearchRequest{
-		KnowledgeBaseID:    *knowledgeBaseID,
-		Query:              *query,
-		QueryImagePath:     *queryImage,
-		QueryImageFilename: *queryImageFilename,
-		TopK:               *topK,
-	}
-	fs.Visit(func(f *flag.Flag) {
-		if f.Name == "top-k" {
-			req.TopKPresent = true
-		}
-	})
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
-	if err != nil {
-		return err
-	}
-	if len(rawBody) > 0 {
-		if err := json.Unmarshal(rawBody, &req); err != nil {
-			return fmt.Errorf("parse --json: %w", err)
-		}
-		var fields map[string]json.RawMessage
-		if err := json.Unmarshal(rawBody, &fields); err != nil {
-			return fmt.Errorf("parse --json: %w", err)
-		}
-		if _, present := fields["top_k"]; present {
-			req.TopKPresent = true
-		}
-	}
-	result, err := ctx.Client.Knowledge(wid).SearchDrawings(context.Background(), req)
-	if err != nil {
-		return err
-	}
-	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
-}
-
-func runKnowledgeServiceGetDrawingProvenance(ctx *Context, args []string) error {
-	fs := flag.NewFlagSet("semantic-model get-drawing-provenance", flag.ExitOnError)
-	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
-	knowledgeBaseID := fs.Int64("knowledge-base-id", 0, "knowledge_base_id")
-	sourceFileID := fs.String("source-file-id", "", "catalog source file id")
-	pageNumber := fs.Int("page-number", 0, "optional page number; 0 returns every page")
-	fs.Usage = func() {
-		fmt.Fprintf(os.Stderr, "Usage: moi-cli semantic-model get-drawing-provenance [options]\n\nProduct SDK: KnowledgeService.GetDrawingProvenance\n\nOptions:\n")
-		fs.PrintDefaults()
-	}
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-	wid, err := resolveWorkspaceID(ctx, *workspaceID)
-	if err != nil {
-		return err
-	}
-	result, err := ctx.Client.Knowledge(wid).GetDrawingProvenance(context.Background(), *knowledgeBaseID, *sourceFileID, *pageNumber)
 	if err != nil {
 		return err
 	}

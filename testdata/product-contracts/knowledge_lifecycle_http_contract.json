@@ -7,7 +7,7 @@
     "input": {},
     "request": null,
     "status": 200,
-    "response": {"code":"OK","msg":"ok","data":{"items":[{"id":9007199254740993,"name":"资料","can_write":false,"allowed_actions":["semantic_model.read"],"source_counts":{"files":0,"tables":2,"total":2}}],"total":9007199254740993,"next_page_token":""}}
+    "response": {"code":"OK","msg":"ok","data":{"items":[{"id":9007199254740993,"name":"资料","can_write":false,"allowed_actions":["semantic_model.read"],"source_counts":{"files":0,"tables":2,"total":2}}],"total":9007199254740993,"next_page_token":""},"permissions":{"workspace_id":"workspace-1","effective_role_id":"reader","resources":[{"resource_type":"semantic_model","resource_id":"9007199254740993","allowed_actions":[]}]}}
   },
   {
     "name": "list preserves query presence and repeated tags",
@@ -18,7 +18,7 @@
     "input": {},
     "request": null,
     "status": 200,
-    "response": {"code":"OK","msg":"ok","data":{"items":[],"total":0,"next_page_token":"next/1"}}
+    "response": {"code":"OK","msg":"ok","data":{"items":[],"total":0,"next_page_token":"next/1"},"permissions":{"workspace_id":"workspace-1","effective_role_id":"reader","resources":[]}}
   },
   {
     "name": "list tags",
@@ -89,7 +89,7 @@
     "input": {"model_id":"model/1"},
     "request": null,
     "status": 200,
-    "response": {"code":"OK","msg":"ok","data":{"id":101,"name":"model","description":"","can_write":false}}
+    "response": {"code":"OK","msg":"ok","data":{"id":101,"name":"model","description":"","can_write":false},"permissions":{"workspace_id":"workspace-1","effective_role_id":"reader","resources":[{"resource_type":"semantic_model","resource_id":"101","allowed_actions":[]}]}}
   },
   {
     "name": "update preserves explicit empty description",

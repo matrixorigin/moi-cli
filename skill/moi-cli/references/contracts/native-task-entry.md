@@ -10,17 +10,16 @@
 列出账号可见 workspace：
 
 ```text
-"${MOI_DEV_CLI_BIN:-$HOME/.local/bin/moi-cli-dev}" -o -no-interactive workspace list
+moi-cli -o -no-interactive workspace list
 ```
 
-workspace-scoped 命令显式携带 `-workspace-id ID`。未明确指定时可复用当前会话已确认的
-默认 workspace；若 CLI 报告缺少 workspace，先列出可见列表并请求选择。不要选择第一项，
+指定目标工作区时，全局选项 `-workspace-id ID` 放在 domain 前。同步只读查询可沿用当前会话已确认的默认 workspace。若 CLI 报告缺少 workspace，先列出可见列表并请求选择。不要选择第一项，
 不要创建 workaround workspace。
 
 全局选项放在 domain 前：
 
 ```text
-"${MOI_DEV_CLI_BIN:-$HOME/.local/bin/moi-cli-dev}" -o -no-interactive -workspace-id ID DOMAIN COMMAND ...
+moi-cli -o -no-interactive -workspace-id ID DOMAIN COMMAND ...
 ```
 
 ## 相关流程入口
@@ -75,7 +74,7 @@ workspace-scoped 命令显式携带 `-workspace-id ID`。未明确指定时可�
 CLI 自带的命令 reference 是命令可用性的真源，通过已安装 CLI 离线读取：
 
 ```text
-"${MOI_DEV_CLI_BIN:-$HOME/.local/bin/moi-cli-dev}" skill read --path references/commands/DOMAIN.md
+"moi-cli" skill read --path references/commands/DOMAIN.md
 ```
 
 使用 `moi-cli schema DOMAIN COMMAND` 检查 typed JSON 输入，用 `--validate-file PATH` 做结构

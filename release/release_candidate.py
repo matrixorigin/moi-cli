@@ -34,6 +34,8 @@ ENDPOINT = "https://oss-cn-hangzhou.aliyuncs.com"
 PUBLIC_URL = "https://astra-suite.oss-cn-hangzhou.aliyuncs.com"
 ASTRA_REPOSITORY = "matrixorigin/Astra"
 MOI_REPOSITORY = "matrixorigin/matrixflow"
+MOI_CLI_REPOSITORY = "matrixorigin/moi-cli"
+DEFAULT_MOI_MODE = "release"
 MAX_ARCHIVE = 512 * 1024 * 1024
 RUST_TARGETS = {
     "linux-amd64": "x86_64-unknown-linux-musl",
@@ -173,7 +175,7 @@ def validate_inputs(env):
             errors.append(str(error))
         check("BUNDLE_VERSION", "bundle_version", qa_bundle_version,
               "Use a new QA bundle ID ending in -qa, such as 2026.09.22.1-qa.")
-        moi_mode = env.get("MOI_MODE", "source")
+        moi_mode = env.get("MOI_MODE", DEFAULT_MOI_MODE)
         if moi_mode == "source":
             check("MOI_VERSION", "moi_version", require_version,
                   "Use a stable x.y.z version such as 0.1.0, without v or a prerelease suffix.")
@@ -181,12 +183,17 @@ def validate_inputs(env):
                 require_source_ref(env.get("MOI_SOURCE_REF", "dev"), "MOI")
             except ValueError:
                 errors.append("moi_source_ref: invalid. Use a matrixorigin/matrixflow branch, tag, or commit.")
+        elif moi_mode == "release":
+            check("MOI_RELEASE_VERSION", "moi_release_version", require_version,
+                  "Choose an exact published moi-cli version such as 5.2.3, without v.")
+            if env.get("MOI_VERSION", "").strip():
+                errors.append("moi_version: leave empty in release mode; BUILD.txt supplies the version.")
         elif moi_mode == "reuse":
             check("MOI_REF", "moi_ref", require_bundle, "Use the published bundle containing moi-cli.")
             check("MOI_MANIFEST_SHA256", "moi_manifest_sha256", require_manifest_sha,
                   "Copy the published bundle manifest SHA256.")
         else:
-            errors.append("moi_mode: select source or reuse.")
+            errors.append("moi_mode: select release, source or reuse.")
         check("ASTRA_MODE", "astra_mode", require_source_mode, "Select source, release or reuse.")
         check("COMPATIBILITY_REFERENCE", "compatibility_reference", require_compatibility,
               "Use moi-native-v1 for the first series; keep the same value for compatible updates (no spaces).")
@@ -255,18 +262,24 @@ def regular_bytes(path, limit=MAX_ARCHIVE):
     return path.read_bytes()
 
 
-def archive_members(data, expected):
+def archive_members(data, expected, *, appledouble=()):
     """Validate the entire archive before extraction; never use extractall."""
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
-        result, total = {}, 0
+        result, seen, total = {}, set(), 0
         for member in archive:
-            if member.name not in expected or member.name in result:
+            if member.name in seen or (member.name not in expected and member.name not in appledouble):
                 raise ValueError("unexpected or duplicate archive members")
+            seen.add(member.name)
             total += member.size
             if total > MAX_ARCHIVE:
                 raise ValueError("archive expands beyond release size limit")
             if not member.isfile() or not 0 < member.size <= MAX_ARCHIVE or member.mode & 0o7000:
                 raise ValueError("archive member is not a safe regular file")
+            if member.name in appledouble:
+                # Ignore only bounded v2 AppleDouble sidecars. No metadata is applied or written.
+                if member.size > 65536 or archive.extractfile(member).read(8) != bytes.fromhex("0005160700020000"):
+                    raise ValueError("invalid AppleDouble archive member")
+                continue
             result[member.name] = archive.extractfile(member).read()
         if set(result) != set(expected):
             raise ValueError("missing archive members")
@@ -422,25 +435,33 @@ def build_source(root, version, sha, *, snapshot=False):
     source_identity(root, version, sha, snapshot=snapshot)
 
 
+def fetch_release_asset(release, repository, tag, name, limit):
+    assets = [asset for asset in release.get("assets", []) if asset.get("name") == name]
+    if len(assets) != 1 or not re.fullmatch(r"sha256:[0-9a-f]{64}", assets[0].get("digest") or ""):
+        raise ValueError(f"{name}: release asset missing or GitHub SHA256 digest unavailable")
+    asset = assets[0]
+    url = f"https://github.com/{repository}/releases/download/{tag}/{name}"
+    size = asset.get("size")
+    if (asset.get("browser_download_url") != url or asset.get("state") != "uploaded"
+            or type(size) is not int or not 0 < size <= limit):
+        raise ValueError(f"{name}: unexpected release asset origin, state or size")
+    data = download(url, limit, redirects=True)
+    if len(data) != size or "sha256:" + digest(data) != asset["digest"]:
+        raise ValueError(f"{name}: release asset size or digest mismatch")
+    return asset, data
+
+
 def fetch_astra(version, target, destination):
     require_version(version)
     if target not in TARGETS:
         raise ValueError("unsupported target")
-    base = f"https://api.github.com/repos/{ASTRA_REPOSITORY}/releases/tags/v{version}"
+    tag = f"v{version}"
+    base = f"https://api.github.com/repos/{ASTRA_REPOSITORY}/releases/tags/{tag}"
     release = json.loads(download(base, 4 * 1024 * 1024, github_api=True))
-    if release.get("draft") or release.get("tag_name") != f"v{version}":
+    if release.get("draft") or release.get("tag_name") != tag:
         raise ValueError("Astra release is not a published exact tag")
     name = f"astra-v{version}-{target}.tar.gz"
-    assets = [a for a in release.get("assets", []) if a.get("name") == name]
-    if len(assets) != 1 or not re.fullmatch(r"sha256:[0-9a-f]{64}", assets[0].get("digest") or ""):
-        raise ValueError("Astra asset missing or GitHub SHA256 digest unavailable")
-    asset = assets[0]
-    url = f"https://github.com/{ASTRA_REPOSITORY}/releases/download/v{version}/{name}"
-    if asset.get("browser_download_url") != url or asset.get("state") != "uploaded":
-        raise ValueError("unexpected Astra release asset origin/state")
-    data = download(url, MAX_ARCHIVE, redirects=True)
-    if len(data) != asset.get("size") or "sha256:" + digest(data) != asset["digest"]:
-        raise ValueError("Astra release asset size or digest mismatch")
+    asset, data = fetch_release_asset(release, ASTRA_REPOSITORY, tag, name, MAX_ARCHIVE)
     members = archive_members(data, ("astra", "astra-edge", "LICENSE"))
     destination.mkdir()
     for name, content in members.items():
@@ -534,13 +555,84 @@ def source_metadata(manifest):
             canonical(validate_provenance(platform["astra_source"], version)))
 
 
+def read_moi_archive(data, version, target, *, allow_appledouble=False):
+    sidecars = ("._moi-cli", "._BUILD.txt") if allow_appledouble else ()
+    members = archive_members(data, ("moi-cli", "BUILD.txt"), appledouble=sidecars)
+    build = re.fullmatch(r"version=([^\n]+)\nsource_sha=([^\n]+)\nplatform=([^\n]+)\n",
+                         members["BUILD.txt"].decode("ascii"))
+    if build is None or build[1] != version or build[3] != target:
+        raise ValueError(f"moi-cli-{version}-{target}: BUILD.txt version or platform mismatch")
+    return members["moi-cli"], require_sha(build[2])
+
+
+def moi_archive_names(version):
+    return {target: f"moi-cli-{version}-{target}.tar.gz" for target in TARGETS}
+
+
+def parse_moi_checksums(checksum_data, names, targets):
+    checksums = {}
+    for line in checksum_data.decode("ascii").splitlines():
+        match = re.fullmatch(r"([0-9a-f]{64}) [ *](?:\./)?([^/]+)", line)
+        if match is None or match[2] not in names.values() or match[2] in checksums:
+            raise ValueError("invalid or duplicate moi-cli SHA256SUMS entry")
+        checksums[match[2]] = match[1]
+    if not all(names[target] in checksums for target in targets):
+        raise ValueError("moi-cli SHA256SUMS missing a selected platform")
+    return checksums
+
+
+def verify_moi_packages(root, version, source_sha):
+    names = moi_archive_names(version)
+    if {path.name for path in root.glob("*.tar.gz")} != set(names.values()):
+        raise ValueError("expected one moi-cli archive for each release platform")
+    checksums = parse_moi_checksums(regular_bytes(root / "SHA256SUMS", 65536), names, TARGETS)
+    for target, name in names.items():
+        data = regular_bytes(root / name)
+        if digest(data) != checksums[name]:
+            raise ValueError(f"{name}: archive and SHA256SUMS digest disagree")
+        _, sha = read_moi_archive(data, version, target)
+        if sha != source_sha:
+            raise ValueError(f"{name}: BUILD.txt source SHA mismatch")
+
+
+def fetch_moi_release(version, targets, destination):
+    """Verify the selected platform set before making it available to native probes."""
+    tag = f"v{require_version(version)}"
+    url = f"https://api.github.com/repos/{MOI_CLI_REPOSITORY}/releases/tags/{tag}"
+    release = json.loads(download(url, 4 * 1024 * 1024, github_api=True))
+    if release.get("tag_name") != tag or release.get("draft") is not False or release.get("prerelease") is not False:
+        raise ValueError("moi-cli release must be a published stable exact tag")
+    names = moi_archive_names(version)
+    if not targets or not set(targets).issubset(names) or len(set(targets)) != len(targets):
+        raise ValueError("invalid moi-cli release platform selection")
+    _, checksum_data = fetch_release_asset(release, MOI_CLI_REPOSITORY, tag, "SHA256SUMS", 65536)
+    checksums = parse_moi_checksums(checksum_data, names, targets)
+
+    source_sha = None
+    binary_digests = {}
+    for target in targets:
+        name = names[target]
+        asset, data = fetch_release_asset(release, MOI_CLI_REPOSITORY, tag, name, MAX_ARCHIVE)
+        if asset["digest"] != "sha256:" + checksums[name]:
+            raise ValueError(f"{name}: release asset and SHA256SUMS digest disagree")
+        binary, sha = read_moi_archive(data, version, target, allow_appledouble=True)
+        if source_sha is not None and sha != source_sha:
+            raise ValueError("moi-cli Release platforms disagree on the Matrixflow source SHA")
+        source_sha = sha
+        target_dir = destination / target
+        target_dir.mkdir(parents=True)
+        (target_dir / "moi-cli").write_bytes(binary)
+        binary_digests[target] = digest(binary)
+    return version, source_sha, binary_digests
+
+
 def resolve_moi(env, targets):
     """Pin the binary version and its original source, not the publisher revision."""
-    if env.get("MOI_MODE", "source") == "source":
+    if env.get("MOI_MODE", DEFAULT_MOI_MODE) == "source":
         return (require_version(env["MOI_VERSION"]),
                 resolve_commit(env.get("MOI_SOURCE_REF", "dev"), MOI_REPOSITORY, "MOI"))
     if env.get("MOI_MODE") != "reuse":
-        raise ValueError("moi_mode must be source or reuse")
+        raise ValueError("resolve_moi expects source or reuse; GitHub Release requires artifact verification")
     manifest, _ = load_published_manifest(env["MOI_REF"], env["MOI_MANIFEST_SHA256"])
     if not set(targets).issubset(manifest["platforms"]):
         raise ValueError("moi reuse bundle does not contain all selected platforms")
@@ -731,7 +823,7 @@ def assemble(root, bundle_version, moi_version, astra_version, source_sha, compa
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("validate-inputs", "resolve-source", "verify-moi-source", "fetch-release", "build-source", "prepare", "assemble"))
+    parser.add_argument("command", choices=("verify-moi-packages", "validate-inputs", "resolve-source", "verify-moi-source", "fetch-release", "build-source", "prepare", "assemble"))
     parser.add_argument("--moi", type=Path)
     parser.add_argument("--moi-root", type=Path)
     parser.add_argument("--root", type=Path)
@@ -739,6 +831,11 @@ def main():
     parser.add_argument("--astra-root", type=Path)
     parser.add_argument("--astra-release-root", type=Path)
     args = parser.parse_args()
+    if args.command == "verify-moi-packages":
+        if args.root is None:
+            parser.error("--root is required for verifying release archives")
+        verify_moi_packages(args.root, os.environ["CLI_VERSION"], require_sha(os.environ["SOURCE_SHA"]))
+        return
     if args.command == "validate-inputs":
         try:
             validate_inputs(os.environ)
@@ -753,6 +850,7 @@ def main():
         print("MOI checkout matches the pinned source commit.")
         return
     moi_version = os.environ.get("MOI_VERSION", "")
+    moi_mode = os.environ.get("MOI_MODE", DEFAULT_MOI_MODE)
     mode = require_source_mode(os.environ["ASTRA_MODE"])
     astra_version = os.environ.get("ASTRA_VERSION", "")
     if mode != "reuse" or args.command not in ("validate-inputs", "resolve-source"):
@@ -764,7 +862,14 @@ def main():
     astra_sha = os.environ.get("ASTRA_SOURCE_SHA")
     if args.command == "resolve-source":
         targets = selected_targets(os.environ.get("RELEASE_PLATFORMS", "all"))
-        moi_version, source_sha = resolve_moi(os.environ, targets)
+        binary_digests = {}
+        if moi_mode == "release":
+            if args.output is None:
+                parser.error("--output is required for a moi-cli GitHub Release")
+            moi_version, source_sha, binary_digests = fetch_moi_release(
+                os.environ["MOI_RELEASE_VERSION"], targets, args.output)
+        else:
+            moi_version, source_sha = resolve_moi(os.environ, targets)
         origin = mode
         if mode == "reuse":
             manifest, _ = load_published_manifest(os.environ["ASTRA_REF"], os.environ["MANIFEST_SHA256"])
@@ -776,14 +881,15 @@ def main():
             sha = platform["astra_source"].get("commit_sha", "")
         else:
             sha = resolve_source(os.environ["ASTRA_REF"], astra_version, targets) if mode == "source" else ""
-        matrix = {"include": [{"target": target, "runner": RUNNERS[target]} for target in targets]}
+        matrix = {"include": [{"target": target, "runner": RUNNERS[target],
+                               "moi_cli_sha256": binary_digests.get(target, "")} for target in targets]}
         with open(os.environ["GITHUB_OUTPUT"], "a") as output:
             output.write(f"astra_sha={sha}\nastra_version={astra_version}\norigin_mode={origin}\n")
             output.write(f"moi_version={moi_version}\nmoi_source_sha={source_sha}\n")
             output.write("matrix=" + json.dumps(matrix, separators=(",", ":")) + "\n")
             output.write("targets=" + " ".join(targets) + "\n")
         print("Astra:", mode, astra_version, sha)
-        print("MOI:", os.environ.get("MOI_MODE", "source"), moi_version, source_sha)
+        print("MOI:", moi_mode, moi_version, source_sha)
     elif args.command == "fetch-release":
         if mode != "release":
             raise ValueError("fetch-release requires release mode")
@@ -794,17 +900,25 @@ def main():
             raise ValueError("build-source requires source mode")
         build_source(args.astra_root.resolve(), astra_version, astra_sha)
     elif args.command == "prepare":
-        if os.environ.get("MOI_MODE", "source") == "source":
+        moi = args.moi.absolute()
+        if moi_mode == "source":
             if args.moi_root is None:
                 parser.error("--moi-root is required for source builds")
             verify_checkout(args.moi_root.resolve(), source_sha, "MOI")
+        elif moi_mode == "release":
+            expected = require_manifest_sha(os.environ.get("MOI_RELEASE_BINARY_SHA256", ""))
+            if digest(regular_bytes(moi)) != expected:
+                raise ValueError("moi-cli Release binary differs from the verified source artifact")
+            moi.chmod(0o755)
+        elif moi_mode != "reuse":
+            raise ValueError("unsupported moi_mode")
         if ((mode == "source") != (args.astra_root is not None)
                 or (mode == "release") != (args.astra_release_root is not None)):
             raise ValueError("provide the directory appropriate to the selected Astra mode")
         reused = load_published_manifest(os.environ["ASTRA_REF"], os.environ["MANIFEST_SHA256"])[0] if mode == "reuse" else None
         moi_reused = (load_published_manifest(os.environ["MOI_REF"], os.environ["MOI_MANIFEST_SHA256"])[0]
-                      if os.environ.get("MOI_MODE", "source") == "reuse" else None)
-        prepare(args.moi.resolve(), moi_version, astra_version, source_sha, args.output,
+                      if moi_mode == "reuse" else None)
+        prepare(moi, moi_version, astra_version, source_sha, args.output,
                 args.astra_root.resolve() if args.astra_root else None, astra_sha,
                 args.astra_release_root.resolve() if args.astra_release_root else None, reused, moi_reused)
     elif args.command == "assemble":

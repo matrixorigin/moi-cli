@@ -3,10 +3,16 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
-	sdk "github.com/matrixorigin/moi-go-sdk/v5"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
+	"time"
+
+	"github.com/matrixorigin/matrixflow/sdk/cli/commands"
+	sdk "github.com/matrixorigin/moi-go-sdk/v5"
 )
 
 func TestCheckCommandHelpSkipsGlobalOptionValues(t *testing.T) {
@@ -52,37 +58,105 @@ func TestJSONCommandErrorsPreserveProductContract(t *testing.T) {
 	}
 }
 
+func TestCommandErrorFromSuccessDecodeOmitsOAuthData(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("X-Request-ID", "request-oauth-cli")
+		_, _ = w.Write([]byte(`{"code":"OK","msg":"OK","details":{"reason":"CONTROLLED_DECODE_REASON"},"data":{"attempt_id":"oauth-attempt","authorization_url":"https://login.example/device?verification_uri=OAUTH-VERIFICATION-SECRET","user_code":"OAUTH-USER-CODE-SECRET","poll_after":"later"}}`))
+	}))
+	t.Cleanup(server.Close)
+	client, err := sdk.New(server.URL+"/newmoi", sdk.WithAPIKey("test-key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = client.Close() })
+	_, callErr := client.Agents("workspace-1").BeginPluginOAuth(t.Context(), "connection-1", 1)
+	if callErr == nil {
+		t.Fatal("strict OAuth DTO decode unexpectedly succeeded")
+	}
+	for _, outputJSON := range []bool{true, false} {
+		var output bytes.Buffer
+		writeCommandError(&output, callErr, outputJSON)
+		for _, sensitive := range []string{"OAUTH-USER-CODE-SECRET", "OAUTH-VERIFICATION-SECRET"} {
+			if bytes.Contains(output.Bytes(), []byte(sensitive)) {
+				t.Fatalf("CLI stderr (json=%v) contains successful OAuth response marker %q: %s", outputJSON, sensitive, output.Bytes())
+			}
+		}
+		if !bytes.Contains(output.Bytes(), []byte("request-oauth-cli")) {
+			t.Fatalf("CLI stderr (json=%v) lost the request ID: %s", outputJSON, output.Bytes())
+		}
+	}
+}
+
+func TestCommandErrorFromMalformedResponseOmitsUnverifiedData(t *testing.T) {
+	const (
+		userCodeMarker        = "OAUTH-USER-CODE-SECRET"
+		verificationURLMarker = "OAUTH-VERIFICATION-SECRET"
+	)
+	for _, scenario := range []struct {
+		name string
+		body string
+	}{
+		{
+			name: "client reserved business code",
+			body: `{"code":"ErrResponseInvalid","msg":"service response","details":{"reason":"owner","verification_url":"` + verificationURLMarker + `"},"data":{"user_code":"` + userCodeMarker + `"}}`,
+		},
+		{
+			name: "missing business message",
+			body: `{"code":"ErrConflict","details":{"reason":"owner","verification_url":"` + verificationURLMarker + `"},"data":{"user_code":"` + userCodeMarker + `"}}`,
+		},
+		{
+			name: "invalid JSON-RPC envelope",
+			body: `{"jsonrpc":"1.0","id":"request","error":{"code":-32005,"message":"denied","data":{"user_code":"` + userCodeMarker + `","verification_url":"` + verificationURLMarker + `"}}}`,
+		},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("X-Request-ID", "request-malformed-cli")
+				w.WriteHeader(http.StatusServiceUnavailable)
+				_, _ = w.Write([]byte(scenario.body))
+			}))
+			t.Cleanup(server.Close)
+			client, err := sdk.New(server.URL+"/newmoi", sdk.WithAPIKey("test-key"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = client.Close() })
+			_, callErr := client.Workspaces().List(t.Context())
+			var failure *sdk.Error
+			if !errors.As(callErr, &failure) || failure.Code != sdk.CodeErrResponseInvalid {
+				t.Fatalf("error = %#v, want ErrResponseInvalid", callErr)
+			}
+			if len(failure.Details) != 0 || len(failure.Data) != 0 {
+				t.Fatalf("malformed response retained unverified owner details/data: %#v", failure)
+			}
+			for _, outputJSON := range []bool{false, true} {
+				var output bytes.Buffer
+				writeCommandError(&output, callErr, outputJSON)
+				for _, sensitive := range []string{userCodeMarker, verificationURLMarker} {
+					if bytes.Contains(output.Bytes(), []byte(sensitive)) {
+						t.Fatalf("CLI stderr (json=%v) contains unverified response marker %q: %s", outputJSON, sensitive, output.Bytes())
+					}
+				}
+				if !bytes.Contains(output.Bytes(), []byte("request-malformed-cli")) {
+					t.Fatalf("CLI stderr (json=%v) lost the request ID: %s", outputJSON, output.Bytes())
+				}
+			}
+		})
+	}
+}
+
 func TestGlobalOptionTakesValueDoesNotIncludeRemovedRoleOverride(t *testing.T) {
 	if globalOptionTakesValue("-role-id") {
 		t.Fatal("removed -role-id must not be a global option")
 	}
 }
 
-func TestRuntimeChildConfigurationUsesInjectedEnvironment(t *testing.T) {
-	t.Setenv("MOI_RUNTIME_AUTHORIZATION", "Bearer task-proof")
-	t.Setenv("MOI_API_KEY", "task-api-key")
-	t.Setenv("MOI_ENDPOINT", "http://moi.example/newmoi")
-	t.Setenv("MOI_WORKSPACE_ID", "workspace-1")
-
-	cfg, proof, err := runtimeChildConfiguration()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cfg == nil || proof != "Bearer task-proof" || cfg.APIKey != "task-api-key" ||
-		cfg.Endpoint != "http://moi.example/newmoi" || cfg.WorkspaceID != "workspace-1" {
-		t.Fatalf("runtime child configuration = %#v, proof %q", cfg, proof)
-	}
-}
-
-func TestRuntimeChildConfigurationRejectsIncompleteEnvironment(t *testing.T) {
-	t.Setenv("MOI_RUNTIME_AUTHORIZATION", "Bearer task-proof")
-	t.Setenv("MOI_API_KEY", "")
-	t.Setenv("MOI_ENDPOINT", "http://moi.example/newmoi")
-	t.Setenv("MOI_WORKSPACE_ID", "workspace-1")
-
-	cfg, proof, err := runtimeChildConfiguration()
-	if cfg != nil || proof != "" || err == nil {
-		t.Fatalf("runtimeChildConfiguration() = %#v, %q, %v", cfg, proof, err)
+func TestSandboxPATCommandRejectsIncompleteConnection(t *testing.T) {
+	err := executeSandboxPATCommand(commands.SandboxConnection{APIKey: "test-pat"}, defaultEndpoint, false, "", "auto", "workspace-1", false, false, "workspace", []string{"list"}, time.Second)
+	if !sdk.IsCode(err, "CLI_SANDBOX_PAT_INVALID") {
+		t.Fatalf("sandbox command error = %v", err)
 	}
 }
 

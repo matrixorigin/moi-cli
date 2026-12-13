@@ -111,15 +111,21 @@ func LoadConfig() (*Config, error) {
 	return &cfg, nil
 }
 
-// RuntimeConfig reads the connection injected into a conversation command.
-// Saved interactive credentials and role selections do not participate.
-func RuntimeConfig() (*Config, bool) {
-	if _, present := os.LookupEnv("MOI_RUNTIME_AUTHORIZATION"); !present {
-		return nil, false
-	}
-	return &Config{
-		Endpoint: os.Getenv("MOI_ENDPOINT"), APIKey: os.Getenv("MOI_API_KEY"), WorkspaceID: os.Getenv("MOI_WORKSPACE_ID"),
-	}, true
+// SandboxConnection is the Product connection supplied to a sandbox command.
+type SandboxConnection struct {
+	Endpoint    string
+	APIKey      string
+	WorkspaceID string
+}
+
+// SandboxProductConnection recognizes the complete injected environment.
+// Partial settings, such as an incidental PAT, leave local login selection alone.
+func SandboxProductConnection() (SandboxConnection, bool) {
+	endpoint, hasEndpoint := os.LookupEnv("MOI_ENDPOINT")
+	apiKey, hasAPIKey := os.LookupEnv("MOI_API_KEY")
+	workspaceID, hasWorkspaceID := os.LookupEnv("MOI_WORKSPACE_ID")
+	return SandboxConnection{Endpoint: endpoint, APIKey: apiKey, WorkspaceID: workspaceID},
+		hasEndpoint && hasAPIKey && hasWorkspaceID
 }
 
 // SaveConfig writes the config to the default config file.

@@ -9,7 +9,9 @@
 
 ## 文件从运行时到用户
 
-Agent 活动沙箱内通过 `file upload --file PATH --publish-artifact` 发布；本机用户 CLI 不伪造 task runtime 身份。返回 file_id、artifact_id、size、md5/sha256；task artifact 的 file_id 应与实际文件相同。
+Agent 执行 `moi-cli -o file upload --file PATH`，再把返回的 `file_id` 交给内置工具
+`attach_catalog_file`。上传返回文件 ID、大小和 MD5。挂载返回成果 ID。核对成果的文件 ID
+与上传返回值一致。
 
 用户侧可用：
 
@@ -18,13 +20,14 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" catalog list-workspace-
 moi-cli -o -no-interactive -workspace-id "$workspace_id" catalog download-workspace-file --file-id "$file_id" --output "$output_path"
 ```
 
-名称只用于筛选，按真实 file_id 选 placement，检查 source_task_id 与原 task 一致。下载后核对字节数、服务端 MD5/SHA256、正文及原始数据；placement 的数字 id 不是 file_id。仅创建沙箱文件、仅返回路径或链接，都不证明正式成果可下载。
+用名称筛选，再按真实 `file_id` 选 placement。在成果记录上核对 `task_id`。下载后核对
+字节数、服务端提供的摘要、正文及原始数据。
 
 需要多轮时显式保存已确认事实和资源 ID。当前 Team 自动历史继承有失败记录，见[Team](configure-agent-team-ingress.md)；续轮不能默认完整记住前文，也不能把显式带入前文的成功当成自动记忆通过。
 
 ## 桌面 workspace file 生命周期
 
-桌面文件与任务内 `publish-artifact` 是不同来源，不能混用验收。对本次明确授权的隔离文件，可用
+桌面上传和对话成果挂载分别验收。对本次明确授权的隔离文件，可用
 `agent upload-workspace-file` 上传，再用 `catalog download-workspace-file` 下载并比较 MD5/SHA256；
 未挂载时先查 `file list`，挂载到指定隔离 Volume 后用 `catalog create-file` 建立 placement。
 2026-11-15 的 115 字节样例已验证上传/下载摘要一致、placement 0→1、删除后下载404、placement=0、

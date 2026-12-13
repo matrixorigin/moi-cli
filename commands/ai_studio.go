@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strconv"
 
 	sdk "github.com/matrixorigin/moi-go-sdk/v5"
 )
@@ -26,6 +27,14 @@ func ExecuteAIStudioCommand(ctx *Context, args []string) error {
 		return runAIStudioServiceSlotLogs(ctx, args[1:])
 	case "put-service-slot":
 		return runAIStudioPutServiceSlot(ctx, args[1:])
+	case "sandbox-specifications":
+		return runAIStudioSandboxSpecifications(ctx, args[1:])
+	case "create-sandbox-specification":
+		return runAIStudioCreateSandboxSpecification(ctx, args[1:])
+	case "update-sandbox-specification":
+		return runAIStudioUpdateSandboxSpecification(ctx, args[1:])
+	case "set-sandbox-specification-enabled":
+		return runAIStudioSetSandboxSpecificationEnabled(ctx, args[1:])
 	default:
 		return fmt.Errorf("unknown ai-studio subcommand: %s", args[0])
 	}
@@ -36,9 +45,13 @@ func ShowAIStudioHelp(_ []string) {
 chat-model-policy
 service-slots, service-slot-candidates, service-slot-logs
 put-service-slot --slot-id <id> --json-file <request.json>
+sandbox-specifications
+create-sandbox-specification --json-file <request.json>
+update-sandbox-specification --spec-id <id> --json-file <request.json>
+set-sandbox-specification-enabled --spec-id <id> --enabled <true|false>
 
-These are account-level routes and never add a workspace header.
-Service-slot administration requires the server's Genesis administrator admission.`)
+AI Studio commands use account-level routes.
+Service-slot and sandbox specification administration require Genesis administrator privileges.`)
 }
 
 func runAIStudioChatModelPolicy(ctx *Context, args []string) error {
@@ -122,6 +135,75 @@ func runAIStudioPutServiceSlot(ctx *Context, args []string) error {
 		return fmt.Errorf("parse --json: %w", err)
 	}
 	result, err := ctx.Client.AIStudio().PutServiceSlot(context.Background(), *slotID, &request)
+	if err != nil {
+		return err
+	}
+	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
+}
+
+func runAIStudioSandboxSpecifications(ctx *Context, args []string) error {
+	fs := flag.NewFlagSet("ai-studio sandbox-specifications", flag.ContinueOnError)
+	setSDKCommandUsage(fs)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	result, err := ctx.Client.AIStudio().SandboxSpecifications(context.Background())
+	if err != nil {
+		return err
+	}
+	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
+}
+
+func runAIStudioCreateSandboxSpecification(ctx *Context, args []string) error {
+	fs := flag.NewFlagSet("ai-studio create-sandbox-specification", flag.ContinueOnError)
+	input := fs.String("json-file", "", "Sandbox specification request JSON file (use - for stdin)")
+	setSDKCommandUsage(fs)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	request, err := loadJSONFile[sdk.SandboxCatalogSpec](*input)
+	if err != nil {
+		return fmt.Errorf("read --json-file: %w", err)
+	}
+	result, err := ctx.Client.AIStudio().CreateSandboxSpecification(context.Background(), &request)
+	if err != nil {
+		return err
+	}
+	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
+}
+
+func runAIStudioUpdateSandboxSpecification(ctx *Context, args []string) error {
+	fs := flag.NewFlagSet("ai-studio update-sandbox-specification", flag.ContinueOnError)
+	specID := fs.String("spec-id", "", "Sandbox specification ID (must match the request body)")
+	input := fs.String("json-file", "", "Sandbox specification request JSON file (use - for stdin)")
+	setSDKCommandUsage(fs)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	request, err := loadJSONFile[sdk.SandboxCatalogSpec](*input)
+	if err != nil {
+		return fmt.Errorf("read --json-file: %w", err)
+	}
+	result, err := ctx.Client.AIStudio().UpdateSandboxSpecification(context.Background(), *specID, &request)
+	if err != nil {
+		return err
+	}
+	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
+}
+
+func runAIStudioSetSandboxSpecificationEnabled(ctx *Context, args []string) error {
+	fs := flag.NewFlagSet("ai-studio set-sandbox-specification-enabled", flag.ContinueOnError)
+	specID := fs.String("spec-id", "", "Sandbox specification ID")
+	enabledValue := fs.String("enabled", "", "Required: true to enable or false to disable")
+	setSDKCommandUsage(fs)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	enabled, err := strconv.ParseBool(*enabledValue)
+	if err != nil {
+		return fmt.Errorf("--enabled must be true or false")
+	}
+	result, err := ctx.Client.AIStudio().SetSandboxSpecificationEnabled(context.Background(), *specID, enabled)
 	if err != nil {
 		return err
 	}

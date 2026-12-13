@@ -6,7 +6,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"strings"
 
 	sdk "github.com/matrixorigin/moi-go-sdk/v5"
 )
@@ -50,18 +49,10 @@ func runRuntimeGatewayServiceCheckEdgeToken(ctx *Context, args []string) error {
 	fs := flag.NewFlagSet("runtime-gateway check-edge-token", flag.ExitOnError)
 	setSDKCommandUsage(fs)
 	token := fs.String("token", "", "token")
-	grantFile := fs.String("runtime-token-file", "", "Runtime grant file")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	client, err := runtimeGatewayCLIClient(ctx, *grantFile)
-	if err != nil {
-		return err
-	}
-	if client != ctx.Client {
-		defer client.Close()
-	}
-	result, err := client.RuntimeGateway().CheckEdgeToken(context.Background(), *token)
+	result, err := ctx.Client.RuntimeGateway().CheckEdgeToken(context.Background(), *token)
 	if err != nil {
 		return err
 	}
@@ -72,18 +63,10 @@ func runRuntimeGatewayServiceRenewEdgeToken(ctx *Context, args []string) error {
 	fs := flag.NewFlagSet("runtime-gateway renew-edge-token", flag.ExitOnError)
 	setSDKCommandUsage(fs)
 	token := fs.String("token", "", "token")
-	grantFile := fs.String("runtime-token-file", "", "Runtime grant file")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	client, err := runtimeGatewayCLIClient(ctx, *grantFile)
-	if err != nil {
-		return err
-	}
-	if client != ctx.Client {
-		defer client.Close()
-	}
-	result, err := client.RuntimeGateway().RenewEdgeToken(context.Background(), *token)
+	result, err := ctx.Client.RuntimeGateway().RenewEdgeToken(context.Background(), *token)
 	if err != nil {
 		return err
 	}
@@ -95,7 +78,7 @@ func runRuntimeGatewayServiceMCP(ctx *Context, args []string) error {
 	setSDKCommandUsage(fs)
 	bodyJSON := fs.String("json", "", "Request JSON")
 	bodyFile := fs.String("json-file", "", "Request JSON file")
-	grantFile := fs.String("runtime-token-file", "", "Runtime grant file")
+	workspaceID := fs.String("workspace-id", "", "Product workspace ID")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -107,14 +90,11 @@ func runRuntimeGatewayServiceMCP(ctx *Context, args []string) error {
 	if err := json.Unmarshal(rawBody, &request); err != nil {
 		return fmt.Errorf("parse --json: %w", err)
 	}
-	client, err := runtimeGatewayCLIClient(ctx, *grantFile)
+	workspace, err := resolveWorkspaceID(ctx, *workspaceID)
 	if err != nil {
 		return err
 	}
-	if client != ctx.Client {
-		defer client.Close()
-	}
-	result, err := client.RuntimeGateway().MCP(context.Background(), &request)
+	result, err := ctx.Client.RuntimeGateway().ForWorkspace(workspace).MCP(context.Background(), &request)
 	if err != nil {
 		return err
 	}
@@ -131,7 +111,7 @@ func runRuntimeGatewayServiceResolveModel(ctx *Context, args []string) error {
 	setSDKCommandUsage(fs)
 	bodyJSON := fs.String("json", "", "Request JSON")
 	bodyFile := fs.String("json-file", "", "Request JSON file")
-	grantFile := fs.String("runtime-token-file", "", "Runtime grant file")
+	workspaceID := fs.String("workspace-id", "", "Product workspace ID")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -143,14 +123,11 @@ func runRuntimeGatewayServiceResolveModel(ctx *Context, args []string) error {
 	if err := json.Unmarshal(rawBody, &request); err != nil {
 		return fmt.Errorf("parse --json: %w", err)
 	}
-	client, err := runtimeGatewayCLIClient(ctx, *grantFile)
+	workspace, err := resolveWorkspaceID(ctx, *workspaceID)
 	if err != nil {
 		return err
 	}
-	if client != ctx.Client {
-		defer client.Close()
-	}
-	result, err := client.RuntimeGateway().ResolveModel(context.Background(), &request)
+	result, err := ctx.Client.RuntimeGateway().ForWorkspace(workspace).ResolveModel(context.Background(), &request)
 	if err != nil {
 		return err
 	}
@@ -162,7 +139,7 @@ func runRuntimeGatewayServiceAuthorizeExecutor(ctx *Context, args []string) erro
 	setSDKCommandUsage(fs)
 	bodyJSON := fs.String("json", "", "Request JSON")
 	bodyFile := fs.String("json-file", "", "Request JSON file")
-	grantFile := fs.String("runtime-token-file", "", "Runtime grant file")
+	workspaceID := fs.String("workspace-id", "", "Product workspace ID")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -174,14 +151,11 @@ func runRuntimeGatewayServiceAuthorizeExecutor(ctx *Context, args []string) erro
 	if err := json.Unmarshal(rawBody, &request); err != nil {
 		return fmt.Errorf("parse --json: %w", err)
 	}
-	client, err := runtimeGatewayCLIClient(ctx, *grantFile)
+	workspace, err := resolveWorkspaceID(ctx, *workspaceID)
 	if err != nil {
 		return err
 	}
-	if client != ctx.Client {
-		defer client.Close()
-	}
-	return client.RuntimeGateway().AuthorizeExecutor(context.Background(), &request)
+	return ctx.Client.RuntimeGateway().ForWorkspace(workspace).AuthorizeExecutor(context.Background(), &request)
 }
 
 func runRuntimeGatewayServiceApplyComputeBindingEvent(ctx *Context, args []string) error {
@@ -189,7 +163,6 @@ func runRuntimeGatewayServiceApplyComputeBindingEvent(ctx *Context, args []strin
 	setSDKCommandUsage(fs)
 	bodyJSON := fs.String("json", "", "Request JSON")
 	bodyFile := fs.String("json-file", "", "Request JSON file")
-	grantFile := fs.String("runtime-token-file", "", "Runtime grant file")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -201,14 +174,7 @@ func runRuntimeGatewayServiceApplyComputeBindingEvent(ctx *Context, args []strin
 	if err := json.Unmarshal(rawBody, &request); err != nil {
 		return fmt.Errorf("parse --json: %w", err)
 	}
-	client, err := runtimeGatewayCLIClient(ctx, *grantFile)
-	if err != nil {
-		return err
-	}
-	if client != ctx.Client {
-		defer client.Close()
-	}
-	result, err := client.RuntimeGateway().ApplyComputeBindingEvent(context.Background(), &request)
+	result, err := ctx.Client.RuntimeGateway().ApplyComputeBindingEvent(context.Background(), &request)
 	if err != nil {
 		return err
 	}
@@ -221,7 +187,7 @@ func runRuntimeGatewayServiceInvokeModel(ctx *Context, args []string) error {
 	bodyJSON := fs.String("json", "", "Request JSON")
 	bodyFile := fs.String("json-file", "", "Request JSON file")
 	output := fs.String("output", "", "Output file, or stdout")
-	grantFile := fs.String("runtime-token-file", "", "Runtime grant file")
+	workspaceID := fs.String("workspace-id", "", "Product workspace ID")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -233,28 +199,14 @@ func runRuntimeGatewayServiceInvokeModel(ctx *Context, args []string) error {
 	if err := json.Unmarshal(rawBody, &request); err != nil {
 		return fmt.Errorf("parse --json: %w", err)
 	}
-	client, err := runtimeGatewayCLIClient(ctx, *grantFile)
+	workspace, err := resolveWorkspaceID(ctx, *workspaceID)
 	if err != nil {
 		return err
 	}
-	if client != ctx.Client {
-		defer client.Close()
-	}
-	result, err := client.RuntimeGateway().InvokeModel(context.Background(), &request)
+	result, err := ctx.Client.RuntimeGateway().ForWorkspace(workspace).InvokeModel(context.Background(), &request)
 	if err != nil {
 		return err
 	}
 	defer result.Body.Close()
 	return writeStream(result.Body, *output)
-}
-
-func runtimeGatewayCLIClient(ctx *Context, grantFile string) (*sdk.Client, error) {
-	if grantFile == "" {
-		return ctx.Client, nil
-	}
-	raw, err := os.ReadFile(grantFile)
-	if err != nil {
-		return nil, err
-	}
-	return sdk.New(ctx.Endpoint, sdk.WithToken(strings.TrimSpace(string(raw))))
 }

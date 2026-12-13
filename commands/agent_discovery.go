@@ -60,11 +60,11 @@ func runAgentServiceList(ctx *Context, args []string) error {
 	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
 }
 
-func runAgentServiceExecutorHealth(ctx *Context, args []string) error {
-	fs := flag.NewFlagSet("agent executor-health", flag.ContinueOnError)
+func runAgentExecutorHealth(ctx *Context, command, method string, args []string) error {
+	fs := flag.NewFlagSet("agent "+command, flag.ContinueOnError)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
 	fs.Usage = func() {
-		fmt.Fprint(os.Stderr, "Usage: moi-cli agent executor-health [options]\n\nProduct SDK: AgentService.ExecutorHealth\n\nOptions:\n")
+		fmt.Fprintf(os.Stderr, "Usage: moi-cli agent %s [options]\n\nProduct SDK: AgentService.%s\n\nOptions:\n", command, method)
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -77,7 +77,16 @@ func runAgentServiceExecutorHealth(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	result, err := ctx.Client.Agents(wid).ExecutorHealth(context.Background())
+	service := ctx.Client.Agents(wid)
+	var result *sdk.ExecutorHealthResponse
+	switch command {
+	case "executor-health":
+		result, err = service.ExecutorHealth(context.Background())
+	case "automation-sandbox-health":
+		result, err = service.AutomationSandboxHealth(context.Background())
+	default:
+		return fmt.Errorf("unknown agent health command: %s", command)
+	}
 	if err != nil {
 		return err
 	}

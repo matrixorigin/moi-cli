@@ -29,9 +29,10 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--json-file`: Typed request JSON file
 - `--output`: Write the complete result to a new local file
 - `--from`: Saved inventory, evidence result or previous source page (repeatable for citations)
-- `--indices`: Evidence indices for citation or batch reads; citations may pair each --from with its own selection
+- `--index`: Zero-based index in the preceding --from file. Repeat for citation or --local-read registration.
 - `--request-id`: Stable ID for replay of this exact request
-- `--quote`: Exact inspected text identifying one canonical passage; pair each --from with one --quote
+- `--knowledge-base-id`: Knowledge base ID; repeat to select multiple knowledge bases
+- `--quote`: Exact text from one inspected passage in the preceding --from file; repeat --quote or --from/--quote. Register multiple passages with read-evidence --local-read.
 
 ## semantic-model create
 
@@ -115,7 +116,8 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--json-file`: Typed request JSON file
 - `--output`: Write the complete result to a new local file
 - `--request-id`: Stable ID for replay of this exact request
-- `--keywords`: Repeatable comma-separated schema keywords
+- `--knowledge-base-id`: Knowledge base ID; repeat to select multiple knowledge bases
+- `--keyword`: One schema keyword or phrase. Repeat --keyword for more phrases.
 
 ## semantic-model export
 
@@ -128,18 +130,17 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--json-file`: Typed request JSON file
 - `--output`: Write the complete result to a new local file
 - `--request-id`: Stable ID for replay of this exact request
-- `--query`: File name or inventory query
+- `--knowledge-base-id`: Knowledge base ID; repeat to select multiple knowledge bases
+- `--query`: Non-blank filename fragment (required here or as query in typed JSON)
 
 ## semantic-model get
 
 - `--model-id`: modelID
 - `--workspace-id`: Workspace ID (default: from config)
 
-## semantic-model get-drawing-provenance
+## semantic-model get-embedding-settings
 
-- `--knowledge-base-id`: knowledge_base_id
-- `--page-number`: optional page number; 0 returns every page
-- `--source-file-id`: catalog source file id
+- `--model-id`: modelID
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## semantic-model get-source-document
@@ -184,10 +185,10 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--json`: Typed request JSON
 - `--json-file`: Typed request JSON file
 - `--output`: Write the complete result to a new local file
-- `--from`: Saved inventory, evidence result or previous source page (repeatable for citations)
-- `--index`: Zero-based evidence index for a read
 - `--request-id`: Stable ID for replay of this exact request
-- `--cursor`: Exact continuation cursor from this source's previous page
+- `--knowledge-base-id`: Knowledge base ID; repeat to select multiple knowledge bases
+- `--source-name`: Resolve exactly one selected source by filename query for the first page
+- `--next-from`: Continue from a saved source page JSON
 - `--page-size`: Enabled text passages per page (default 20, maximum 100)
 
 ## semantic-model list-referencing-agents
@@ -254,6 +255,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--json-file`: Typed request JSON file
 - `--output`: Write the complete result to a new local file
 - `--request-id`: Stable ID for replay of this exact request
+- `--knowledge-base-id`: Knowledge base ID; repeat to select multiple knowledge bases
 
 ## semantic-model read-document
 
@@ -261,8 +263,9 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--json-file`: Typed request JSON file
 - `--output`: Write the complete result to a new local file
 - `--from`: Saved inventory, evidence result or previous source page (repeatable for citations)
-- `--index`: Zero-based evidence index for a read
+- `--index`: Zero-based index in the preceding --from file. Repeat for citation or --local-read registration.
 - `--request-id`: Stable ID for replay of this exact request
+- `--knowledge-base-id`: Knowledge base ID; repeat to select multiple knowledge bases
 
 ## semantic-model read-evidence
 
@@ -270,11 +273,11 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--json-file`: Typed request JSON file
 - `--output`: Write the complete result to a new local file
 - `--from`: Saved inventory, evidence result or previous source page (repeatable for citations)
-- `--indices`: Evidence indices for citation or batch reads; citations may pair each --from with its own selection
-- `--index`: Zero-based evidence index for a read
+- `--index`: Zero-based index in the preceding --from file. Repeat for citation or --local-read registration.
 - `--request-id`: Stable ID for replay of this exact request
-- `--local-read`: Register a complete locally inspected passage; verify its digest against this task's evidence
-- `--quote`: Exact inspected text identifying one canonical passage; pair each --from with one --quote
+- `--knowledge-base-id`: Knowledge base ID; repeat to select multiple knowledge bases
+- `--local-read`: Register a complete locally inspected passage; verify its digest against stored retrieval evidence
+- `--quote`: Exact text from one inspected passage in the preceding --from file; repeat --quote or --from/--quote. Register multiple passages with read-evidence --local-read.
 
 ## semantic-model read-source
 
@@ -282,8 +285,9 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--json-file`: Typed request JSON file
 - `--output`: Write the complete result to a new local file
 - `--from`: Saved inventory, evidence result or previous source page (repeatable for citations)
-- `--index`: Zero-based evidence index for a read
+- `--index`: Zero-based index in the preceding --from file. Repeat for citation or --local-read registration.
 - `--request-id`: Stable ID for replay of this exact request
+- `--knowledge-base-id`: Knowledge base ID; repeat to select multiple knowledge bases
 - `--source-name`: Resolve exactly one selected source by filename query
 - `--page-size`: Enabled text passages per page (default 100, maximum 100)
 
@@ -307,10 +311,12 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--json-file`: Typed request JSON file
 - `--output`: Write the complete result to a new local file
 - `--from`: Saved inventory, evidence result or previous source page (repeatable for citations)
-- `--index`: Zero-based evidence index for a read
+- `--index`: Zero-based index in the preceding --from file. Repeat for citation or --local-read registration.
 - `--request-id`: Stable ID for replay of this exact request
+- `--knowledge-base-id`: Knowledge base ID; repeat to select multiple knowledge bases
+- `--source-name`: Resolve exactly one selected source by filename query
 - `--fulltext-only`: Use full-text index matching without embedding or vector candidates
-- `--keywords`: Repeatable comma-separated retrieval keywords
+- `--keyword`: One retrieval phrase. Repeat --keyword for more phrases.
 - `--max-hits`: Candidate limit per query, retrieval route and index group (default 8); merged results and neighboring passages may exceed it
 
 ## semantic-model search-document
@@ -319,20 +325,10 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--json-file`: Typed request JSON file
 - `--output`: Write the complete result to a new local file
 - `--from`: Saved inventory, evidence result or previous source page (repeatable for citations)
-- `--index`: Zero-based evidence index for a read
+- `--index`: Zero-based index in the preceding --from file. Repeat for citation or --local-read registration.
 - `--request-id`: Stable ID for replay of this exact request
+- `--knowledge-base-id`: Knowledge base ID; repeat to select multiple knowledge bases
 - `--query`: Text to find within parsed Markdown
-
-## semantic-model search-drawings
-
-- `--json`: JSON DrawingSearchRequest (overrides individual flags when set)
-- `--json-file`: JSON file for DrawingSearchRequest
-- `--knowledge-base-id`: knowledge_base_id
-- `--query`: text query
-- `--query-image`: local query image path
-- `--query-image-filename`: filename sent with the query image (default: local path base)
-- `--top-k`: top_k
-- `--workspace-id`: Workspace ID (default: from config)
 
 ## semantic-model search-images
 
@@ -340,7 +336,15 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--json-file`: Typed request JSON file
 - `--output`: Write the complete result to a new local file
 - `--request-id`: Stable ID for replay of this exact request
+- `--knowledge-base-id`: Knowledge base ID; repeat to select multiple knowledge bases
 - `--query`: Description of visual evidence
+
+## semantic-model submit-embedding-update
+
+- `--json`: Update request with request_id and text or image settings
+- `--json-file`: Update request JSON file
+- `--model-id`: modelID
+- `--workspace-id`: Workspace ID (default: from config)
 
 ## semantic-model update
 

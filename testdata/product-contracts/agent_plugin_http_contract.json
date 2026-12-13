@@ -155,7 +155,7 @@
     "method": "GET",
     "path": "/newmoi/workspaces/workspace-1/plugin-connections/connection%20%2F1/authorization",
     "connection_id": "connection /1",
-    "response": {"code": 0, "data": {"workspace_id": "workspace-1", "connection_id": "connection /1", "external_subject": "external-user", "account_display_name": "张小明", "status": "ready", "generation": 0, "revision": 0, "connection_version": 0, "remote_revocation_status": "", "remote_revocation_reason": "", "remote_revocation_generation": 0, "attempt_id": ""}},
+    "response": {"code": 0, "data": {"workspace_id": "workspace-1", "connection_id": "connection /1", "external_subject": "external-user", "account_display_name": "张小明", "status": "ready", "generation": 0, "revision": 0, "connection_version": 0, "remote_revocation_status": "", "remote_revocation_reason": "", "remote_revocation_generation": 0, "attempt_id": "", "granted_scopes": ["User.Read", "Mail.Read"]}},
     "status": 200
   },
   {
@@ -198,5 +198,27 @@
     "input": {"expected_generation": 0},
     "response": {"code": 0, "data": {"status": "disconnected"}},
     "status": 200
+  },
+  {
+    "name": "plugin-oauth-rejects-stale-card",
+    "operation": "begin-plugin-oauth",
+    "method": "POST",
+    "path": "/newmoi/workspaces/workspace-1/plugin-connections/connection%20%2F1/oauth",
+    "connection_id": "connection /1",
+    "input": {"expected_version": 3, "initiator": "external", "setup_operation_id": "ps_stale"},
+    "response": {"code": 2, "msg": "This plugin setup card is no longer valid. Start the installation or authorization again.", "details": {"reason": "PLUGIN_SETUP_EXPIRED"}},
+    "response_headers": {"X-Request-ID": "request-plugin-oauth-stale-card"},
+    "status": 410
+  },
+  {
+    "name": "plugin-disconnect-rejects-stale-card",
+    "operation": "disconnect-plugin-connection",
+    "method": "POST",
+    "path": "/newmoi/workspaces/workspace-1/plugin-connections/connection%20%2F1/disconnect",
+    "connection_id": "connection /1",
+    "input": {"expected_generation": 2, "setup_operation_id": "ps_stale"},
+    "response": {"code": 2, "msg": "This plugin setup card is no longer valid. Start the installation or authorization again.", "details": {"reason": "PLUGIN_SETUP_EXPIRED"}},
+    "response_headers": {"X-Request-ID": "request-plugin-disconnect-stale-card"},
+    "status": 410
   }
 ]

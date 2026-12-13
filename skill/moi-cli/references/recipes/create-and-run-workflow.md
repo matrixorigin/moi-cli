@@ -139,11 +139,11 @@ root:
         expr: '{text: $state.cleaned, matched: ($state.cleaned == "Codex MOI")}'
 ```
 
-先将 DSL 保存到本地文件，再把其**内容**作为 `--dsl-yaml` 的单个参数传入：
+先将 DSL 保存到本地文件，再用 `@<path>` 直接以文件输入部署（也可把内容作为内联参数传入）：
 
 ```text
 moi-cli -o -no-interactive -workspace-id "$workspace_id" workflow workitem-catalog-item --node-id moi:parser.clean.text
-moi-cli -o -no-interactive -workspace-id "$workspace_id" workflow deploy --name "$name" --dsl-yaml "$dsl_yaml"
+moi-cli -o -no-interactive -workspace-id "$workspace_id" workflow deploy --name "$name" --dsl-yaml @"$dsl_yaml_file"
 ```
 
 `deploy` 创建可手动运行的定义，返回 `workflow.id`、`workflow.status` 和
@@ -284,10 +284,10 @@ completed，说明请求未使执行停住，不能记为暂停成功；终态�
 
 模板是独立对象，template ID 不是 Workflow App ID。先读对应 help；常规0.1.8已验证
 `create-workflow-template`、`get-workflow-template`、`update-workflow-template` 和
-`delete-workflow-template`。创建/更新用 `--name`、`--dsl-yaml` 内容，更新带真实 `--template-id`；
+`delete-workflow-template`。创建/更新用 `--name`、`--dsl-yaml`（内联内容、`@<path>` 文件或 `@-` 标准输入），更新带真实 `--template-id`；
 若 schema 报 CLI_SCHEMA_NOT_FOUND，不能只凭这一点判定该命令没有能力，继续核对正式 help 和输入合同。
 
-导出可以把 get 返回的权威 dsl_yaml 原文保存到新本地文件；导入时读这个文件的内容交给
+导出可以把 get 返回的权威 dsl_yaml 原文保存到新本地文件；导入时以 `@<path>` 交给
 `workflow deploy`。核对模板回读、文件内容和部署版本，再只运行一次，读取本次结果。
 本次从更新后模板导出再部署，真实输出48而非旧版42。无需另造“export”命令。
 这只证明模板和手动运行路径；cron、Volume 和 dynamic service 另按

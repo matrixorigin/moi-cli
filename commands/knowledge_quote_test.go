@@ -94,7 +94,11 @@ func TestKnowledgeQuoteSelectsInspectedContentWithoutPositionalAssumptions(t *te
 
 func TestKnowledgeQuoteRejectsMissingAmbiguousAndMixedSelectorsBeforeRequest(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "saved.json")
-	if err := os.WriteFile(path, []byte(`{"artifacts":[{"artifact_id":"a","data":{"chunks":[{"chunk_id":"first","content":"Shared rule. Alpha."},{"chunk_id":"second","content":"Shared rule. Beta."}]}}]}`), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"artifacts":[{"artifact_id":"a","data":{"chunks":[{"chunk_id":"first","file_id":"one","semantic_model_id":7,"content":"Shared rule. Alpha."},{"chunk_id":"second","file_id":"one","semantic_model_id":7,"content":"Shared rule. Beta."}]}}]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	otherPath := filepath.Join(t.TempDir(), "other.json")
+	if err := os.WriteFile(otherPath, []byte(`{"artifacts":[{"artifact_id":"another","data":{"chunks":[{"chunk_id":"third","file_id":"two","semantic_model_id":7,"content":"Other rule. Gamma."},{"chunk_id":"fourth","file_id":"two","semantic_model_id":7,"content":"Other rule. Delta."}]}}]}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { t.Error("invalid/ambiguous quote reached owner") }))
@@ -113,9 +117,10 @@ func TestKnowledgeQuoteRejectsMissingAmbiguousAndMixedSelectorsBeforeRequest(t *
 		{[]string{"cite", "--json", `{"sources":[{"type":"sql_result","artifact_id":"saved-query"}]}`, "--from", path, "--quote", "Shared rule."}, "CLI_KNOWLEDGE_QUOTE_AMBIGUOUS"},
 		{[]string{"cite", "--from", path, "--quote", "shared rule."}, "CLI_KNOWLEDGE_QUOTE_NOT_FOUND"},
 		{[]string{"cite", "--from", path, "--quote", "   "}, "CLI_KNOWLEDGE_INPUT_INVALID"},
-		{[]string{"cite", "--from", path, "--quote", "Alpha", "--indices", "0"}, "CLI_KNOWLEDGE_INPUT_INVALID"},
+		{[]string{"cite", "--from", path, "--quote", "Alpha", "--index", "0"}, "CLI_KNOWLEDGE_INPUT_INVALID"},
 		{[]string{"read-evidence", "--from", path, "--quote", "Alpha", "--index", "0"}, "CLI_KNOWLEDGE_INPUT_INVALID"},
 		{[]string{"cite", "--quote", "Alpha"}, "CLI_KNOWLEDGE_INPUT_INVALID"},
+		{[]string{"read-evidence", "--from", path, "--quote", "Alpha", "--from", otherPath, "--quote", "Gamma"}, "CLI_KNOWLEDGE_INPUT_INVALID"},
 		{[]string{"cite", "--from", path, "--quote", "Alpha", "--from", path}, "CLI_KNOWLEDGE_INPUT_INVALID"},
 	} {
 		err := ExecuteSemanticModelCommand(NewContext(client, "workspace", false, true, true), tc.args)
@@ -125,6 +130,42 @@ func TestKnowledgeQuoteRejectsMissingAmbiguousAndMixedSelectorsBeforeRequest(t *
 		}
 		if tc.code == "CLI_KNOWLEDGE_QUOTE_AMBIGUOUS" && !reflect.DeepEqual(failure.Details["candidate_indices"], []int{0, 1}) {
 			t.Fatalf("ambiguity lost exact choices: %+v", failure)
+		}
+	}
+	for _, failureCase := range []struct {
+		quote string
+		code  string
+	}{
+		{"Alpha", "CLI_KNOWLEDGE_QUOTE_NOT_FOUND"},
+		{"Other rule.", "CLI_KNOWLEDGE_QUOTE_AMBIGUOUS"},
+	} {
+		args := []string{"read-evidence", "--local-read", "--from", path, "--quote", "Beta", "--from", otherPath, "--quote", failureCase.quote}
+		err := ExecuteSemanticModelCommand(NewContext(client, "workspace", false, true, true), args)
+		var failure *sdk.Error
+		if !errors.As(err, &failure) || failure.Code != failureCase.code {
+			t.Fatalf("第二个文件中引句 %q 的错误不匹配: %v", failureCase.quote, err)
+		}
+		if !reflect.DeepEqual(failure.Details["paths"], []string{otherPath}) || failure.Details["quote"] != failureCase.quote {
+			t.Fatalf("引句失败时应指明具体文件和引句: %+v", failure.Details)
+		}
+	}
+	args := []string{"read-evidence", "--local-read", "--from", path, "--quote", "absent", "--from", otherPath, "--quote", "Other rule."}
+	err = ExecuteSemanticModelCommand(NewContext(client, "workspace", false, true, true), args)
+	var failure *sdk.Error
+	if !errors.As(err, &failure) || failure.Code != "CLI_KNOWLEDGE_INPUT_INVALID" {
+		t.Fatalf("同批出现多个引句错误时应一次返回: %v", err)
+	}
+	issues, ok := failure.Details["issues"].([]*sdk.Error)
+	if !ok || len(issues) != 2 {
+		t.Fatalf("应同时返回两个引句错误: %+v", failure.Details)
+	}
+	for i, want := range []struct{ path, quote, code string }{
+		{path, "absent", "CLI_KNOWLEDGE_QUOTE_NOT_FOUND"},
+		{otherPath, "Other rule.", "CLI_KNOWLEDGE_QUOTE_AMBIGUOUS"},
+	} {
+		issue := issues[i]
+		if issue.Code != want.code || issue.Details["selection"] != i+1 || issue.Details["quote"] != want.quote || !reflect.DeepEqual(issue.Details["paths"], []string{want.path}) {
+			t.Errorf("第 %d 条引句的错误定位不准确: %+v", i+1, issue)
 		}
 	}
 }

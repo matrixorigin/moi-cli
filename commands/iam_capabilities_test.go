@@ -68,13 +68,50 @@ func TestIAMCurrentPrincipalCapabilitiesCommand(t *testing.T) {
 	}
 }
 
+func TestIAMCurrentPrincipalCapabilityDecisionsCommand(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("view") != "decisions" || !slices.Equal(r.URL.Query()["capability_id"], []string{"navigation.export_tasks"}) {
+			t.Errorf("unexpected capability request %s", r.URL)
+		}
+		_, _ = w.Write([]byte(`{"code":"OK","data":{"effective_role_id":"7","items":[{"capability_id":"navigation.export_tasks","allowed":false,"reason_code":"PERMISSION_DENIED"}]}}`))
+	}))
+	t.Cleanup(server.Close)
+	client, err := sdk.New(server.URL+"/newmoi", sdk.WithAPIKey("key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	output := captureStdout(t, func() {
+		if err := ExecuteIAMCommand(NewContext(client, "ws-1", false, true, true), []string{"current-principal-capability-decisions", "--capability-id", "navigation.export_tasks"}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	var wire struct {
+		Items []struct {
+			Allowed *bool `json:"allowed"`
+		}
+	}
+	if err := json.Unmarshal([]byte(output), &wire); err != nil {
+		t.Fatal(err)
+	}
+	if len(wire.Items) != 1 || wire.Items[0].Allowed == nil || *wire.Items[0].Allowed {
+		t.Fatalf("missing or incorrect denied decision: %s", output)
+	}
+	var result sdk.IAMCurrentPrincipalCapabilityDecisionsResult
+	if err := json.Unmarshal([]byte(output), &result); err != nil {
+		t.Fatal(err)
+	}
+	if result.GetEffectiveRoleId() != "7" || len(result.GetItems()) != 1 || result.Items[0].GetAllowed() || result.Items[0].GetCapabilityId() != "navigation.export_tasks" {
+		t.Fatalf("decisions: %s", output)
+	}
+}
+
 func TestIAMCurrentPrincipalCapabilitiesCommandPreservesServerError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !slices.Equal(r.URL.Query()["capability_id"], []string{"unknown"}) {
 			t.Errorf("selection = %v", r.URL.Query())
 		}
 		w.WriteHeader(http.StatusForbidden)
-		_, _ = w.Write([]byte(`{"code":"IAM_ERROR_CODE_PERMISSION_DENIED","msg":"Permission denied","data":null}`))
+		_, _ = w.Write([]byte(`{"code":"ErrPermissionDenied","msg":"Permission denied","data":null}`))
 	}))
 	t.Cleanup(server.Close)
 	client, err := sdk.New(server.URL+"/newmoi", sdk.WithAPIKey("key"))
@@ -83,7 +120,7 @@ func TestIAMCurrentPrincipalCapabilitiesCommandPreservesServerError(t *testing.T
 	}
 	err = ExecuteIAMCommand(NewContext(client, "ws-1", false, true, true), []string{"current-principal-capabilities", "--capability-id", "unknown"})
 	var productErr *sdk.Error
-	if !errors.As(err, &productErr) || productErr.Status != http.StatusForbidden || productErr.Code != "IAM_ERROR_CODE_PERMISSION_DENIED" || productErr.Message != "Permission denied" {
+	if !errors.As(err, &productErr) || productErr.Status != http.StatusForbidden || productErr.Code != "ErrPermissionDenied" || productErr.Message != "Permission denied" {
 		t.Fatalf("server error = %#v", err)
 	}
 }

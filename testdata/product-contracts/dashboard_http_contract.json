@@ -201,7 +201,8 @@
             ],
             "charts": [],
             "alerts": [],
-            "active_alert_count": 0
+            "active_alert_count": 0,
+            "published": true
           }
         ],
         "total": 3,
@@ -239,7 +240,8 @@
         ],
         "charts": [],
         "alerts": [],
-        "active_alert_count": 0
+        "active_alert_count": 0,
+        "published": false
       }
     },
     "dashboard_id": "00000000-0000-4000-8000-000000000101"
@@ -1060,5 +1062,224 @@
     },
     "dashboard_id": "00000000-0000-4000-8000-000000000101",
     "chart_id": "00000000-0000-4000-8000-000000000102"
+  },
+  {
+    "name": "get unpublished publication",
+    "operation": "get-data-dashboard-publication",
+    "method": "GET",
+    "path": "/newmoi/data-dashboards/00000000-0000-4000-8000-000000000101/publication",
+    "dashboard_id": "00000000-0000-4000-8000-000000000101",
+    "input": null,
+    "request": null,
+    "query": {},
+    "status": 200,
+    "response": {
+      "code": "OK",
+      "msg": "ok",
+      "data": {
+        "published": false
+      }
+    }
+  },
+  {
+    "name": "get published publication",
+    "operation": "get-data-dashboard-publication",
+    "method": "GET",
+    "path": "/newmoi/data-dashboards/00000000-0000-4000-8000-000000000101/publication",
+    "dashboard_id": "00000000-0000-4000-8000-000000000101",
+    "input": null,
+    "request": null,
+    "query": {},
+    "status": 200,
+    "response": {
+      "code": "OK",
+      "msg": "ok",
+      "data": {
+        "published": true,
+        "url": "https://moi.example.com/public/data-dashboard/pub-token-0007",
+        "public_token": "pub-token-0007",
+        "name": "外研社运营看板",
+        "description": "公开摘要",
+        "selected_chart_ids": [
+          "chart-1",
+          "chart-2"
+        ],
+        "api_key_configured": true,
+        "api_key_mask": "sk-12ab****89ef",
+        "credential_status": "valid",
+        "published_at": "2026-11-16T04:00:00.123456789Z",
+        "updated_at": "2026-11-16T05:00:00.123456789Z"
+      }
+    }
+  },
+  {
+    "name": "publish dashboard initial key",
+    "operation": "publish-data-dashboard",
+    "method": "POST",
+    "path": "/newmoi/data-dashboards/00000000-0000-4000-8000-000000000101/publish",
+    "dashboard_id": "00000000-0000-4000-8000-000000000101",
+    "input": {
+      "name": "外研社运营看板",
+      "description": "公开摘要",
+      "selected_chart_ids": [
+        "chart-1",
+        "chart-2"
+      ],
+      "api_key": "sk-live-secret"
+    },
+    "request": {
+      "name": "外研社运营看板",
+      "description": "公开摘要",
+      "selected_chart_ids": [
+        "chart-1",
+        "chart-2"
+      ],
+      "api_key": "sk-live-secret"
+    },
+    "query": {},
+    "status": 200,
+    "response": {
+      "code": "OK",
+      "msg": "ok",
+      "data": {
+        "published": true,
+        "url": "https://moi.example.com/public/data-dashboard/pub-token-0007",
+        "public_token": "pub-token-0007",
+        "name": "外研社运营看板",
+        "description": "公开摘要",
+        "selected_chart_ids": [
+          "chart-1",
+          "chart-2"
+        ],
+        "api_key_configured": true,
+        "api_key_mask": "sk-live****cret",
+        "credential_status": "valid",
+        "published_at": "2026-11-16T04:00:00Z",
+        "updated_at": "2026-11-16T04:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "publish dashboard reuse existing key",
+    "operation": "publish-data-dashboard",
+    "json_file": true,
+    "method": "POST",
+    "path": "/newmoi/data-dashboards/00000000-0000-4000-8000-000000000101/publish",
+    "dashboard_id": "00000000-0000-4000-8000-000000000101",
+    "input": {
+      "name": "外研社运营看板 v2",
+      "selected_chart_ids": [
+        "chart-1"
+      ],
+      "reuse_api_key": true
+    },
+    "request": {
+      "name": "外研社运营看板 v2",
+      "selected_chart_ids": [
+        "chart-1"
+      ],
+      "reuse_api_key": true
+    },
+    "query": {},
+    "status": 200,
+    "response": {
+      "code": "OK",
+      "msg": "ok",
+      "data": {
+        "published": true,
+        "url": "https://moi.example.com/public/data-dashboard/pub-token-0007",
+        "public_token": "pub-token-0007",
+        "name": "外研社运营看板 v2",
+        "selected_chart_ids": [
+          "chart-1"
+        ],
+        "api_key_configured": true,
+        "api_key_mask": "sk-live****cret",
+        "credential_status": "valid",
+        "published_at": "2026-11-16T04:00:00Z",
+        "updated_at": "2026-11-16T06:00:00Z"
+      }
+    }
+  },
+  {
+    "name": "get public dashboard strips credentials",
+    "operation": "get-public-data-dashboard",
+    "anonymous": true,
+    "public_token": "pub-token-0007",
+    "method": "GET",
+    "path": "/newmoi/public/data-dashboards/pub-token-0007",
+    "input": null,
+    "request": null,
+    "query": {},
+    "status": 200,
+    "response": {
+      "code": "OK",
+      "msg": "ok",
+      "data": {
+        "name": "外研社运营看板",
+        "description": "公开摘要",
+        "published_at": "2026-11-16T04:00:00Z",
+        "charts": [
+          {
+            "ID": "chart-1",
+            "Name": "每日新增工单",
+            "ChartType": "line",
+            "ChartConfig": "{\"x\":\"dt\",\"y\":\"cnt\"}",
+            "LayoutConfig": "{\"size\":\"half\"}",
+            "RefreshInterval": "5m",
+            "ScheduleStatus": "ready"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "get public chart result with at snapshot strips credentials",
+    "operation": "get-public-data-dashboard-chart-result",
+    "anonymous": true,
+    "public_token": "pub-token-0007",
+    "chart_id": "00000000-0000-4000-8000-000000000102",
+    "method": "GET",
+    "path": "/newmoi/public/data-dashboards/pub-token-0007/charts/00000000-0000-4000-8000-000000000102/result",
+    "input": null,
+    "request": null,
+    "query": {
+      "at": "2026-01-02T03:04:05.123456789+08:00"
+    },
+    "status": 200,
+    "response": {
+      "code": "OK",
+      "msg": "ok",
+      "data": {
+        "execution_id": "execution-0007",
+        "status": "completed",
+        "mode": "scheduled",
+        "requested_at": "2026-01-02T03:04:05Z",
+        "refreshed_at": "2026-01-02T03:04:05Z",
+        "result": {
+          "query_id": "q-0007",
+          "db_name": "analytics",
+          "status": "completed",
+          "columns": [
+            {
+              "name": "value",
+              "type": "BIGINT"
+            }
+          ],
+          "result": [
+            [
+              7
+            ],
+            [
+              null
+            ]
+          ],
+          "total": 2,
+          "limit": 200,
+          "elapsed_ms": 3,
+          "truncated": false
+        }
+      }
+    }
   }
 ]

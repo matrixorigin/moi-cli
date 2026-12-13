@@ -14,13 +14,35 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	sdk "github.com/matrixorigin/moi-go-sdk/v5"
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 )
+
+func TestKnowledgeFindFilesRejectsBlankQueryBeforeRequest(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+	}{
+		{name: "omitted"},
+		{name: "blank flag", args: []string{"--query", " \t"}},
+		{name: "omitted JSON field", args: []string{"--json", `{}`}},
+		{name: "blank JSON field", args: []string{"--query", "guide", "--json", `{"query":" "}`}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := ExecuteSemanticModelCommand(NewContext(nil, "ws1", false, true, true), append([]string{"find-files", "--knowledge-base-id", "42"}, tc.args...))
+			var problem *sdk.Error
+			if !errors.As(err, &problem) || problem.Code != "CLI_KNOWLEDGE_INPUT_INVALID" || problem.Message == "" {
+				t.Fatalf("find-files must reject a blank filename fragment locally, got %v", err)
+			}
+		})
+	}
+}
 
 func TestKnowledgeSourceCommandHelpDescribesSourceSelectors(t *testing.T) {
 	for _, operation := range []string{"read-source", "list-passages"} {
@@ -42,6 +64,13 @@ func TestKnowledgeSourceCommandHelpDescribesSourceSelectors(t *testing.T) {
 				t.Fatal(err)
 			}
 			help := string(raw)
+			if operation == "list-passages" {
+				for _, guidance := range []string{"For a missing fact, use search", "read-evidence for a known passage", "--source-name NAME", "--next-from PAGE"} {
+					if !strings.Contains(help, guidance) {
+						t.Errorf("help omitted guidance %q", guidance)
+					}
+				}
+			}
 			for _, field := range []string{"source_page.semantic_model_id: int64", "source_page.file_id: string", "source_page.cursor: string", "source_page.page_size: int32"} {
 				if !strings.Contains(help, field) {
 					t.Errorf("help omitted source selector %s", field)
@@ -102,18 +131,16 @@ func TestKnowledgeSearchSummaryPreservesRerankStatus(t *testing.T) {
 	}
 	defer client.Close()
 	printed := captureStdout(t, func() {
-		if err := ExecuteSemanticModelCommand(NewContext(client, "ws1", false, true, true), []string{"search", "--keywords", "Revenue", "--output", "search.json"}); err != nil {
+		if err := ExecuteSemanticModelCommand(NewContext(client, "ws1", false, true, true), []string{"search", "--keyword", "Revenue", "--output", "search.json"}); err != nil {
 			t.Fatal(err)
 		}
 	})
-	var summary struct {
-		Rerank []any `json:"rerank"`
-	}
+	var summary knowledgeResultSummary
 	if err := json.Unmarshal([]byte(printed), &summary); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(summary.Rerank, ranking) {
-		t.Fatalf("CLI summary lost server ranking facts: %+v", summary.Rerank)
+	if summary.Rerank != nil || summary.RerankSummary == nil || *summary.RerankSummary != (knowledgeRerankSummary{Groups: 1, Degraded: 1}) {
+		t.Fatalf("CLI summary lost the ranking degradation: %+v", summary)
 	}
 }
 
@@ -168,7 +195,7 @@ func TestKnowledgeSearchExposesApplicableSemanticDefinitions(t *testing.T) {
 		}
 	})
 	printed := captureStdout(t, func() {
-		if err := runKnowledgeRuntime(NewContext(client, "ws1", false, true, true), "search", []string{"--keywords", "revenue", "--output", "rules.json"}); err != nil {
+		if err := runKnowledgeRuntime(NewContext(client, "ws1", false, true, true), "search", []string{"--keyword", "revenue", "--output", "rules.json"}); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -199,12 +226,16 @@ func TestKnowledgeRepeatedKeywordFlagsPreserveEveryRequestedQuery(t *testing.T) 
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				var request struct {
 					Keywords []string `json:"keywords"`
+					MaxHits  int      `json:"max_hits"`
 				}
 				if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 					t.Error(err)
 					return
 				}
-				if !slices.Equal(request.Keywords, []string{"復旧条件", "quota", "rate limit", "quota"}) {
+				if operation == "search" && request.MaxHits != 4 {
+					t.Errorf("关键词后的 max-hits 未生效: %d", request.MaxHits)
+				}
+				if !slices.Equal(request.Keywords, []string{"復旧条件,quota", "rate limit", "quota"}) {
 					t.Errorf("repeated flags lost requested queries: %v", request.Keywords)
 				}
 				_, _ = w.Write([]byte(`{"code":"OK","data":{"output":{}}}`))
@@ -219,25 +250,31 @@ func TestKnowledgeRepeatedKeywordFlagsPreserveEveryRequestedQuery(t *testing.T) 
 					t.Error(err)
 				}
 			})
-			if err := ExecuteSemanticModelCommand(NewContext(client, "ws1", false, true, true), []string{operation, "--keywords", "復旧条件,quota", "--keywords", "rate limit", "--keywords", "quota"}); err != nil {
+			path := filepath.Join(t.TempDir(), "saved.json")
+			args := []string{operation, "--keyword", "復旧条件,quota", "--keyword", "rate limit", "--keyword=quota"}
+			if operation == "search" {
+				args = append(args, "--max-hits", "4")
+			}
+			args = append(args, "--output", path)
+			if err := ExecuteSemanticModelCommand(NewContext(client, "ws1", false, true, true), args); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(path); err != nil {
 				t.Fatal(err)
 			}
 		})
 	}
 }
 
-func TestKnowledgeBatchReadsPreserveSelectorsAndStopOnOwnerFailure(t *testing.T) {
+func TestKnowledgeLocalRegistrationPreservesSelectorsAndStopsOnOwnerFailure(t *testing.T) {
 	for _, test := range []struct {
 		name, rejectID string
-		localRead      bool
 		expected       []string
 	}{
-		{"local complete", "", true, []string{"first", "second"}},
-		{"local first stale", "first", true, []string{"first"}},
-		{"local second stale", "second", true, []string{"first", "second"}},
-		{"remote complete", "", false, []string{"first", "second"}},
-		{"remote first stale", "first", false, []string{"first"}},
-		{"remote second stale", "second", false, []string{"first", "second"}},
+		{"local complete", "", []string{"first", "second"}},
+		{"separate saved results", "", []string{"first", "second"}},
+		{"local first stale", "first", []string{"first"}},
+		{"local second stale", "second", []string{"first", "second"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			firstID := "first"
@@ -253,24 +290,25 @@ func TestKnowledgeBatchReadsPreserveSelectorsAndStopOnOwnerFailure(t *testing.T)
 					t.Errorf("invalid read request: %s %v", raw, err)
 					return
 				}
-				inputs := []*sdk.KnowledgeLocalEvidenceRead{{ArtifactId: request.ArtifactId, ChunkId: request.ChunkId, FileId: request.FileId, SemanticModelId: request.SemanticModelId, LocalContentSha256: request.LocalContentSha256}}
-				if test.localRead {
-					inputs = request.LocalReads
-					if request.RequestId != "batch" || request.ChunkId != "" || request.ArtifactId != "" {
-						t.Errorf("local batch lost atomic operation identity: %s", raw)
-					}
+				inputs := request.LocalReads
+				if request.RequestId != "batch" || request.ChunkId != "" || request.ArtifactId != "" {
+					t.Errorf("local batch lost atomic operation identity: %s", raw)
 				}
 				var outputs []any
 				for _, input := range inputs {
 					if input.ChunkId != firstID && input.ChunkId != "second" {
 						t.Errorf("batch changed selector: %s", input.ChunkId)
 					}
-					if input.ArtifactId != "saved-artifact" || input.FileId != "manual" || input.GetSemanticModelId() != 7 {
+					expectedArtifact := "saved-artifact"
+					if test.name == "separate saved results" && input.ChunkId == "second" {
+						expectedArtifact = "other-artifact"
+					}
+					if input.ArtifactId != expectedArtifact || input.FileId != "manual" || input.GetSemanticModelId() != 7 {
 						t.Errorf("batch changed provenance: %s", raw)
 					}
 					content := map[string]string{firstID: "条件① & literal", "second": "Later state"}[input.ChunkId]
 					digest := sha256.Sum256([]byte(content))
-					if (test.localRead && input.LocalContentSha256 != hex.EncodeToString(digest[:])) || (!test.localRead && input.LocalContentSha256 != "") {
+					if input.LocalContentSha256 != hex.EncodeToString(digest[:]) {
 						t.Errorf("batch changed inspected content: %s", raw)
 					}
 					seen = append(seen, input.ChunkId)
@@ -280,15 +318,9 @@ func TestKnowledgeBatchReadsPreserveSelectorsAndStopOnOwnerFailure(t *testing.T)
 						return
 					}
 					output := map[string]any{"kind": "rag_local_evidence_read", "artifact_id": input.ArtifactId, "chunk_id": input.ChunkId, "file_id": input.FileId, "semantic_model_id": input.GetSemanticModelId(), "content_sha256": input.LocalContentSha256}
-					if !test.localRead {
-						output = map[string]any{"chunk_id": input.ChunkId, "content": content, "cursor": 0, "next_cursor": len([]rune(content)), "has_more": false}
-					}
 					outputs = append(outputs, output)
 				}
-				var output any = outputs[0]
-				if test.localRead {
-					output = map[string]any{"kind": "rag_local_evidence_read_batch", "reads": outputs}
-				}
+				output := map[string]any{"kind": "rag_local_evidence_read_batch", "reads": outputs}
 				if err := json.NewEncoder(w).Encode(map[string]any{"code": "OK", "data": map[string]any{"call_id": request.RequestId, "output": output}}); err != nil {
 					t.Error(err)
 				}
@@ -305,7 +337,7 @@ func TestKnowledgeBatchReadsPreserveSelectorsAndStopOnOwnerFailure(t *testing.T)
 			})
 			directory := t.TempDir()
 			path, output := filepath.Join(directory, "evidence.json"), filepath.Join(directory, "reads.json")
-			chunks := []any{map[string]any{"chunk_id": firstID, "file_id": "manual", "semantic_model_id": 7, "content": "条件① & literal"}, map[string]any{"chunk_id": "second", "file_id": "manual", "semantic_model_id": 7, "content": "Later state"}}
+			chunks := []any{map[string]any{"chunk_id": firstID, "file_id": "manual", "file_name": "Manual.pdf", "page_number": 7, "semantic_model_id": 7, "content": "条件① & literal"}, map[string]any{"chunk_id": "second", "file_id": "manual", "file_name": "Manual.pdf", "page_number": 8, "semantic_model_id": 7, "content": "Later state"}}
 			saved, err := json.Marshal(map[string]any{"artifacts": []any{map[string]any{"artifact_id": "saved-artifact", "data": map[string]any{"chunks": chunks}}}})
 			if err != nil {
 				t.Fatal(err)
@@ -313,10 +345,18 @@ func TestKnowledgeBatchReadsPreserveSelectorsAndStopOnOwnerFailure(t *testing.T)
 			if err := os.WriteFile(path, saved, 0600); err != nil {
 				t.Fatal(err)
 			}
-			args := []string{"read-evidence", "--from", path, "--indices", "0,1", "--request-id", "batch"}
-			if test.localRead {
-				args = append(args, "--local-read")
+			args := []string{"read-evidence", "--from", path, "--index", "0", "--index", "1", "--request-id", "batch"}
+			expectedIndices := []int{0, 1}
+			if test.name == "separate saved results" {
+				secondPath := filepath.Join(directory, "second.json")
+				secondResult := `{"artifacts":[{"artifact_id":"other-artifact","data":{"chunks":[{"chunk_id":"second","file_id":"manual","semantic_model_id":7,"content":"Later state"}]}}]}`
+				if err := os.WriteFile(secondPath, []byte(secondResult), 0600); err != nil {
+					t.Fatal(err)
+				}
+				args = []string{"read-evidence", "--from", path, "--index", "0", "--from", secondPath, "--index", "0", "--request-id", "batch"}
+				expectedIndices = []int{0, 0}
 			}
+			args = append(args, "--local-read")
 			printed := captureStdout(t, func() {
 				err = ExecuteSemanticModelCommand(NewContext(client, "ws1", false, true, true), append(slices.Clone(args), "--output", output))
 			})
@@ -329,12 +369,11 @@ func TestKnowledgeBatchReadsPreserveSelectorsAndStopOnOwnerFailure(t *testing.T)
 				}
 				return
 			}
-			if err != nil || !slices.Equal(seen, []string{"first", "second"}) || ids["first"] == "" || (test.localRead != (ids["first"] == ids["second"])) {
+			if err != nil || !slices.Equal(seen, []string{"first", "second"}) || ids["first"] == "" || ids["first"] != ids["second"] {
 				t.Fatalf("batch lost requested reads or replay identity: %v %v %v", err, seen, ids)
 			}
 			var summary struct {
-				ReceiptIndices []int               `json:"receipt_indices"`
-				ReadCommands   map[string][]string `json:"read_commands"`
+				ReceiptIndices []int `json:"receipt_indices"`
 			}
 			if err := json.Unmarshal([]byte(printed), &summary); err != nil {
 				t.Fatal(err)
@@ -342,31 +381,10 @@ func TestKnowledgeBatchReadsPreserveSelectorsAndStopOnOwnerFailure(t *testing.T)
 			if !slices.Equal(summary.ReceiptIndices, []int{0, 1}) {
 				t.Fatalf("receipt omitted selectors for first and second evidence: %s", printed)
 			}
-			if !test.localRead {
-				args := summary.ReadCommands["content"]
-				if len(args) == 0 {
-					t.Fatal("saved server reads have no executable content reader")
-				}
-				inspected, err := exec.CommandContext(t.Context(), args[0], args[1:]...).CombinedOutput()
-				if err != nil {
-					t.Fatalf("inspect saved reads: %v: %s", err, inspected)
-				}
-				decoder := json.NewDecoder(strings.NewReader(string(inspected)))
-				for index, content := range []string{"条件① & literal", "Later state"} {
-					var read struct {
-						Index      int `json:"index"`
-						InputIndex int `json:"input_index"`
-						Evidence   struct {
-							Content string `json:"content"`
-							HasMore bool   `json:"has_more"`
-						} `json:"evidence"`
-					}
-					if err := decoder.Decode(&read); err != nil || read.Index != index || read.InputIndex != index || read.Evidence.Content != content || read.Evidence.HasMore {
-						t.Fatalf("inspection lost a passage, its selector or coverage: %+v %v", read, err)
-					}
-				}
-			}
 			body, err := os.ReadFile(output)
+			if err != nil {
+				t.Fatal(err)
+			}
 			var receipt struct {
 				Output struct {
 					Kind  string `json:"kind"`
@@ -374,39 +392,84 @@ func TestKnowledgeBatchReadsPreserveSelectorsAndStopOnOwnerFailure(t *testing.T)
 						Index  int `json:"input_index"`
 						Output struct {
 							ChunkID string `json:"chunk_id"`
-							Content string `json:"content"`
 						} `json:"output"`
 					} `json:"reads"`
 				} `json:"output"`
 			}
-			if err != nil || json.Unmarshal(body, &receipt) != nil {
-				t.Fatalf("batch did not retain its read receipts: %v %s", err, body)
+			if err := json.Unmarshal(body, &receipt); err != nil || receipt.Output.Kind != "knowledge_local_read_batch" || len(receipt.Output.Reads) != 2 {
+				t.Fatalf("invalid registration receipt: %v %s", err, body)
 			}
-			var actualIDs []string
-			var actualIndices []int
-			var actualContent []string
-			for _, read := range receipt.Output.Reads {
-				actualIDs = append(actualIDs, read.Output.ChunkID)
-				actualIndices = append(actualIndices, read.Index)
-				actualContent = append(actualContent, read.Output.Content)
+			for i, chunk := range []string{"first", "second"} {
+				if read := receipt.Output.Reads[i]; read.Index != expectedIndices[i] || read.Output.ChunkID != chunk {
+					t.Fatalf("registration changed selector for %s: %s", chunk, body)
+				}
 			}
-			expectedKind := "knowledge_read_batch"
-			if test.localRead {
-				expectedKind = "knowledge_local_read_batch"
-			}
-			if !test.localRead && !slices.Equal(actualContent, []string{"条件① & literal", "Later state"}) {
-				t.Fatalf("batch lost owner-returned evidence text: %s", body)
-			}
-			if receipt.Output.Kind != expectedKind || !slices.Equal(actualIDs, []string{"first", "second"}) || !slices.Equal(actualIndices, []int{0, 1}) {
-				t.Fatalf("batch receipts lost original selectors: %s", body)
-			}
-			firstIDs := map[string]string{"first": ids["first"], "second": ids["second"]}
+			replayID := ids["first"]
 			seen = nil
 			captureStdout(t, func() {
 				err = ExecuteSemanticModelCommand(NewContext(client, "ws1", false, true, true), append(slices.Clone(args), "--output", filepath.Join(directory, "replayed.json")))
 			})
-			if err != nil || !slices.Equal(seen, test.expected) || firstIDs["first"] != ids["first"] || firstIDs["second"] != ids["second"] {
-				t.Fatalf("batch replay changed its operation identities: %v %v %v", err, firstIDs, ids)
+			if err != nil || !slices.Equal(seen, test.expected) || ids["first"] != replayID || ids["second"] != replayID {
+				t.Fatalf("batch replay changed its operation identity: %v %v %v", err, seen, ids)
+			}
+		})
+	}
+}
+
+func TestKnowledgeServerReadRejectsMultipleSelectors(t *testing.T) {
+	for _, args := range [][]string{
+		{"--from", "one.json", "--index", "0", "--index", "1"},
+		{"--from", "one.json", "--index", "0", "--from", "two.json", "--index", "1"},
+		{"--from", "one.json", "--quote", "first", "--quote", "second"},
+	} {
+		err := runKnowledgeRuntime(nil, "read-evidence", args)
+		var public *sdk.Error
+		if !errors.As(err, &public) || public.Code != "CLI_KNOWLEDGE_INPUT_INVALID" || !strings.Contains(public.Message, "separate Bash calls") {
+			t.Fatalf("invalid server read %v needs actionable guidance: %v", args, err)
+		}
+	}
+}
+
+func TestKnowledgeSavedDocumentCitationDiagnostics(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Error("invalid local selectors must not reach the owner")
+	}))
+	t.Cleanup(server.Close)
+	client, err := sdk.New(server.URL+"/newmoi", sdk.WithAPIKey("key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = client.Close() })
+	ctx := NewContext(client, "ws1", false, true, true)
+	dir := t.TempDir()
+	matches := filepath.Join(dir, "matches.json")
+	window := filepath.Join(dir, "window.json")
+	search := filepath.Join(dir, "evidence.json")
+	for path, body := range map[string]string{
+		matches: `{"output":{"markdown_file_id":"manual","matches":[{"snippet":"Follow the isolation procedure."}]}}`,
+		window:  `{"output":{"markdown_file_id":"manual","content":"Follow the isolation procedure."}}`,
+		search:  `{"artifacts":[{"artifact_id":"search","data":{"chunks":[{"chunk_id":"procedure","file_id":"manual","content":"Follow the isolation procedure."}]}}]}`,
+	} {
+		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tt := range []struct {
+		name, operation, code, hint string
+		args                        []string
+	}{
+		{"match index", "cite", "CLI_KNOWLEDGE_RESULT_MISSING_RETRIEVAL", "no citable passages", []string{"--from", matches, "--index", "0", "--from", search, "--index", "0"}},
+		{"window index", "cite", "CLI_KNOWLEDGE_RESULT_MISSING_RETRIEVAL", "no citable passages", []string{"--from", window, "--index", "0"}},
+		{"match quote", "cite", "CLI_KNOWLEDGE_RESULT_MISSING_RETRIEVAL", "no citable passages", []string{"--from", matches, "--quote", "Follow the isolation procedure."}},
+		{"wrong receipt for continuation", "list-passages", "CLI_KNOWLEDGE_INPUT_INVALID", "saved source page", []string{"--next-from", search}},
+		{"mixed initial source and continuation", "list-passages", "CLI_KNOWLEDGE_INPUT_INVALID", "one source selector", []string{"--source-name", "manual", "--next-from", search}},
+		{"mixed selectors", "cite", "CLI_KNOWLEDGE_INPUT_INVALID", "either --index or --quote", []string{"--from", matches, "--quote", "Follow the isolation procedure.", "--from", search, "--index", "0"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			err := runKnowledgeRuntime(ctx, tt.operation, tt.args)
+			var public *sdk.Error
+			if !errors.As(err, &public) || public.Code != tt.code || !strings.Contains(public.Message, tt.hint) {
+				t.Fatalf("expected %s with guidance containing %q, got %v", tt.code, tt.hint, err)
 			}
 		})
 	}
@@ -422,14 +485,15 @@ func TestKnowledgeBatchLocalReadValidatesAllInputsBeforeCallingOwner(t *testing.
 		name, code string
 		args       []string
 	}{
-		{"bad later index", "CLI_KNOWLEDGE_INDEX_OUT_OF_RANGE", []string{"--from", path, "--indices", "0,2", "--local-read"}},
-		{"negative index", "CLI_KNOWLEDGE_INDEX_OUT_OF_RANGE", []string{"--from", path, "--indices", "0,-1", "--local-read"}},
-		{"not an integer", "CLI_KNOWLEDGE_INPUT_INVALID", []string{"--from", path, "--indices", "0,second", "--local-read"}},
-		{"bad later remote index", "CLI_KNOWLEDGE_INDEX_OUT_OF_RANGE", []string{"--from", path, "--indices", "0,2"}},
-		{"mixed selectors", "CLI_KNOWLEDGE_INPUT_INVALID", []string{"--from", path, "--indices", "0,1", "--index", "0", "--local-read"}},
-		{"multiple files", "CLI_KNOWLEDGE_INPUT_INVALID", []string{"--from", path, "--from", path, "--indices", "0,1", "--local-read"}},
-		{"empty selection", "CLI_KNOWLEDGE_INPUT_INVALID", []string{"--from", path, "--indices", "", "--local-read"}},
-		{"no saved file", "CLI_KNOWLEDGE_INPUT_INVALID", []string{"--indices", "0,1", "--local-read"}},
+		{"bad later index", "CLI_KNOWLEDGE_INDEX_OUT_OF_RANGE", []string{"--from", path, "--index", "0", "--index", "2", "--local-read"}},
+		{"bad server index", "CLI_KNOWLEDGE_INDEX_OUT_OF_RANGE", []string{"--from", path, "--index", "2"}},
+		{"negative index", "CLI_KNOWLEDGE_INDEX_OUT_OF_RANGE", []string{"--from", path, "--index", "0", "--index", "-1", "--local-read"}},
+		{"not an integer", "CLI_KNOWLEDGE_INPUT_INVALID", []string{"--from", path, "--index", "0", "--index", "second", "--local-read"}},
+		{"space separated indices", "CLI_KNOWLEDGE_INPUT_INVALID", []string{"--from", path, "--index", "0", "1", "--local-read"}},
+		{"comma separated indices", "CLI_KNOWLEDGE_INPUT_INVALID", []string{"--from", path, "--index", "0,1", "--local-read"}},
+		{"multiple files", "CLI_KNOWLEDGE_INPUT_INVALID", []string{"--from", path, "--from", path, "--index", "0", "--index", "1", "--local-read"}},
+		{"empty selection", "CLI_KNOWLEDGE_INPUT_INVALID", []string{"--from", path, "--index", "", "--local-read"}},
+		{"no saved file", "CLI_KNOWLEDGE_INPUT_INVALID", []string{"--index", "0", "--index", "1", "--local-read"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
@@ -476,7 +540,7 @@ func TestKnowledgeFulltextOnlyUsesTypedSearchRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer client.Close()
-	if err := runKnowledgeRuntime(NewContext(client, "ws1", false, true, true), "search", []string{"--fulltext-only", "--keywords", "distinctive-term"}); err != nil {
+	if err := runKnowledgeRuntime(NewContext(client, "ws1", false, true, true), "search", []string{"--fulltext-only", "--keyword", "distinctive-term"}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -514,7 +578,7 @@ func TestKnowledgeSearchCarriesBoundedContextAndHonorsExplicitWindows(t *testing
 				t.Fatal(err)
 			}
 			defer client.Close()
-			args := append([]string{"--fulltext-only", "--keywords", "distinctive-term"}, test.input...)
+			args := append([]string{"--fulltext-only", "--keyword", "distinctive-term"}, test.input...)
 			if err := runKnowledgeRuntime(NewContext(client, "ws1", false, true, true), "search", args); err != nil {
 				t.Fatal(err)
 			}
@@ -522,8 +586,16 @@ func TestKnowledgeSearchCarriesBoundedContextAndHonorsExplicitWindows(t *testing
 	}
 }
 
-func TestKnowledgeSourcePageUsesSavedScopeAndExplicitContinuation(t *testing.T) {
+func TestKnowledgeSourcePageStartsFromNamedSource(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/newmoi/semantic-models/runtime/find-files" {
+			var selection sdk.KnowledgeFindFilesRequest
+			if err := json.NewDecoder(r.Body).Decode(&selection); err != nil || selection.GetQuery() != "Manual.pdf" {
+				t.Errorf("expected explicit document name, got %v, %v", selection.GetQuery(), err)
+			}
+			_, _ = w.Write([]byte(`{"code":"OK","data":{"output":{"files":[{"semantic_model_id":5000000000,"file_id":"bound-file"}],"row_count":1}}}`))
+			return
+		}
 		var data json.RawMessage
 		if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
 			t.Error(err)
@@ -535,7 +607,7 @@ func TestKnowledgeSourcePageUsesSavedScopeAndExplicitContinuation(t *testing.T) 
 			return
 		}
 		page := request.GetSourcePage()
-		if r.URL.Path != "/newmoi/semantic-models/runtime/search" || page == nil || page.GetSemanticModelId() != 5000000000 || page.GetFileId() != "bound-file" || page.GetCursor() != "next-page" || page.GetPageSize() != 1 || len(request.GetKeywords()) != 0 || len(request.GetFileIds()) != 0 || request.GetMaxHits() != 0 {
+		if r.URL.Path != "/newmoi/semantic-models/runtime/search" || page == nil || page.GetSemanticModelId() != 5000000000 || page.GetFileId() != "bound-file" || page.GetCursor() != "" || page.GetPageSize() != 1 || len(request.GetKeywords()) != 0 || len(request.GetFileIds()) != 0 || request.GetMaxHits() != 0 {
 			t.Errorf("source page lost its scope/mode: %v", &request)
 		}
 		_, _ = w.Write([]byte(`{"code":"OK","data":{"call_id":"source-page","output":{"source_page":{"has_more":false}}}}`))
@@ -546,11 +618,7 @@ func TestKnowledgeSourcePageUsesSavedScopeAndExplicitContinuation(t *testing.T) 
 		t.Fatal(err)
 	}
 	defer client.Close()
-	path := filepath.Join(t.TempDir(), "inventory.json")
-	if err := os.WriteFile(path, []byte(`{"output":{"files":[{"semantic_model_id":5000000000,"file_id":"bound-file"}]}}`), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := runKnowledgeRuntime(NewContext(client, "ws1", false, true, true), "list-passages", []string{"--from", path, "--index", "0", "--cursor", "next-page", "--page-size", "1"}); err != nil {
+	if err := runKnowledgeRuntime(NewContext(client, "ws1", false, true, true), "list-passages", []string{"--source-name", "Manual.pdf", "--page-size", "1"}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -583,7 +651,7 @@ func TestKnowledgeSourcePageContinuesFromSavedPageWithoutCopyingSelectors(t *tes
 	if err := os.WriteFile(path, []byte(`{"output":{"source_page":{"semantic_model_id":5000000000,"file_id":"bound-file","cursor":"previous-cursor","has_more":true,"next_cursor":"opaque-next-page"}}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := runKnowledgeRuntime(NewContext(client, "ws1", false, true, true), "list-passages", []string{"--from", path, "--page-size", "1"}); err != nil {
+	if err := runKnowledgeRuntime(NewContext(client, "ws1", false, true, true), "list-passages", []string{"--next-from", path, "--page-size", "1"}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -611,7 +679,7 @@ func TestKnowledgeSourcePageRejectsFinishedAndAmbiguousContinuations(t *testing.
 			if slices.Contains(example.args, "--cursor") {
 				request.SourcePage.Cursor = "different"
 			}
-			err := knowledgeRequestFromResult(request, []string{path}, index, nil, false, "")
+			err := knowledgeRequestFromResult(request, []string{path}, index, nil, false)
 			if err == nil || !strings.Contains(err.Error(), example.want) {
 				t.Fatalf("continuation should fail explicitly with %s, got %v", example.want, err)
 			}
@@ -619,7 +687,7 @@ func TestKnowledgeSourcePageRejectsFinishedAndAmbiguousContinuations(t *testing.
 	}
 }
 
-func TestKnowledgeCitationsSupportPerFileAndFlattenedSelectors(t *testing.T) {
+func TestKnowledgeCitationsUseRepeatedIndexPerFile(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var request struct {
 			Sources []map[string]any `json:"sources"`
@@ -632,7 +700,7 @@ func TestKnowledgeCitationsSupportPerFileAndFlattenedSelectors(t *testing.T) {
 		for _, source := range request.Sources {
 			selected = append(selected, source["artifact_id"].(string)+":"+source["chunk_id"].(string))
 		}
-		if !slices.Equal(selected, []string{"first:chosen-a", "second:chosen-b"}) {
+		if !slices.Equal(selected, []string{"first:chosen-a", "first:chosen-c", "second:chosen-b"}) {
 			t.Errorf("citation selectors refer to different evidence: %v", selected)
 		}
 		_, _ = w.Write([]byte(`{"code":"OK","data":{"call_id":"cite","output":{"accepted":true}}}`))
@@ -645,19 +713,76 @@ func TestKnowledgeCitationsSupportPerFileAndFlattenedSelectors(t *testing.T) {
 	defer client.Close()
 	dir := t.TempDir()
 	a, b := filepath.Join(dir, "first.json"), filepath.Join(dir, "second.json")
-	if err := os.WriteFile(a, []byte(`{"artifacts":[{"artifact_id":"first","data":{"chunks":[{"chunk_id":"not-selected","file_id":"a"},{"chunk_id":"chosen-a","file_id":"a"}]}}]}`), 0600); err != nil {
+	if err := os.WriteFile(a, []byte(`{"artifacts":[{"artifact_id":"first","data":{"chunks":[{"chunk_id":"not-selected","file_id":"a"},{"chunk_id":"chosen-a","file_id":"a"},{"chunk_id":"chosen-c","file_id":"a"}]}}]}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(b, []byte(`{"artifacts":[{"artifact_id":"second","data":{"chunks":[{"chunk_id":"chosen-b","file_id":"b"}]}}]}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	for _, args := range [][]string{
-		{"--from", a, "--indices", "1", "--from", b, "--indices", "0"},
-		{"--from", a, "--from", b, "--indices", "1,2"},
-	} {
-		if err := runKnowledgeRuntime(NewContext(client, "ws1", false, true, true), "cite", args); err != nil {
+	ctx := NewContext(client, "ws1", false, true, true)
+	if err := runKnowledgeRuntime(ctx, "cite", []string{"--from", a, "--index", "1", "--index", "2", "--from", b, "--index", "0"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := runKnowledgeRuntime(ctx, "cite", []string{"--from", a, "--from", b, "--index", "1"}); err == nil || !strings.Contains(err.Error(), "after each --from") {
+		t.Fatalf("expected every indexed file to own its choices: %v", err)
+	}
+}
+
+func TestKnowledgeAcceptedCitationKeepsFullResultOnExplicitOutput(t *testing.T) {
+	const citation = `{"code":"OK","data":{"call_id":"cite","output":{"ok":true,"accepted":true,"selected":true,"source_count":1,"sources":[{"file_name":"report.pdf","pages":[7,13],"chunk_ids":["chunk"],"visual_refs":[{"object_id":"table","bbox":[1,2,3,4]}]}]},"metadata":{"knowledge_investigation":{"citation":"accepted"}}}}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/newmoi/semantic-models/runtime/cite" {
+			t.Errorf("unexpected path: %s", r.URL.Path)
+		}
+		_, _ = io.WriteString(w, citation)
+	}))
+	defer server.Close()
+	client, err := sdk.New(server.URL+"/newmoi", sdk.WithAPIKey("key"), sdk.WithRuntimeAuthorization("Bearer task"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	ctx := NewContext(client, "ws1", false, true, true)
+	args := []string{"--json", `{"sources":[]}`}
+	printed := captureStdout(t, func() {
+		if err := runKnowledgeRuntime(ctx, "cite", args); err != nil {
 			t.Fatal(err)
 		}
+	})
+	var brief, want any
+	if err := json.Unmarshal([]byte(printed), &brief); err != nil {
+		t.Fatal(err)
+	}
+	wantOutput := `{"call_id":"cite","output":{"ok":true,"accepted":true,"selected":true,"source_count":1,"sources":[{"file_name":"report.pdf","pages":[7,13]}]}}`
+	if err := json.Unmarshal([]byte(wantOutput), &want); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(brief, want) {
+		t.Fatalf("citation stdout = %s", printed)
+	}
+
+	path := filepath.Join(t.TempDir(), "citation.json")
+	captureStdout(t, func() {
+		if err := runKnowledgeRuntime(ctx, "cite", append(args, "--output", path)); err != nil {
+			t.Fatal(err)
+		}
+	})
+	full, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var result map[string]any
+	var response struct {
+		Data map[string]any
+	}
+	if err := json.Unmarshal(full, &result); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(citation), &response); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(result, response.Data) {
+		t.Fatalf("saved citation changed: %s", full)
 	}
 }
 
@@ -707,7 +832,7 @@ func TestKnowledgeReadContinuationAdvancesPastReceiptCursor(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := &sdk.KnowledgeReadEvidenceRequest{Cursor: structpb.NewNumberValue(6000)}
-	if err := knowledgeRequestFromResult(request, []string{path}, 0, nil, false, ""); err != nil {
+	if err := knowledgeRequestFromResult(request, []string{path}, 0, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	if request.GetCursor().GetNumberValue() != 6000 || request.GetArtifactId() != "retrieved" || request.GetChunkId() != "table" {
@@ -726,6 +851,7 @@ func TestKnowledgeSavedReadReceiptsContinueAndCite(t *testing.T) {
 			}
 			var cited []map[string]any
 			var cursors []float64
+			var localBatchCalls int
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				var request map[string]any
 				if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
@@ -740,6 +866,7 @@ func TestKnowledgeSavedReadReceiptsContinueAndCite(t *testing.T) {
 					return
 				}
 				if local {
+					localBatchCalls++
 					var receipts []any
 					for _, raw := range request["local_reads"].([]any) {
 						read := raw.(map[string]any)
@@ -758,6 +885,11 @@ func TestKnowledgeSavedReadReceiptsContinueAndCite(t *testing.T) {
 					if cursor > 0 {
 						output["content"], output["next_cursor"] = "語😀", float64(4)
 					}
+					output["table_context"] = "Unit: mm"
+					output["source_context"] = []any{map[string]any{"chunk_id": "heading", "content": "2025 specification"}}
+					if request["limit_chars"] == float64(1) {
+						output["content"] = strings.Repeat("x", 8001)
+					}
 				}
 				_ = json.NewEncoder(w).Encode(map[string]any{"code": "OK", "data": map[string]any{"call_id": "read", "output": output}})
 			}))
@@ -771,43 +903,149 @@ func TestKnowledgeSavedReadReceiptsContinueAndCite(t *testing.T) {
 					t.Error(err)
 				}
 			})
-			run := func(args ...string) {
+			run := func(args ...string) string {
 				t.Helper()
-				captureStdout(t, func() { err = ExecuteSemanticModelCommand(NewContext(client, "ws1", false, true, true), args) })
+				printed := captureStdout(t, func() { err = ExecuteSemanticModelCommand(NewContext(client, "ws1", false, true, true), args) })
 				if err != nil {
 					t.Fatal(err)
 				}
+				return printed
 			}
-			batch := filepath.Join(directory, "batch.json")
-			args := []string{"read-evidence", "--from", path, "--indices", "1,0", "--output", batch}
+			secondReceipt := filepath.Join(directory, "read-a.json")
 			if local {
-				args = append(args, "--local-read")
+				batch := filepath.Join(directory, "batch.json")
+				run("read-evidence", "--from", path, "--index", "1", "--index", "0", "--local-read", "--output", batch)
+				run("cite", "--from", batch, "--index", "0", "--index", "1")
+			} else {
+				firstReceipt := filepath.Join(directory, "read-b.json")
+				printed := run("read-evidence", "--from", path, "--index", "1", "--output", firstReceipt)
+				var inline knowledgeResultSummary
+				if err := json.Unmarshal([]byte(printed), &inline); err != nil {
+					t.Fatal(err)
+				}
+				passages, _ := inline.Output["passages"].([]any)
+				if inline.Path != firstReceipt || len(passages) != 1 || len(inline.ReadCommands) != 0 {
+					t.Fatalf("saved window should display directly with its receipt path: %s", printed)
+				}
+				passage := passages[0].(map[string]any)
+				if passage["content"] != "日本" || passage["input_index"] != float64(1) || passage["has_more"] != true || passage["next_cursor"] != float64(2) || passage["table_context"] != "Unit: mm" || !strings.Contains(printed, "2025 specification") {
+					t.Fatalf("saved window lost text, context or continuation: %s", printed)
+				}
+				run("read-evidence", "--from", path, "--index", "0", "--output", secondReceipt)
+				// Each receipt starts at zero, independent of its original search index.
+				run("cite", "--from", firstReceipt, "--index", "0", "--from", secondReceipt, "--index", "0")
 			}
-			run(args...)
-			// Indices belong to the saved receipt, not the original search order.
-			run("cite", "--from", batch, "--indices", "0,1")
 			want := []map[string]any{{"type": "rag_chunk", "artifact_id": "search", "chunk_id": "b", "file_id": "file-b", "semantic_model_id": float64(8)}, {"type": "rag_chunk", "artifact_id": "search", "chunk_id": "a", "file_id": "file-a", "semantic_model_id": float64(7)}}
 			gotJSON, _ := json.Marshal(cited)
 			wantJSON, _ := json.Marshal(want)
 			if string(gotJSON) != string(wantJSON) {
 				t.Fatalf("citation changed provenance or leaked read-only fields: %s", gotJSON)
 			}
+			if local {
+				secondPath := filepath.Join(directory, "another-result.json")
+				second := `{"artifacts":[{"artifact_id":"another","data":{"chunks":[{"chunk_id":"c","file_id":"file-c","semantic_model_id":8,"content":"Other"},{"chunk_id":"d","file_id":"file-d","semantic_model_id":8,"content":"交付说明"}]}}]}`
+				if err := os.WriteFile(secondPath, []byte(second), 0600); err != nil {
+					t.Fatal(err)
+				}
+				receipt := filepath.Join(directory, "quoted-receipt.json")
+				before := localBatchCalls
+				run("read-evidence", "--local-read", "--from", path, "--quote", "Other",
+					"--from", secondPath, "--quote", "交付", "--quote", "Other",
+					"--from", path, "--quote", "日本語", "--output", receipt)
+				if localBatchCalls-before != 1 {
+					t.Fatalf("四条引句应在一次请求中登记，实际调用 %d 次", localBatchCalls-before)
+				}
+				raw, err := os.ReadFile(receipt)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var savedReceipt struct {
+					Output struct {
+						Reads []struct {
+							InputIndex *int `json:"input_index"`
+						} `json:"reads"`
+					} `json:"output"`
+				}
+				if err := json.Unmarshal(raw, &savedReceipt); err != nil {
+					t.Fatal(err)
+				}
+				var originalIndices []int
+				for _, read := range savedReceipt.Output.Reads {
+					if read.InputIndex == nil {
+						t.Fatal("登记结果缺少引句在其来源文件中的原始位置")
+					}
+					originalIndices = append(originalIndices, *read.InputIndex)
+				}
+				if !slices.Equal(originalIndices, []int{1, 1, 0, 0}) {
+					t.Fatalf("引句的原始位置发生变化: %v", originalIndices)
+				}
+				cited = nil
+				run("cite", "--from", receipt, "--index", "3", "--index", "2", "--index", "1", "--index", "0")
+				var evidence []string
+				for _, source := range cited {
+					evidence = append(evidence, source["artifact_id"].(string)+"/"+source["chunk_id"].(string))
+				}
+				if !slices.Equal(evidence, []string{"search/a", "another/c", "another/d", "search/b"}) {
+					t.Fatalf("按登记结果位置引用时匹配到了错误的证据: %v", evidence)
+				}
+			}
 			if !local {
 				continued := filepath.Join(directory, "continued.json")
-				run("read-evidence", "--from", batch, "--index", "1", "--output", continued)
+				run("read-evidence", "--from", secondReceipt, "--index", "0", "--output", continued)
 				if !slices.Equal(cursors, []float64{0, 0, 2}) {
 					t.Fatalf("continuation restarted: %v", cursors)
 				}
 				cited = nil
-				run("cite", "--from", continued, "--indices", "0")
+				run("cite", "--from", continued, "--index", "0")
 				if cited[0]["chunk_id"] != "a" {
 					t.Fatalf("single receipt lost provenance: %v", cited)
+				}
+				inline := captureStdout(t, func() {
+					err = ExecuteSemanticModelCommand(NewContext(client, "ws1", false, true, true), []string{"read-evidence", "--from", path, "--index", "1"})
+				})
+				var result struct {
+					Output struct {
+						Passages []struct {
+							InputIndex int    `json:"input_index"`
+							Content    string `json:"content"`
+							HasMore    bool   `json:"has_more"`
+							NextCursor *int   `json:"next_cursor"`
+						} `json:"passages"`
+					} `json:"output"`
+				}
+				if err != nil || json.Unmarshal([]byte(inline), &result) != nil || len(result.Output.Passages) != 1 {
+					t.Fatalf("expected a single inline passage: %v %s", err, inline)
+				}
+				if passage := result.Output.Passages[0]; passage.InputIndex != 1 || passage.Content != "日本" || !passage.HasMore || passage.NextCursor == nil || *passage.NextCursor != 2 {
+					t.Fatalf("inline receipt lost its selector, text or cursor: %+v", passage)
+				}
+				redirected := filepath.Join(directory, "redirected.json")
+				if err := os.WriteFile(redirected, []byte(inline), 0600); err != nil {
+					t.Fatal(err)
+				}
+				cited = nil
+				run("cite", "--from", redirected, "--index", "0")
+				if len(cited) != 1 || cited[0]["chunk_id"] != "b" {
+					t.Fatalf("redirected read lost citation provenance: %v", cited)
 				}
 				captureStdout(t, func() {
 					err = ExecuteSemanticModelCommand(NewContext(client, "ws1", false, true, true), []string{"read-evidence", "--from", continued, "--index", "0"})
 				})
 				if err == nil || !strings.Contains(err.Error(), "CLI_KNOWLEDGE_SOURCE_COMPLETE") {
 					t.Fatalf("completed receipt restarted: %v", err)
+				}
+				oversizedPath := filepath.Join(directory, "oversized.json")
+				printed := run("read-evidence", "--from", path, "--index", "1", "--json", `{"limit_chars":1}`, "--output", oversizedPath)
+				var oversized knowledgeResultSummary
+				if err := json.Unmarshal([]byte(printed), &oversized); err != nil {
+					t.Fatal(err)
+				}
+				raw, err := os.ReadFile(oversizedPath)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if oversized.Path != oversizedPath || oversized.Output != nil || len(oversized.ReadCommands["content"]) == 0 || !strings.Contains(string(raw), strings.Repeat("x", 8001)) {
+					t.Fatal("oversized window must keep the complete receipt and its existing reading command")
 				}
 			}
 		})
@@ -840,7 +1078,7 @@ func TestKnowledgeReadReceiptDoesNotAuthorizeOrRegisterPartialContent(t *testing
 	})
 	ctx := NewContext(client, "ws1", false, true, true)
 	printed := captureStdout(t, func() {
-		err = ExecuteSemanticModelCommand(ctx, []string{"cite", "--from", path, "--indices", "0", "--output", filepath.Join(directory, "cited.json")})
+		err = ExecuteSemanticModelCommand(ctx, []string{"cite", "--from", path, "--index", "0", "--output", filepath.Join(directory, "cited.json")})
 	})
 	if err == nil || !strings.Contains(printed, "CURRENT_TASK_EVIDENCE_REQUIRED") {
 		t.Fatalf("receipt bypassed owner rejection: %s %v", printed, err)
@@ -861,7 +1099,7 @@ func TestKnowledgeReadReceiptDoesNotAuthorizeOrRegisterPartialContent(t *testing
 		if err := os.WriteFile(path, []byte(malformed), 0600); err != nil {
 			t.Fatal(err)
 		}
-		err := knowledgeRequestFromResult(&sdk.KnowledgeCiteRequest{}, []string{path}, -1, []string{"0"}, false, "")
+		err := knowledgeRequestFromResult(&sdk.KnowledgeCiteRequest{}, []string{path}, -1, []int{0}, false)
 		if err == nil || !strings.Contains(err.Error(), "CLI_KNOWLEDGE_RESULT_INVALID") {
 			t.Fatalf("malformed receipt accepted: %s %v", malformed, err)
 		}
@@ -887,6 +1125,55 @@ func TestKnowledgeResultPublicationIsCompleteAndExclusive(t *testing.T) {
 	}
 }
 
+func TestKnowledgeMarkdownUsesSavedDocumentIdentity(t *testing.T) {
+	source := func(file, markdown string) map[string]any {
+		return map[string]any{"file_id": file, "markdown_file_id": markdown}
+	}
+	for _, tc := range []struct {
+		name   string
+		chunks []any
+		index  int
+		want   string
+		code   string
+	}{
+		{"single document", []any{source("f1", ""), source("f1", "m1"), source("f1", "m1")}, -1, "m1", ""},
+		{"explicit document", []any{source("f1", "m1"), source("f2", "m2")}, 1, "m2", ""},
+		{"multiple documents", []any{source("f1", "m1"), source("f2", "m2")}, -1, "", "CLI_KNOWLEDGE_SOURCE_SELECTION_REQUIRED"},
+		{"partly resolved multiple documents", []any{source("f1", "m1"), source("f2", "")}, -1, "", "CLI_KNOWLEDGE_SOURCE_SELECTION_REQUIRED"},
+		{"conflicting Markdown locators", []any{source("f1", "m1"), source("f1", "m2")}, -1, "", "CLI_KNOWLEDGE_SOURCE_SELECTION_REQUIRED"},
+		{"missing Markdown locator", []any{source("f1", "")}, -1, "", "CLI_KNOWLEDGE_RESULT_MISSING_MARKDOWN_LOCATOR"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			artifact, err := structpb.NewStruct(map[string]any{"artifact_id": "retrieval", "data": map[string]any{"chunks": tc.chunks}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, err := protojson.Marshal(&sdk.KnowledgeRuntimeResult{Artifacts: []*structpb.Struct{artifact}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(t.TempDir(), "search.json")
+			if err := os.WriteFile(path, raw, 0600); err != nil {
+				t.Fatal(err)
+			}
+			for _, request := range []interface {
+				proto.Message
+				GetMarkdownFileId() string
+			}{&sdk.KnowledgeReadDocumentRequest{}, &sdk.KnowledgeSearchDocumentRequest{Query: "needle"}} {
+				err := knowledgeRequestFromResult(request, []string{path}, tc.index, nil, false)
+				if tc.code != "" {
+					var failure *sdk.Error
+					if !errors.As(err, &failure) || failure.Code != tc.code {
+						t.Fatalf("%T error = %v, want %s", request, err, tc.code)
+					}
+				} else if got := request.GetMarkdownFileId(); err != nil || got != tc.want {
+					t.Fatalf("%T markdown_file_id = %q, error = %v, want %q", request, got, err, tc.want)
+				}
+			}
+		})
+	}
+}
+
 func TestKnowledgeEvidenceUsesSavedIdentity(t *testing.T) {
 	artifact, err := structpb.NewStruct(map[string]any{"artifact_id": "opaque-id-should-never-be-retyped", "data": map[string]any{"chunks": []any{map[string]any{"semantic_model_id": 5000000000, "chunk_id": "c1", "file_id": "f1", "markdown_file_id": "m1", "content": "日本語😀"}}}})
 	if err != nil {
@@ -901,18 +1188,18 @@ func TestKnowledgeEvidenceUsesSavedIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	read := &sdk.KnowledgeReadEvidenceRequest{}
-	if err := knowledgeRequestFromResult(read, []string{path}, 0, nil, false, ""); err != nil {
+	if err := knowledgeRequestFromResult(read, []string{path}, 0, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	if read.GetArtifactId() != "opaque-id-should-never-be-retyped" || read.GetChunkId() != "c1" || read.GetSemanticModelId() != 5000000000 {
 		t.Fatalf("read=%v", read)
 	}
-	if err := knowledgeRequestFromResult(read, []string{path}, 1, nil, false, ""); err == nil {
+	if err := knowledgeRequestFromResult(read, []string{path}, 1, nil, false); err == nil {
 		t.Fatal("out-of-range index was accepted")
 	}
 	part := int32(0)
 	page := &sdk.KnowledgeReadEvidenceRequest{PartIndex: &part}
-	if err := knowledgeRequestFromResult(page, []string{path}, 0, nil, false, ""); err != nil {
+	if err := knowledgeRequestFromResult(page, []string{path}, 0, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	if page.GetArtifactId() != read.GetArtifactId() || page.GetChunkId() != "" || page.GetFileId() != "" || page.SemanticModelId != nil {
@@ -923,7 +1210,7 @@ func TestKnowledgeEvidenceUsesSavedIdentity(t *testing.T) {
 	if err := os.WriteFile(second, []byte(strings.ReplaceAll(string(raw), `"c1"`, `"c2"`)), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := knowledgeRequestFromResult(cite, []string{path, second}, -1, []string{"0", "1"}, false, ""); err != nil {
+	if err := knowledgeRequestFromResult(cite, []string{path, second}, -1, []int{0, 1}, false); err != nil {
 		t.Fatal(err)
 	}
 	var cited []string
@@ -956,7 +1243,7 @@ func TestKnowledgeSearchRetainsRuntimeIdentityAndCompleteFile(t *testing.T) {
 	}
 	defer client.Close()
 	path := filepath.Join(t.TempDir(), "search.json")
-	if err := runKnowledgeRuntime(NewContext(client, "ws1", false, true, true), "search", []string{"--keywords", "test", "--output", path}); err != nil {
+	if err := runKnowledgeRuntime(NewContext(client, "ws1", false, true, true), "search", []string{"--keyword", "test", "--output", path}); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := os.ReadFile(path)
@@ -979,16 +1266,16 @@ func TestKnowledgeInventoryScopesSearchWithoutInventingEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	search := &sdk.KnowledgeSearchRequest{Keywords: []string{"retention"}}
-	if err := knowledgeRequestFromResult(search, []string{path}, 0, nil, false, ""); err != nil {
+	if err := knowledgeRequestFromResult(search, []string{path}, 0, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(search.GetFileIds(), []string{"exact-file-id"}) || !slices.Equal(search.GetKeywords(), []string{"retention"}) {
 		t.Fatalf("inventory search lost its source or query: %v", search)
 	}
-	if err := knowledgeRequestFromResult(&sdk.KnowledgeReadEvidenceRequest{}, []string{path}, 0, nil, false, ""); err == nil || !strings.Contains(err.Error(), "CLI_KNOWLEDGE_RESULT_MISSING_RETRIEVAL") {
+	if err := knowledgeRequestFromResult(&sdk.KnowledgeReadEvidenceRequest{}, []string{path}, 0, nil, false); err == nil || !strings.Contains(err.Error(), "CLI_KNOWLEDGE_RESULT_MISSING_RETRIEVAL") {
 		t.Fatalf("file inventory was treated as retrieved evidence: %v", err)
 	}
-	if err := knowledgeRequestFromResult(&sdk.KnowledgeCiteRequest{}, []string{path}, -1, []string{"0"}, false, ""); err == nil || !strings.Contains(err.Error(), "CLI_KNOWLEDGE_RESULT_MISSING_RETRIEVAL") {
+	if err := knowledgeRequestFromResult(&sdk.KnowledgeCiteRequest{}, []string{path}, -1, []int{0}, false); err == nil || !strings.Contains(err.Error(), "CLI_KNOWLEDGE_RESULT_MISSING_RETRIEVAL") {
 		t.Fatalf("file inventory was accepted as an answer citation: %v", err)
 	}
 }
@@ -1016,7 +1303,7 @@ func TestKnowledgeInventoryReaderAndMissingLocalResultRecovery(t *testing.T) {
 	t.Cleanup(func() { _ = client.Close() })
 	ctx := NewContext(client, "ws1", false, true, true)
 	for _, mistakenSource := range []string{"Guide.md", "guide-id"} {
-		err := ExecuteSemanticModelCommand(ctx, []string{"search", "--from", filepath.Join(t.TempDir(), mistakenSource), "--keywords", "retention"})
+		err := ExecuteSemanticModelCommand(ctx, []string{"search", "--from", filepath.Join(t.TempDir(), mistakenSource), "--keyword", "retention"})
 		var failure *sdk.Error
 		if !errors.As(err, &failure) || failure.Code != "CLI_KNOWLEDGE_LOCAL_RESULT_NOT_FOUND" || failure.Details["expected"] != "saved_local_result_path" {
 			t.Fatalf("missing local receipt has no actionable classification: %v", err)
@@ -1047,7 +1334,7 @@ func TestKnowledgeInventoryReaderAndMissingLocalResultRecovery(t *testing.T) {
 		t.Fatalf("inventory reader lost its selector or filename: %s %v", data, err)
 	}
 	captureStdout(t, func() {
-		if err := ExecuteSemanticModelCommand(ctx, []string{"search", "--from", path, "--index", "0", "--keywords", "retention"}); err != nil {
+		if err := ExecuteSemanticModelCommand(ctx, []string{"search", "--from", path, "--index", "0", "--keyword", "retention"}); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -1092,9 +1379,15 @@ func TestKnowledgeUnexpectedQueryArgumentsExplainHowToPreserveEveryQuery(t *test
 					t.Error(err)
 				}
 			})
-			err = ExecuteSemanticModelCommand(NewContext(client, "ws1", false, true, true), []string{operation, "--keywords", "first", "second"})
-			if err == nil || !strings.Contains(err.Error(), "CLI_KNOWLEDGE_INPUT_INVALID") || !strings.Contains(err.Error(), "--keywords") {
-				t.Fatalf("rejected multiple queries without explaining their applicable flag: %v", err)
+			ctx := NewContext(client, "ws1", false, true, true)
+			for _, args := range [][]string{
+				{operation, "--keyword", "first", "stray"},
+				{operation, "--keyword", "first", "--request-id", "valid", "stray"},
+			} {
+				err = ExecuteSemanticModelCommand(ctx, args)
+				if err == nil || !strings.Contains(err.Error(), "CLI_KNOWLEDGE_INPUT_INVALID") || !strings.Contains(err.Error(), "--keyword") {
+					t.Fatalf("expected a repeatable keyword flag hint for %v: %v", args, err)
+				}
 			}
 		})
 	}
@@ -1147,9 +1440,10 @@ func TestKnowledgeRuntimeLargeResultsAndRejectedCalls(t *testing.T) {
 
 func TestKnowledgeCitationReceiptDrivesExactReadRepair(t *testing.T) {
 	t.Chdir(t.TempDir())
+	const nextCall = `{"next_call":{"tool_id":"read_artifact","arguments":{"artifact_id":"exact-artifact","chunk_id":"exact-chunk","file_id":"exact-file","semantic_model_id":5000000000,"cursor":{"item_index":2,"content_offset":37}}}}`
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/newmoi/semantic-models/runtime/cite" {
-			_, _ = w.Write([]byte(`{"code":"OK","data":{"call_id":"repair-receipt","output":{"accepted":false,"sources":[{"next_call":{"tool_id":"read_artifact","arguments":{"artifact_id":"exact-artifact","chunk_id":"exact-chunk","file_id":"exact-file","semantic_model_id":5000000000,"cursor":{"item_index":2,"content_offset":37}}}}]}}}`))
+			_, _ = w.Write([]byte(`{"code":"OK","data":{"call_id":"repair-receipt","output":{"accepted":false,"sources":[` + nextCall + `,` + nextCall + `]}}}`))
 			return
 		}
 		var request map[string]any
@@ -1172,11 +1466,25 @@ func TestKnowledgeCitationReceiptDrivesExactReadRepair(t *testing.T) {
 	}
 	defer client.Close()
 	ctx := NewContext(client, "ws1", false, true, true)
-	if err := runKnowledgeRuntime(ctx, "cite", []string{"--json", `{"sources":[]}`}); err == nil {
-		t.Fatal("incomplete citation was accepted")
-	}
-	if err := runKnowledgeRuntime(ctx, "read-evidence", []string{"--from", "kb-results/repair-receipt.json", "--index", "0"}); err != nil {
+	printed := captureStdout(t, func() {
+		if err := runKnowledgeRuntime(ctx, "cite", []string{"--json", `{"sources":[]}`}); err == nil {
+			t.Fatal("incomplete citation was accepted")
+		}
+	})
+	var repair knowledgeResultSummary
+	if err := json.Unmarshal([]byte(printed), &repair); err != nil {
 		t.Fatal(err)
+	}
+	if len(repair.NextRead) != 2 {
+		t.Fatalf("citation rejection should return separate commands for both passages: %v", repair.NextRead)
+	}
+	for index, command := range repair.NextRead {
+		if len(command) != 7 || command[5] != "--index" || command[6] != strconv.Itoa(index) {
+			t.Fatalf("repair command should read one passage: %v", command)
+		}
+		if err := ExecuteSemanticModelCommand(ctx, command[2:]); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
@@ -1200,7 +1508,11 @@ func TestKnowledgeSavedSearchProvidesReadableEvidenceAndExactSelectors(t *testin
 			return
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"code": "OK", "data": map[string]any{
-			"call_id": "lookup", "output": map[string]any{"model_view": "INDEX 0 | FILE Guide\nCatalog contains databases", "chunk_count": 1},
+			"call_id": "lookup", "output": map[string]any{
+				"model_view": "INDEX 0 | FILE Guide\n" + content, "chunk_count": 1,
+				"model_view_indices": []int{0},
+				"chunks":             []any{map[string]any{"content_preview_truncated": false}},
+			},
 			"artifacts": []any{map[string]any{"artifact_id": "opaque_artifact_9", "data": map[string]any{"chunks": []any{map[string]any{
 				"semantic_model_id": 7, "chunk_id": "chunk_73", "file_id": "guide", "file_name": "Guide", "content": content,
 			}}}}},
@@ -1214,7 +1526,7 @@ func TestKnowledgeSavedSearchProvidesReadableEvidenceAndExactSelectors(t *testin
 	defer client.Close()
 	ctx := NewContext(client, "ws1", false, true, true)
 	printed := captureStdout(t, func() {
-		if err := runKnowledgeRuntime(ctx, "search", []string{"--keywords", "Catalog", "--output", "lookup.json"}); err != nil {
+		if err := runKnowledgeRuntime(ctx, "search", []string{"--keyword", "Catalog", "--output", "lookup.json"}); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -1222,38 +1534,31 @@ func TestKnowledgeSavedSearchProvidesReadableEvidenceAndExactSelectors(t *testin
 	if err := json.Unmarshal([]byte(printed), &summary); err != nil {
 		t.Fatal(err)
 	}
-	path, ok := summary["reading_path"].(string)
-	if !ok {
-		t.Fatalf("saved evidence has no readable view: %s", printed)
+	if _, exists := summary["guidance"]; exists {
+		t.Fatal("successful search receipt should carry evidence and selectors, not repeat general usage instructions")
 	}
-	view, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
+	if summary["reading_path"] != nil {
+		t.Fatalf("normal search should deliver evidence inline, not a file inspection task: %s", printed)
 	}
-	if !strings.Contains(string(view), content) || !strings.Contains(string(view), `"index":0`) || !strings.Contains(string(view), "Guide") {
-		t.Fatalf("readable evidence lost content/source/selectors: %s", view)
-	}
-	// Execute the advertised inspection command against the saved receipt,
-	// rather than assuming console-summary fields also exist in that file.
+	// Fully displayed evidence remains directly citable without a suggested read.
 	var commands struct {
 		ReadCommands map[string][]string `json:"read_commands"`
 	}
 	if err := json.Unmarshal([]byte(printed), &commands); err != nil {
 		t.Fatal(err)
 	}
-	args := commands.ReadCommands["preview"]
-	if len(args) == 0 {
-		t.Fatal("saved search has no executable preview reader")
+	if len(commands.ReadCommands) != 0 {
+		t.Fatalf("fully displayed evidence should not suggest additional reads: %v", commands.ReadCommands)
 	}
-	preview, err := exec.CommandContext(t.Context(), args[0], args[1:]...).CombinedOutput()
-	if err != nil {
-		t.Fatalf("inspect saved result: %v: %s", err, preview)
+	preview, _ := summary["evidence_preview"].(string)
+	if !strings.Contains(preview, "INDEX 0 | FILE Guide") || !strings.Contains(preview, "Catalog contains databases") {
+		t.Fatalf("inline evidence lost the fact or selector: %s", preview)
 	}
-	if !strings.Contains(string(preview), "INDEX 0 | FILE Guide") || !strings.Contains(string(preview), "Catalog contains databases") {
-		t.Fatalf("saved preview lost the fact or its selector: %s", preview)
+	if commands.ReadCommands["evidence"] != nil || commands.ReadCommands["preview"] != nil {
+		t.Fatal("search should not require JSON inspection")
 	}
 	captureStdout(t, func() {
-		if err := runKnowledgeRuntime(ctx, "cite", []string{"--from", summary["path"].(string), "--indices", "0"}); err != nil {
+		if err := runKnowledgeRuntime(ctx, "cite", []string{"--from", summary["path"].(string), "--index", "0"}); err != nil {
 			t.Fatal(err)
 		}
 	})

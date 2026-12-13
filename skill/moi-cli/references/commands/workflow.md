@@ -156,7 +156,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 ## workflow create-workflow-template
 
 - `--description`: Template description
-- `--dsl-yaml`: dslYAML
+- `--dsl-yaml`: DSL YAML: inline content, @path file input, @- stdin, or a bare existing file path
 - `--input-form`: JSON-encoded runtime fields string; empty clears the form
 - `--is-builtin`: Builtin template flag; the server validates creation and type changes
 - `--name`: name
@@ -200,7 +200,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--cron-expression`: Cron expression; see workflow update --help for syntax, timezone and examples
 - `--default-values-file`: Workflow default values JSON file
 - `--description`: Workflow description
-- `--dsl-yaml`: dslYAML
+- `--dsl-yaml`: DSL YAML: inline content, @path file input, @- stdin, or a bare existing file path
 - `--dynamic-service-file`: Dynamic service configuration JSON file
 - `--execution-mode`: Workflow execution mode: one_shot, cron, volume_trigger or dynamic_service
 - `--name`: name
@@ -538,7 +538,8 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 - `--json`: json
 - `--json-file`: json-file
-- `--project-dir`: Workflow authoring directory in this filesystem (requires a live runtime task)
+- `--project-dir`: Workflow authoring directory in this filesystem
+- `--test-result-id`: Product workflow test receipt ID
 - `--workspace-id`: workspace-id
 
 ## workflow switch-artifact-effective-revisions
@@ -563,7 +564,8 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--case`: One JSON filename under project tests/cases (diagnostic only)
 - `--json`: json
 - `--json-file`: json-file
-- `--project-dir`: Workflow authoring directory in this filesystem (requires a live runtime task)
+- `--project-dir`: Workflow authoring directory in this filesystem
+- `--test-result-id`: Product workflow test receipt ID for verification-only
 - `--verification-only`: Re-run project verification against the preceding suite execution
 - `--workspace-id`: workspace-id
 
@@ -572,6 +574,8 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--json`: JSON object containing the required input payload
 - `--json-file`: JSON file containing the required input payload
 - `--operator-id`: operatorID
+- `--output-file`: Write the full runtime_output as indented JSON to this file
+- `--wait-timeout-seconds`: Seconds to wait for the test run to finish (0: server default)
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## workflow update
@@ -579,7 +583,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--cron-expression`: Cron expression; see workflow update --help for syntax, timezone and examples
 - `--default-values-file`: Workflow default values JSON file
 - `--description`: Workflow description; pass an empty value to clear it
-- `--dsl-yaml`: Replacement DSL YAML; pass an empty value to clear it
+- `--dsl-yaml`: Replacement DSL YAML (inline, @path, @- stdin, or bare file path); pass an empty value to clear it
 - `--dynamic-service-file`: Dynamic service configuration JSON file
 - `--execution-mode`: Workflow execution mode: one_shot, cron, volume_trigger or dynamic_service
 - `--name`: Workflow name
@@ -609,7 +613,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 ## workflow update-workflow-template
 
 - `--description`: Template description
-- `--dsl-yaml`: dslYAML
+- `--dsl-yaml`: DSL YAML: inline content, @path file input, @- stdin, or a bare existing file path
 - `--input-form`: JSON-encoded runtime fields string; empty clears the form
 - `--is-builtin`: Builtin template flag; the server validates creation and type changes
 - `--name`: name

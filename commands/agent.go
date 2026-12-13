@@ -146,7 +146,9 @@ func ExecuteAgentCommand(ctx *Context, args []string) error {
 	case "list":
 		return runAgentServiceList(ctx, args[1:])
 	case "executor-health":
-		return runAgentServiceExecutorHealth(ctx, args[1:])
+		return runAgentExecutorHealth(ctx, sub, "ExecutorHealth", args[1:])
+	case "automation-sandbox-health":
+		return runAgentExecutorHealth(ctx, sub, "AutomationSandboxHealth", args[1:])
 	case "preview-query-visual":
 		return runAgentServicePreviewQueryVisual(ctx, args[1:])
 	case "admin-feedback-ticket":
@@ -260,6 +262,7 @@ Subcommands:
   unpack                          Restore editable sources from a .moiagent package
   list                            AgentService.List
   executor-health                 AgentService.ExecutorHealth
+  automation-sandbox-health       AgentService.AutomationSandboxHealth
   runtime-browser-token           AgentService.RuntimeBrowserToken
   connect-runtime-browser         AgentService.ConnectRuntimeBrowser (handshake probe)
   connect-browser                 Read the initial task browser event and image
@@ -964,7 +967,7 @@ func runAgentBindChannel(ctx *Context, args []string) error {
 		return err
 	}
 	if instance.ID != *instanceID || instance.Provider != *provider || instance.WorkspaceID != wid || instance.ChannelType == "" {
-		return &sdk.Error{Code: "ErrResponseInvalid", Message: "channel instance response does not match the requested instance"}
+		return &sdk.Error{Code: sdk.CodeErrResponseInvalid, Message: "channel instance response does not match the requested instance"}
 	}
 	result, err := agents.ResourcePatch(requestContext, "agents", "/"+url.PathEscape(agentID)+"/bindings",
 		map[string]any{"binding_ops": []map[string]any{{
@@ -982,7 +985,7 @@ func runAgentBindChannel(ctx *Context, args []string) error {
 			ids, _ := binding["channel_instance_ids"].([]any)
 			return binding["provider"] == instance.Provider && binding["channel_type"] == instance.ChannelType && slices.Contains(ids, any(instance.ID))
 		}) {
-		return &sdk.Error{Code: "ErrResponseInvalid", Message: "Agent bindings response does not confirm the requested channel binding"}
+		return &sdk.Error{Code: sdk.CodeErrResponseInvalid, Message: "Agent bindings response does not confirm the requested channel binding"}
 	}
 	return printJSON(map[string]any{
 		"agent_id": agentID, "agent_workspace_id": agentWorkspaceID, "provider": instance.Provider,
@@ -1437,7 +1440,6 @@ func runAgentServiceWorkspaceMCP(ctx *Context, args []string) error {
 	agentID := fs.String("agent-id", "", "agent-id")
 	bodyJSON := fs.String("json", "", "Request JSON")
 	bodyFile := fs.String("json-file", "", "Request JSON file")
-	grantFile := fs.String("runtime-token-file", "", "Runtime grant file")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -1453,22 +1455,8 @@ func runAgentServiceWorkspaceMCP(ctx *Context, args []string) error {
 	if err := json.Unmarshal(rawBody, &request); err != nil {
 		return fmt.Errorf("parse --json: %w", err)
 	}
-	client := ctx.Client
-	if *grantFile != "" {
-		raw, err := os.ReadFile(*grantFile)
-		if err != nil {
-			return err
-		}
-		client, err = sdk.New(ctx.Endpoint, sdk.WithAPIKey(ctx.APIKey), sdk.WithRuntimeAuthorization("Bearer "+strings.TrimSpace(string(raw))))
-		if err != nil {
-			return err
-		}
-	}
-	if client != ctx.Client {
-		defer client.Close()
-	}
-	result, err := client.Agents(wid).WorkspaceMCP(context.Background(), *agentID, &request)
-	if err != nil {
+	result, err := ctx.Client.Agents(wid).WorkspaceMCP(context.Background(), *agentID, &request)
+	if err != nil || result == nil {
 		return err
 	}
 	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })

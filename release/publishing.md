@@ -36,6 +36,12 @@ astra-qa login --device-code
 
 ## 当前范围
 
+### 从 GitHub Release 获取 moi-cli
+
+默认 `moi_mode=release`，填写 `moi_release_version=5.2.3` 会读取 `matrixorigin/moi-cli` 的 `v5.2.3`。`moi_version` 留空。流程校验 GitHub asset digest、`SHA256SUMS`、归档成员和 `BUILD.txt`，所有选定平台必须对应同一版本及 Matrixflow 源 SHA。逐平台在执行 CLI 前再次校验 binary 摘要，再运行原有版本、更新协议和 Astra Skill 检查。任一步失败都会终止。验证阶段无 OSS 发布凭据。QA snapshot 继续使用自己的 `source` / `reuse` 选项。
+
+公开包在根目录提供 `moi-cli` 和 `BUILD.txt` 两个普通文件。导入旧包时允许忽略这两个文件各自的 macOS AppleDouble v2 伴随文件（`._moi-cli`、`._BUILD.txt`，每个最多 64 KiB）。元数据只参与原始压缩包摘要校验，不写入候选产物。其他额外条目、重复名称和链接会导致导入失败。
+
 ### 只升级 Astra，保留 moi-cli
 
 使用 `operation=build`、`moi_mode=reuse`，并提供不可变的 `moi_ref`（来源 bundle ID）与 `moi_manifest_sha256`。`moi_version` 留空，resolve job 从摘要校验通过的 manifest 推导版本和原始 `moi_source_sha`；后续所有构建、组装、上传步骤使用同一份解析结果。可同时选择 `astra_mode=source` 并提供新版 Astra 的版本与 commit。
@@ -46,10 +52,10 @@ astra-qa login --device-code
 
 安装／更新仍消费完整的三个组件清单，moi-cli 同版本同摘要保持不变。QA 到 Prod 的晋级沿用原入口，不重新构建；兼容标识、地址约束和渠道降级检查不变。复用二进制不代表确认新版 Astra 与服务端业务协议兼容，仍需 QA 验收。
 
-- 在 Linux/macOS × amd64/arm64 原生 runner 构建并运行 moi-cli，执行 CLI 单测、Skill 生成一致性及既有安装器回归。
-- 默认 `source` 模式：将 `matrixorigin/Astra` 的分支、tag 或 commit 一次解析成固定 SHA，再在所选平台编译 astra／astra-edge（默认四个平台），不等待 Astra GitHub Release，不构建服务端镜像、Web 或 SDK 包。分配 native runner 前检查源码版本及上游构建步骤合同，编译后执行 TLS、版本、help 和真实 Astra Skill 发现检查。
-- 保留 `release` 模式：从已发布的明确版本获取 astra／astra-edge，核验 GitHub Release asset 的 SHA256、大小、归档白名单及 binary 版本，执行同样的离线探针。不回退到 latest，不是只做交叉编译。
-- 增加 `reuse` 模式：按已有 OSS bundle 和可信 manifest SHA256，直接复用 Astra／Edge 原始归档，不重新编译、不重新打包；仍在所选平台运行版本、help 和 Skill 探针。来源 bundle 必须包含全部所选平台，否则在分配 native runner 前失败。
+- 在所选 Linux/macOS 原生 runner 验证 moi-cli。`moi_mode=source` 还会编译 CLI，执行 CLI 单测与 Skill 生成一致性检查。
+- `astra_mode=source`（Astra 的默认选项）：将 `matrixorigin/Astra` 的分支、tag 或 commit 一次解析成固定 SHA，再在所选平台编译 astra／astra-edge（默认四个平台），不等待 Astra GitHub Release，不构建服务端镜像、Web 或 SDK 包。分配 native runner 前检查源码版本及上游构建步骤合同，编译后执行 TLS、版本、help 和真实 Astra Skill 发现检查。
+- `astra_mode=release`：从已发布的明确版本获取 astra／astra-edge，核验 GitHub Release asset 的 SHA256、大小、归档白名单及 binary 版本，执行同样的离线探针。不回退到 latest，不是只做交叉编译。
+- `astra_mode=reuse`：按已有 OSS bundle 和可信 manifest SHA256，直接复用 Astra／Edge 原始归档，不重新编译、不重新打包；仍在所选平台运行版本、help 和 Skill 探针。来源 bundle 必须包含全部所选平台，否则在分配 native runner 前失败。
 - 生成三个组件各自的确定性归档、所选平台完整配套清单。Skill 内嵌在 moi-cli 中，不作为独立对象上传。不能把缺失的候选产物自动当成单平台发布。
 - 上传到 `oss://astra-suite` 的 `components/`、`bundles/`。`operation=build` 只生成 QA bundle；勾选 `publish_channel` 时最后更新 `channels/qa.json`，不写 Prod 固定脚本或渠道。`promote-environment` 复用 QA 组件，只上传新的 Prod manifest／版本化 installer，再更新 `channels/stable/install.sh` 和 `channels/stable.json`。相同组件内容复用，已有同名不同内容拒绝覆盖。
 - 候选构建与验证 job 不接触 OSS Secrets。只有上传／渠道推进 step 持有发布凭据，不在这些 step 执行下载的 binary。
@@ -144,20 +150,22 @@ QA channel 到期后续期：选 `operation=publish-channel`，填写原来的 Q
 
 | 模式 | 必填字段（除带默认值的选择项） |
 | --- | --- |
-| build / source | QA `bundle_version`（以 `-qa` 结尾）、`moi_version`、`astra_version`、`astra_ref`（默认 main）、`astra_url`、`compatibility_reference`（默认 moi-native-v1） |
-| build / release | QA `bundle_version`、`moi_version`、`astra_version`、`astra_url`、`compatibility_reference` |
-| build / reuse | QA `bundle_version`、`moi_version`、`astra_ref`（改填已有 OSS bundle ID）、`manifest_sha256`、`astra_url`、`compatibility_reference` |
+| build / Astra source | QA `bundle_version`（以 `-qa` 结尾）、`astra_version`、`astra_ref`（默认 main）、`astra_url`、`compatibility_reference`（默认 moi-native-v1） |
+| build / Astra release | QA `bundle_version`、`astra_version`、`astra_url`、`compatibility_reference` |
+| build / Astra reuse | QA `bundle_version`、`astra_ref`（改填已有 OSS bundle ID）、`manifest_sha256`、`astra_url`、`compatibility_reference` |
 | promote-environment | QA `bundle_version`、原 QA Summary 中的 `manifest_sha256`、Prod `astra_url` |
 | publish-channel | 已上传的 QA `bundle_version`、原 QA Summary 中的 `manifest_sha256` |
 | promote | 已上传的 Prod `bundle_version`、原上传 Summary 中的 `manifest_sha256` |
 
-所有 build 模式还必须预先设置仓库 **Variable** `MOI_RELEASE_ASTRA_URL_QA`，`promote-environment` 和 `promote` 需要 `MOI_RELEASE_ASTRA_URL_PROD`，包括 dry-run。它们是 Astra 登录／聊天 HTTPS origin，不是镜像名、OSS 下载地址或 Secret。`astra_url` 必须与对应 Variable 完全一致。实际写 OSS（`dry_run=false`）还需配置前述两个 AK/SK Secrets；只能从 MOI `dev` 运行。
+所有 build 模式还需按 `moi_mode` 填写下表对应的 CLI 来源参数，并预先设置仓库 **Variable** `MOI_RELEASE_ASTRA_URL_QA`，`promote-environment` 和 `promote` 需要 `MOI_RELEASE_ASTRA_URL_PROD`，包括 dry-run。它们是 Astra 登录／聊天 HTTPS origin，不是镜像名、OSS 下载地址或 Secret。`astra_url` 必须与对应 Variable 完全一致。实际写 OSS（`dry_run=false`）还需配置前述两个 AK/SK Secrets；只能从 MOI `dev` 运行。
 
 | Input | 说明 |
 | --- | --- |
 | `operation` | `build` 构建并上传 QA；`publish-channel` 续期已上传的 QA bundle；`promote-environment` 把 QA bundle 零编译晋级为 Prod；`promote` 续期已是 Prod 的 bundle |
 | `bundle_version` | QA 为 `2026.09.22.1-qa`；Prod 为去掉 `-qa` 后的 `2026.09.22.1`。同名不同清单拒绝覆盖 |
-| `moi_version` | moi-cli 的版本，不带 `v`；通过 `-X main.version=...` 写入 binary。内容变化必须更换版本 |
+| `moi_mode` | `release`（默认）使用公开 GitHub Release，`source` 编译固定源码，`reuse` 保留已有 OSS bundle 的 CLI |
+| `moi_release_version` | `moi_mode=release` 必填。固定公开 Release 版本，不带 `v`，例如 `5.2.3` |
+| `moi_version` | `moi_mode=source` 必填，默认 release 模式留空。版本不带 `v`，通过 `-X main.version=...` 写入 binary。内容变化必须更换版本 |
 | `moi_source_ref` | `moi_mode=source` 的上游 Matrixflow 分支/tag/commit，默认 `dev`。构建前固定完整 SHA，清单记录为 `moi_source_sha`；reuse 和晋升忽略此参数 |
 | `astra_mode` | 默认 `source`，直接编译；`release` 使用已有 GitHub Release；`reuse` 使用已上传 OSS bundle 的 Astra／Edge |
 | `astra_ref` | **matrixorigin/Astra 仓库**的分支、tag 或完整 commit，source 模式默认 `main`；reuse 必须改填已有 OSS bundle 版本；release/promote 忽略。MOI 源码由独立的 `moi_source_ref` 决定 |
@@ -169,7 +177,7 @@ QA channel 到期后续期：选 `operation=publish-channel`，填写原来的 Q
 | `dry_run` | 默认 true；只验证，不读取发布 Secrets、不上传；publish-channel、promote、reuse、promote-environment 会匿名读取 OSS。其中 `promote-environment` 会读取当前公开的 stable channel，按实际 Prod 兼容标识生成摘要并校验；正式发布仍会重新读取渠道，以当时的状态为准。dry-run 的 Summary 会标明没有写入 |
 | `publish_channel` | build 默认 false；为 true 且非 dry-run 时，只把 `channels/qa.json` 指向本次 QA bundle |
 
-只修复 moi-cli：选择 `operation=build`、`astra_mode=reuse`，提高 `moi_version` 与新 `bundle_version`，`astra_ref` 填原 bundle 版本，`manifest_sha256` 填其上传摘要。原 Astra／Edge 归档逐字节保留，只重新构建 moi-cli，并在所选平台验证整个组合；清单仍记录原始 source/release 来源，不把 reuse 当成新来源。不依赖 Rust／OpenSSL 的字节可复现性。再次使用 source 重编同一版本仍可能因不可复现而触发不可变冲突，因此不是只更新 moi-cli 的复用路径。
+只更新 moi-cli：选择 `operation=build`、`astra_mode=reuse` 和新 `bundle_version`。默认使用 `moi_release_version` 选择公开 Release。显式选择 `moi_mode=source` 时填写新版 `moi_version`。`astra_ref` 填原 bundle 版本，`manifest_sha256` 填其上传摘要。原 Astra／Edge 归档逐字节保留，仅替换 moi-cli，并在所选平台验证整个组合；清单仍记录原始 source/release 来源，不把 reuse 当成新来源。不依赖 Rust／OpenSSL 的字节可复现性。再次使用 source 重编同一版本仍可能因不可复现而触发不可变冲突，因此不是只更新 moi-cli 的复用路径。
 
 例如只发布 `5.2.2-dev` 的 moi-cli：在 Actions 中仍选择 **Use workflow from: dev**，设置 `moi_mode=source`、`moi_source_ref=5.2.2-dev` 和 `astra_mode=reuse`，并按上文填写旧 Astra bundle 与摘要。默认 `moi_source_ref=dev`。源码解析失败或 checkout 与已固定 SHA 不符时终止，不回退到发布器源码；编译前和打包前均检查源码提交及 tracked 文件状态。构建所需的 Go 版本、CLI 测试及内嵌 Skill 来自所选提交；解析、打包、校验、上传和晋升脚本始终来自运行流水线的提交。源码构建 job 不接收 OSS 发布凭据。`moi_mode=reuse` 不 checkout 或解析源码分支，继续原样保留旧 moi-cli 归档及其来源。QA 验收后晋升 Prod 的方式保持不变。
 

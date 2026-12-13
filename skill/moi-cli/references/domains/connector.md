@@ -39,6 +39,51 @@ API，不能自行猜成 task-id；该输入存在也不改变上述 LoadTaskFil
 重试按文件选择涉及的表，不保证裁剪同表全部输入；多表分组、已落地数据和恢复方法见
 [导入Recipe](../recipes/import-file-to-table.md)。不因超时重复创建任务。
 
+## 用 Flink 自由导入 JDBC 表
+
+通用 JDBC 源沿用 Connector 权限和凭证存储。使用 `connector create --source-type 18 --usage-type 1 --config-file -` 从安全输入读取 `jdbc` 配置。配置包含 `url`、`username`、`password`、`driver_class` 和固定的 Maven `driver_coordinates`。使用只读源账号。创建后只把 Connector ID 和驱动坐标写到工作流。
+
+用 `connector inspect-jdbc --connector-id ...` 查看源表，用 `--catalog`、`--schema`、`--table` 缩小范围。
+一条 MOWL 工作流可以编排多张表。每张表使用一个 `moi:connector.jdbc_import` 节点，节点输入含任务 `name`
+和标准 LoadTask `config`。每次工作流执行时，节点创建一张表的正式导入任务并等待结果，输出
+`load_task_id`、`name` 和 `imported_rows`。使用 `connector get-task` 和 `connector task-runs`
+核对每张表的详情和运行记录，使用 `sql run` 验证实际表数据。
+
+一个现有目标表的节点输入示例：
+
+```json
+{
+  "name": "导入 events",
+  "config": {
+    "version": 1,
+    "source": {"connector_id": "已保存的 JDBC 连接器 ID", "source_type": "SOURCE_TYPE_GENERIC_JDBC", "database": "analytics", "table": "events"},
+    "target": {"mode": "existing", "database_id": "目标数据库 ID", "table_id": "目标表 ID"},
+    "mapping": [
+      {"source": {"kind": "column", "column": "event_id", "source_type": "UInt64"}, "target_column": "event_id", "target_type": "BIGINT", "nullable": false, "primary_key": false, "allow_duplicate_source": false}
+    ],
+    "load_policy": {"run_mode": "once", "initial_load_rule": "append", "conflict_policy": "fail", "max_rows_per_batch": 10000},
+    "generic_jdbc": {"query": "SELECT event_id FROM analytics.events", "driver_coordinates": "保存的驱动坐标"}
+  }
+}
+```
+
+字段映射使用 SELECT 的列标签。用户同意创建新表时，使用标准 `target.mode: new` 并按 mapping 提供
+`table_name` 和 `create_table.columns`。小样本试跑用源数据库支持的限行 SELECT 和独立目标表。
+任务成功后，从现有导入任务页面查看运行详情。Flink 写暂存 CSV，MatrixOne 使用 `LOAD DATA`。
+若需定时，在外层工作流设置定时触发，每次执行仍按表创建独立的一次性 LoadTask。重复运行前确认目标写入策略和幂等要求。
+
+## MySQL 实时导入跟随加列
+
+使用 `connector create-task --json-file` 创建 MySQL 实时导入任务时，可在
+`StructuredLoadConfig.load_policy` 设置 `mysql_cdc_add_nullable_columns: true`。目标必须由任务新建
+（`target.mode: new`）。当前可自动同步单次 DDL 追加的可空 `INT`、`BIGINT`、`VARCHAR(n)` 列，
+目标使用源列名称，已有行的新增列为 NULL。
+
+先用 `connector structured-source-schema` 获取 `schema_snapshot` 和 `mapping_draft`。原样复制源表时，
+以草稿的 `nullable`、`primary_key` 和 `allow_duplicate_source` 生成 `mapping`，并用相同的类型、可空性和主键标记生成
+`target.create_table.columns`。`nullable: false` 表示 `NOT NULL`，提交时保留显式的 `false`。自动加列只影响运行后
+从源表发现的新列。创建后用 `connector get-task` 和 `sql run` 核对任务、目标列和数据。
+
 ## 导出
 
 导出使用 `schema connector create-export-task`，然后用 `export-task-state/info/files` 检查状态

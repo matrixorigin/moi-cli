@@ -48,12 +48,104 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+func TestSandboxCommandsUseSavedWorkspaceRoles(t *testing.T) {
+	type workspaceRequest struct {
+		workspace, role string
+		roleHeader      bool
+	}
+	requests := make(chan workspaceRequest, 10)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/newmoi/catalog/healthz" ||
+			r.Header.Get("X-API-Key") != "synthetic-child-pat" || r.Header.Get("Authorization") != "" ||
+			r.Header.Get("X-MOI-Runtime-Authorization") != "" {
+			t.Error("sandbox command did not use the injected Product connection")
+		}
+		role := r.Header.Get("X-MOI-Role-ID")
+		requests <- workspaceRequest{r.Header.Get("X-Workspace-ID"), role, len(r.Header.Values("X-MOI-Role-ID")) != 0}
+		w.Header().Set("Content-Type", "application/json")
+		if role == "99" {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"code":"ErrPermissionDenied","msg":"Role is not assigned"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"code":"OK","data":{}}`))
+	}))
+	defer server.Close()
+
+	root := t.TempDir()
+	t.Setenv("HOME", root)
+	t.Setenv("MOI_CLI_CONFIG_FILE", filepath.Join(root, "config.json"))
+	t.Setenv("MOI_ASTRA_BINARY", filepath.Join(root, "missing-astra"))
+	t.Setenv("MOI_API_KEY", "synthetic-child-pat")
+	t.Setenv("MOI_WORKSPACE_ID", "ws-a")
+	t.Setenv("MOI_ENDPOINT", server.URL+"/newmoi")
+	if err := commands.SaveConfig(&commands.Config{
+		Endpoint: "https://saved.example.test/newmoi", APIKey: "stale-saved-pat", WorkspaceID: "ws-saved",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	binary, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(args ...string) ([]byte, error) {
+		return exec.CommandContext(t.Context(), binary, append([]string{"test-cli-entry", "-o"}, args...)...).CombinedOutput()
+	}
+	config := func(args ...string) {
+		t.Helper()
+		if output, err := run(append([]string{"config"}, args...)...); err != nil {
+			t.Fatalf("%v failed: %v: %s", args, err, output)
+		}
+	}
+	check := func(workspaceFlag, wantWorkspace, wantRole string) {
+		t.Helper()
+		var args []string
+		if workspaceFlag != "" {
+			args = []string{"-workspace-id", workspaceFlag}
+		}
+		output, err := run(append(args, "catalog", "health")...)
+		if wantRole == "99" {
+			var failure sdk.Error
+			if err == nil || json.Unmarshal(output, &failure) != nil ||
+				failure.Code != "ErrPermissionDenied" || failure.Status != http.StatusForbidden {
+				t.Fatalf("unassigned role was not rejected by Product: %v: %s", err, output)
+			}
+		} else if err != nil {
+			t.Fatalf("Product command failed for workspace %q role %q: %v: %s", wantWorkspace, wantRole, err, output)
+		}
+		select {
+		case got := <-requests:
+			if want := (workspaceRequest{wantWorkspace, wantRole, wantRole != ""}); got != want {
+				t.Fatalf("Product request = %+v, want %+v", got, want)
+			}
+		default:
+			t.Fatal("command made no Product request")
+		}
+	}
+
+	check("", "ws-a", "")
+	config("set-role", "ws-a", "17")
+	check("", "ws-a", "17")
+	config("set-role", "ws-b", "23")
+	check("ws-b", "ws-b", "23")
+	check("", "ws-a", "17")
+	config("set-role", "ws-a", "29")
+	check("", "ws-a", "29")
+	config("set-role", "ws-a", "99")
+	check("", "ws-a", "99")
+	config("unset-role", "ws-a")
+	check("", "ws-a", "")
+	config("unset-role", "ws-b")
+	check("ws-b", "ws-b", "")
+}
+
 func TestSandboxChildUploadsWithBoundIdentityWithoutInteractiveConfig(t *testing.T) {
 	requests := make(chan struct{}, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/newmoi/workspaces/ws-child/runtime-artifacts" ||
-			r.Header.Get("X-API-Key") != "synthetic-child-key" || r.Header.Get("X-MOI-Runtime-Authorization") != "Bearer synthetic-child-proof" ||
-			r.Header.Get("X-Workspace-ID") != "ws-child" || r.Header.Get("X-MOI-Role-ID") != "" {
+		if r.Method != http.MethodPost || r.URL.Path != "/newmoi/workspaces/ws-child/catalog-files/uploads" ||
+			r.Header.Get("X-API-Key") != "synthetic-child-pat" || r.Header.Get("X-MOI-Runtime-Authorization") != "" || r.Header.Get("Authorization") != "" ||
+			r.Header.Get("X-Workspace-ID") != "ws-child" || len(r.Header.Values("X-MOI-Role-ID")) != 0 {
 			t.Error("sandbox upload lost its bound endpoint or identity")
 		}
 		file, header, err := r.FormFile("file")
@@ -68,12 +160,12 @@ func TestSandboxChildUploadsWithBoundIdentityWithoutInteractiveConfig(t *testing
 			t.Error("sandbox upload changed the file")
 		}
 		requests <- struct{}{}
-		_, _ = w.Write([]byte(`{"file_id":"file-child","original_name":"result.txt","size":17,"artifact_id":"artifact-child"}`))
+		_, _ = w.Write([]byte(`{"file_id":"file-child","original_name":"result.txt","size":17}`))
 	}))
 	defer server.Close()
 	root := t.TempDir()
 	config, file := filepath.Join(root, "config.json"), filepath.Join(root, "result.txt")
-	if err := os.WriteFile(config, []byte(`invalid saved config`), 0o600); err != nil {
+	if err := os.WriteFile(config, []byte(`{"endpoint":"https://saved.example.test","api_key":"stale-saved-pat","workspace_id":"ws-old"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(file, []byte("CHILD-ARTIFACT-OK"), 0o600); err != nil {
@@ -81,15 +173,14 @@ func TestSandboxChildUploadsWithBoundIdentityWithoutInteractiveConfig(t *testing
 	}
 	t.Setenv("MOI_CLI_CONFIG_FILE", config)
 	t.Setenv("MOI_ASTRA_BINARY", filepath.Join(root, "missing-astra"))
-	t.Setenv("MOI_RUNTIME_AUTHORIZATION", "Bearer synthetic-child-proof")
-	t.Setenv("MOI_API_KEY", "synthetic-child-key")
+	t.Setenv("MOI_API_KEY", "synthetic-child-pat")
 	t.Setenv("MOI_WORKSPACE_ID", "ws-child")
 	t.Setenv("MOI_ENDPOINT", server.URL+"/newmoi")
 	binary, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	output, err := exec.CommandContext(t.Context(), binary, "test-cli-entry", "-o", "file", "upload", "--yes", "--file", file, "--publish-artifact").CombinedOutput()
+	output, err := exec.CommandContext(t.Context(), binary, "test-cli-entry", "-o", "file", "upload", "--yes", "--file", file).CombinedOutput()
 	if err != nil {
 		t.Fatalf("bound upload failed: %v: %s", err, output)
 	}
@@ -97,7 +188,7 @@ func TestSandboxChildUploadsWithBoundIdentityWithoutInteractiveConfig(t *testing
 		FileID     string `json:"file_id"`
 		ArtifactID string `json:"artifact_id"`
 	}
-	if err := json.Unmarshal(output, &result); err != nil || result.FileID != "file-child" || result.ArtifactID != "artifact-child" {
+	if err := json.Unmarshal(output, &result); err != nil || result.FileID != "file-child" || result.ArtifactID != "" {
 		t.Fatalf("upload result: %s, %v", output, err)
 	}
 	select {
@@ -107,24 +198,32 @@ func TestSandboxChildUploadsWithBoundIdentityWithoutInteractiveConfig(t *testing
 	}
 }
 
-func TestSandboxChildRejectsIncompleteCredentialsBeforeRequest(t *testing.T) {
+func TestSandboxChildRejectsInvalidConnectionOrRoleConfigBeforeRequest(t *testing.T) {
 	for _, tc := range []struct {
-		name, env, value, code string
+		name, env, value, config, code string
 	}{
-		{name: "missing proof", env: "MOI_RUNTIME_AUTHORIZATION", code: "CLI_RUNTIME_AUTHORIZATION_INVALID"},
-		{name: "malformed proof", env: "MOI_RUNTIME_AUTHORIZATION", value: "Bearer synthetic-child-proof\n", code: "CLI_RUNTIME_AUTHORIZATION_INVALID"},
-		{name: "missing key", env: "MOI_API_KEY", code: "CLI_RUNTIME_CONNECTION_INCOMPLETE"},
-		{name: "missing endpoint", env: "MOI_ENDPOINT", code: "CLI_RUNTIME_CONNECTION_INCOMPLETE"},
+		{name: "blank PAT", env: "MOI_API_KEY", code: "CLI_SANDBOX_PAT_INVALID"},
+		{name: "malformed PAT", env: "MOI_API_KEY", value: "synthetic-child-pat\n", code: "CLI_SANDBOX_PAT_INVALID"},
+		{name: "blank endpoint", env: "MOI_ENDPOINT", code: "CLI_SANDBOX_PAT_INVALID"},
+		{name: "blank workspace", env: "MOI_WORKSPACE_ID", code: "CLI_SANDBOX_PAT_INVALID"},
+		{name: "malformed config", config: "{", code: "load workspace role configuration"},
+		{name: "invalid saved role", config: `{"workspace_current_role_ids":{"ws-child":"01"}}`, code: "No request was sent."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { t.Error("invalid child made a product request") }))
 			defer server.Close()
-			t.Setenv("MOI_RUNTIME_AUTHORIZATION", "Bearer synthetic-child-proof")
-			t.Setenv("MOI_API_KEY", "synthetic-child-key")
+			t.Setenv("MOI_API_KEY", "synthetic-child-pat")
 			t.Setenv("MOI_WORKSPACE_ID", "ws-child")
 			t.Setenv("MOI_ENDPOINT", server.URL+"/newmoi")
 			if tc.env != "" {
 				t.Setenv(tc.env, tc.value)
+			}
+			config := filepath.Join(t.TempDir(), "config.json")
+			t.Setenv("MOI_CLI_CONFIG_FILE", config)
+			if tc.config != "" {
+				if err := os.WriteFile(config, []byte(tc.config), 0o600); err != nil {
+					t.Fatal(err)
+				}
 			}
 			binary, err := os.Executable()
 			if err != nil {
@@ -141,8 +240,7 @@ func TestSandboxChildRejectsIncompleteCredentialsBeforeRequest(t *testing.T) {
 func TestSandboxChildRejectsExplicitConnectionFlags(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { t.Error("conflicting child made a product request") }))
 	defer server.Close()
-	t.Setenv("MOI_RUNTIME_AUTHORIZATION", "Bearer synthetic-child-proof")
-	t.Setenv("MOI_API_KEY", "synthetic-child-key")
+	t.Setenv("MOI_API_KEY", "synthetic-child-pat")
 	t.Setenv("MOI_WORKSPACE_ID", "ws-child")
 	t.Setenv("MOI_ENDPOINT", server.URL+"/newmoi")
 	binary, err := os.Executable()
@@ -154,6 +252,7 @@ func TestSandboxChildRejectsExplicitConnectionFlags(t *testing.T) {
 		args []string
 	}{
 		{name: "explicit endpoint", args: []string{"-endpoint", "https://elsewhere.example.test"}},
+		{name: "explicit default endpoint", args: []string{"-endpoint", defaultEndpoint}},
 		{name: "explicit api key", args: []string{"-api-key", "synthetic-explicit-key"}},
 		{name: "both connection flags", args: []string{"-endpoint", "https://elsewhere.example.test", "-api-key", "synthetic-explicit-key"}},
 		{name: "matching endpoint with different api key", args: []string{"-endpoint", server.URL + "/newmoi", "-api-key", "synthetic-explicit-key"}},
@@ -162,10 +261,10 @@ func TestSandboxChildRejectsExplicitConnectionFlags(t *testing.T) {
 			args := append([]string{"test-cli-entry"}, tc.args...)
 			args = append(args, "catalog", "list")
 			output, err := exec.CommandContext(t.Context(), binary, args...).CombinedOutput()
-			if err == nil || !strings.Contains(string(output), "CLI_RUNTIME_CONNECTION_CONFLICT") {
+			if err == nil || !strings.Contains(string(output), "CLI_SANDBOX_PAT_INVALID") {
 				t.Fatalf("conflicting flags were not rejected: %v: %s", err, output)
 			}
-			if !strings.Contains(string(output), "MOI_ENDPOINT") || !strings.Contains(string(output), "MOI_RUNTIME_AUTHORIZATION") {
+			if !strings.Contains(string(output), "MOI_ENDPOINT") || !strings.Contains(string(output), "MOI_API_KEY") {
 				t.Fatalf("conflict error lacks remediation: %s", output)
 			}
 			if strings.Contains(string(output), "synthetic-explicit-key") || strings.Contains(string(output), "synthetic-child-key") || strings.Contains(string(output), "https://elsewhere.example.test") {
@@ -200,6 +299,11 @@ func TestDefaultAuthNeverFallsBackToSavedPAT(t *testing.T) {
 	t.Setenv("MOI_AUTH_DIR", filepath.Join(root, "missing-auth"))
 	t.Setenv("MOI_ASTRA_BINARY", binary)
 	t.Setenv("MOI_ROLE_TEST_SIGNED_OUT", "1")
+	t.Setenv("MOI_API_KEY", "incidental-environment-pat")
+	t.Setenv("MOI_ENDPOINT", "")
+	if err := os.Unsetenv("MOI_ENDPOINT"); err != nil {
+		t.Fatal(err)
+	}
 	for _, mode := range []string{"auto", "moi", "pat"} {
 		args := []string{"test-cli-entry"}
 		if mode != "auto" {

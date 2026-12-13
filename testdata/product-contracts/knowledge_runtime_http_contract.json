@@ -84,6 +84,29 @@
     }
   },
   {
+    "name": "explicit knowledge base search",
+    "operation": "search",
+    "input": {
+      "request_id": "r-explicit-kb",
+      "keywords": ["预算"],
+      "knowledge_base_ids": [27, 9007199254740993]
+    },
+    "request": {
+      "request_id": "r-explicit-kb",
+      "keywords": ["预算"],
+      "knowledge_base_ids": [27, 9007199254740993]
+    },
+    "status": 200,
+    "response": {
+      "code": "OK",
+      "msg": "ok",
+      "data": {
+        "call_id": "call-explicit-kb",
+        "output": {"text": "预算"}
+      }
+    }
+  },
+  {
     "name": "source page exact int64",
     "operation": "search",
     "input": {
@@ -508,7 +531,7 @@
     "cli_args": [
       "--request-id",
       "r-flags",
-      "--keywords",
+      "--keyword",
       "预算"
     ]
   },
@@ -549,7 +572,7 @@
       }
     },
     "cli_args": [
-      "--keywords",
+      "--keyword",
       "预算",
       "--max-hits",
       "4",

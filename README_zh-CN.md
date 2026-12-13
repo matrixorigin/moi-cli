@@ -2,23 +2,26 @@
 
 [English](README.md)
 
-`moi-cli` 是 MatrixOne Intelligence（MOI）5.x AI Studio 的命令行工具，适用于交互操作与脚本自动化。它通过 Product Go SDK 调用产品 API，沿用服务端的工作区和角色权限，覆盖工作区、Catalog 和文件、连接器与数据传输、工作流、知识库、SQL、智能体、模型、计算资源、任务监测和数据共享。
+`moi-cli` 是 MatrixOne Intelligence（MOI）AI Studio 的命令行工具，适用于交互操作与脚本自动化。它通过 Product Go SDK 调用产品 API，沿用服务端的工作区和角色权限，覆盖工作区、Catalog 和文件、连接器与数据传输、工作流、知识库、SQL、智能体、模型、计算资源、任务监测和数据共享。
 
 ## 环境要求与安装
 
-- **[GitHub Release v5.2.3](https://github.com/matrixorigin/moi-cli/releases/tag/v5.2.3)。** 确认版本与部署匹配后，下载对应系统和架构的 `moi-cli-<版本号>-<系统>-<架构>.tar.gz` 及 `SHA256SUMS`。系统为 `linux` 或 `darwin`（macOS），架构为 `amd64` 或 `arm64`；例如 macOS Apple 芯片使用 `moi-cli-<版本号>-darwin-arm64.tar.gz`。用 `SHA256SUMS` 中对应文件的 SHA-256 值校验下载的归档，解压后将 `moi-cli` 放入 `PATH`。文件名中的版本号不带 Release 标签的 `v` 前缀。
+- **[GitHub Releases](https://github.com/matrixorigin/moi-cli/releases)。** 下载对应操作系统和架构的压缩包，使用 `SHA256SUMS` 校验。解压后将 `moi-cli` 放入 `PATH`。
 - **由 Astra 管理的安装。** 使用部署方提供的 Astra / MOI 配套安装器。安装后，可运行 `astra update check` 检查更新，再用 `astra update` 更新。手工安装的用户可用匹配的新版本替换二进制。
-- **从源码构建。** 需要 Go 1.25.7 或更高版本。在此仓库根目录使用随附依赖构建：
+- **从源码构建。** 需要 Go 1.25.7 或更高版本。在此仓库根目录执行。首次构建会下载锁定版本的公开 Go 模块：
 
 ```sh
-go build -trimpath -buildvcs=false -ldflags '-X main.version=5.2.3' -o moi-cli ./cmd/moi-cli
-./moi-cli -version
+go build -trimpath -buildvcs=false -o moi-cli ./cmd/moi-cli
+./moi-cli --version
 ```
 
-以上构建命令仅用于对应 v5.2.3 的源码。安装后，验证 `PATH` 中的二进制应显示 `moi-cli version 5.2.3`：
+要从源码构建已发布的版本，请在公开仓 `matrixorigin/moi-cli` 检出对应的发布 tag，并按该 tag 的 README 构建。
+发布 Action 会生成该 tag 的源码快照及其锁定的构建依赖。反馈构建问题时，请注明 tag、构建命令和错误。
+
+验证安装：
 
 ```sh
-moi-cli -version
+moi-cli --version
 moi-cli --help
 ```
 
@@ -43,7 +46,7 @@ PAT 模式默认使用 `~/.moi-cli.json`。可用 `MOI_CLI_CONFIG_FILE` 指定�
 
 使用 `config set-role <workspace-id> <role-id>` 选择已绑定的角色，使用 `config unset-role <workspace-id>` 恢复服务端的 Default Role。Role ID 必须是规范的正十进制 `int64`。任一已保存的映射无效都会阻止业务请求。用 `config show` 定位并修复。详见[配置与身份认证](https://docs.matrixorigin.cn/moi/zh/5.0/developer/cli/configuration-authentication.html)。
 
-**Astra 统一登录。** 安装匹配的 Astra 客户端后，先登录可信的目标环境。普通本地命令默认使用 `-auth auto`，采用 Astra 的服务地址、身份和工作区，即使尚未登录也不会自动改用已保存的 PAT。显式传入的端点必须与登录环境一致。受管智能体沙箱提供 `MOI_RUNTIME_AUTHORIZATION` 时，CLI 使用注入的任务凭据。
+**Astra 统一登录。** 安装匹配的 Astra 客户端后，先登录可信的目标环境。普通本地命令默认使用 `-auth auto`，采用 Astra 的服务地址、身份和工作区，即使尚未登录也不会自动改用已保存的 PAT。显式传入的端点必须与登录环境一致。智能体沙盒中的 CLI 使用环境提供的服务地址、工作区和发起用户的 UC runtime PAT。通过 `--workspace-id` 选择其他工作区。使用同一套 `config set-role` 和 `config unset-role` 命令选择或清除相应工作区的角色。MOI 校验工作区成员身份和所选角色，无配置时解析该工作区当前的 Default Role。
 
 ```sh
 astra login
@@ -70,13 +73,9 @@ moi-cli skill export --dir ./moi-cli-skill
 
 ## 版本兼容性与许可证
 
-`moi-cli` 5.2.3 面向 MOI 5.2.3 的 AI Studio API（`/v5`）。使用其他 MOI 版本时，请按部署说明选择匹配的制品。`core-cli` 和旧版 Catalog SDK 面向 Catalog 服务。
+支持的 MOI 版本见[发布说明](https://github.com/matrixorigin/moi-cli/releases)或部署文档。`core-cli` 和旧版 Catalog SDK 面向 Catalog 服务。
 
 MOI CLI 采用 [Apache License 2.0](LICENSE)。依赖和独立分发的组件保留各自的许可证与版权声明。
-
-## 客户端 Skill
-
-安装 [Codex Skill](skill/codex/README.md) 或 [WorkBuddy Skill](skill/workbuddy/README.md)，即可按对应指南准备本机 CLI 并连接 AI Studio。
 
 ## 文档
 

@@ -24,28 +24,29 @@ type connectorCLIContract struct {
 	Path      string              `json:"path"`
 	Query     map[string][]string `json:"query"`
 	Input     struct {
-		ConnectorID   string              `json:"connector_id"`
-		URI           string              `json:"uri"`
-		ConnFileID    *string             `json:"conn_file_id"`
-		SheetName     *string             `json:"sheet_name"`
-		IsColumnName  *bool               `json:"is_column_name"`
-		RowStart      *int                `json:"row_start"`
-		ColumnNameRow *int                `json:"column_name_row"`
-		FileType      *int                `json:"file_type"`
-		CSV           json.RawMessage     `json:"csv"`
-		SourceType    json.RawMessage     `json:"source_type"`
-		Database      string              `json:"database"`
-		Table         string              `json:"table"`
-		Schema        string              `json:"schema"`
-		QueryParams   map[string]string   `json:"query_params"`
-		Name          *string             `json:"name"`
-		UsageType     *int                `json:"usage_type"`
-		Config        map[string]any      `json:"config"`
-		ExportColumns map[string]string   `json:"export_columns"`
-		Body          json.RawMessage     `json:"body"`
-		TaskID        string              `json:"task_id"`
-		IDs           []string            `json:"ids"`
-		QueryValues   map[string][]string `json:"query_values"`
+		ConnectorID      string              `json:"connector_id"`
+		URI              string              `json:"uri"`
+		ConnFileID       *string             `json:"conn_file_id"`
+		SheetName        *string             `json:"sheet_name"`
+		IsColumnName     *bool               `json:"is_column_name"`
+		RowStart         *int                `json:"row_start"`
+		ColumnNameRow    *int                `json:"column_name_row"`
+		ColumnNameRowEnd *int                `json:"column_name_row_end"`
+		FileType         *int                `json:"file_type"`
+		CSV              json.RawMessage     `json:"csv"`
+		SourceType       json.RawMessage     `json:"source_type"`
+		Database         string              `json:"database"`
+		Table            string              `json:"table"`
+		Schema           string              `json:"schema"`
+		QueryParams      map[string]string   `json:"query_params"`
+		Name             *string             `json:"name"`
+		UsageType        *int                `json:"usage_type"`
+		Config           map[string]any      `json:"config"`
+		ExportColumns    map[string]string   `json:"export_columns"`
+		Body             json.RawMessage     `json:"body"`
+		TaskID           string              `json:"task_id"`
+		IDs              []string            `json:"ids"`
+		QueryValues      map[string][]string `json:"query_values"`
 	} `json:"input"`
 	Request  json.RawMessage `json:"request"`
 	Response json.RawMessage `json:"response"`
@@ -139,6 +140,10 @@ func runConnectorSharedHTTPContracts(t *testing.T, fixture string) {
 				if scenario.Input.ColumnNameRow != nil {
 					options = append(options, sdk.WithConnectorPreviewColumnNameRow(*scenario.Input.ColumnNameRow))
 					args = append(args, "--header-row", fmt.Sprint(*scenario.Input.ColumnNameRow))
+				}
+				if scenario.Input.ColumnNameRowEnd != nil {
+					options = append(options, sdk.WithConnectorPreviewColumnNameRowEnd(*scenario.Input.ColumnNameRowEnd))
+					args = append(args, "--header-end-row", fmt.Sprint(*scenario.Input.ColumnNameRowEnd))
 				}
 				if scenario.Input.FileType != nil {
 					options = append(options, sdk.WithConnectorPreviewFileType(*scenario.Input.FileType))

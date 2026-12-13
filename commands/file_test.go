@@ -1,6 +1,9 @@
 package commands
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -12,6 +15,80 @@ import (
 
 	sdk "github.com/matrixorigin/moi-go-sdk/v5"
 )
+
+func TestReviewDiffDownload(t *testing.T) {
+	plain := []byte("complete diff\x00\xff")
+	digest := sha256.Sum256(plain)
+	for _, tc := range []struct {
+		name string
+		data []byte
+		size int
+		hash string
+		ok   bool
+	}{
+		{"complete", plain, len(plain), hex.EncodeToString(digest[:]), true},
+		{"truncated", plain[:len(plain)-1], len(plain), hex.EncodeToString(digest[:]), false},
+		{"extra", append(bytes.Clone(plain), 1), len(plain), hex.EncodeToString(digest[:]), false},
+		{"wrong digest", plain, len(plain), strings.Repeat("0", 64), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			deleted := false
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.Method {
+				case http.MethodGet:
+					_, _ = w.Write(tc.data)
+				case http.MethodDelete:
+					deleted = true
+					w.WriteHeader(http.StatusNoContent)
+				default:
+					t.Errorf("unexpected request %s", r.Method)
+				}
+			}))
+			defer server.Close()
+			client, err := sdk.New(server.URL+"/newmoi", sdk.WithAPIKey("user-key"), sdk.WithRuntimeAuthorization("Bearer runtime-proof"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			receipt, err := json.Marshal(map[string]any{"file_id": "file-1", "size": tc.size, "sha256": tc.hash})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var output bytes.Buffer
+			err = runReviewDiffDownload(NewContext(client, "ws-1", false, false, true), nil, bytes.NewReader(receipt), &output)
+			if tc.ok {
+				if err != nil || !bytes.Equal(output.Bytes(), plain) || !deleted {
+					t.Fatalf("transfer: %v deleted=%v", err, deleted)
+				}
+			} else if err == nil || !bytes.Equal(output.Bytes(), tc.data) || deleted {
+				t.Fatalf("invalid transfer: %v deleted=%v", err, deleted)
+			}
+		})
+	}
+}
+
+func TestCatalogDeleteWorkspaceFileUsesRuntimeIdentity(t *testing.T) {
+	called := false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodDelete || r.URL.Path != "/newmoi/workspaces/ws-1/files/file-1" || r.Header.Get("X-MOI-Runtime-Authorization") != "Bearer runtime-proof" {
+			t.Errorf("unexpected delete request: %s %s", r.Method, r.URL.Path)
+		}
+		called = true
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(server.Close)
+	client, err := sdk.New(server.URL+"/newmoi", sdk.WithAPIKey("user-key"), sdk.WithRuntimeAuthorization("Bearer runtime-proof"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	captureStdout(t, func() {
+		if err := ExecuteCatalogCommand(NewContext(client, "ws-1", false, false, true), []string{"delete-workspace-file", "--file-id", "file-1"}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if !called {
+		t.Fatal("delete request was not sent")
+	}
+}
 
 func TestFileListUsesWorkspaceDiscoveryAndRuntimeIdentity(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
@@ -66,43 +143,10 @@ func TestFileListEmptyPageIsIterableJSON(t *testing.T) {
 	}
 }
 
-func TestFileUploadPublishesRuntimeArtifactThroughProductSDK(t *testing.T) {
-	input := filepath.Join(t.TempDir(), "report.txt")
-	if err := os.WriteFile(input, []byte("artifact body"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	var gotWorkspace, gotRuntimeAuthorization, gotFilename, gotBody string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
-		if request.Method != http.MethodPost || request.URL.EscapedPath() != "/newmoi/workspaces/ws-1/runtime-artifacts" {
-			t.Fatalf("request = %s %s", request.Method, request.URL.EscapedPath())
-		}
-		gotWorkspace = request.Header.Get("X-Workspace-ID")
-		gotRuntimeAuthorization = request.Header.Get("X-MOI-Runtime-Authorization")
-		file, header, err := request.FormFile("file")
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer file.Close()
-		gotFilename = header.Filename
-		body, err := io.ReadAll(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		gotBody = string(body)
-		_, _ = w.Write([]byte(`{"file_id":"file-1","original_name":"renamed.txt","size":13,"md5":"md5","artifact_id":"artifact-1","sha256":"sha256:abc"}`))
-	}))
-	t.Cleanup(server.Close)
-
-	client, err := sdk.New(server.URL+"/newmoi", sdk.WithAPIKey("user-key"), sdk.WithRuntimeAuthorization("Bearer runtime-proof"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx := NewContext(client, "ws-1", false, true, true)
-	if err := ExecuteFileCommand(ctx, []string{"upload", "--yes", "--file", input, "--name", "renamed.txt", "--publish-artifact"}); err != nil {
-		t.Fatal(err)
-	}
-	if gotWorkspace != "ws-1" || gotRuntimeAuthorization != "Bearer runtime-proof" || gotFilename != "renamed.txt" || gotBody != "artifact body" {
-		t.Fatalf("request = workspace=%q runtime=%q filename=%q body=%q", gotWorkspace, gotRuntimeAuthorization, gotFilename, gotBody)
+func TestFileUploadPublicationFlagDirectsCallerToAttachmentTool(t *testing.T) {
+	err := ExecuteFileCommand(nil, []string{"upload", "--file", "report.txt", "--publish-artifact"})
+	if !sdk.IsCode(err, "CLI_ATTACHMENT_TOOL_REQUIRED") || !strings.Contains(err.Error(), "attach_catalog_file") {
+		t.Fatalf("error = %v", err)
 	}
 }
 
@@ -177,30 +221,24 @@ func TestFileAnalyzeImageUsesProductSDKTaskScopedRoute(t *testing.T) {
 	}
 }
 
-func TestFileUploadRequiresRuntimeArtifactFlag(t *testing.T) {
-	err := ExecuteFileCommand(nil, []string{"upload", "--file", "report.txt"})
-	if err == nil || !strings.Contains(err.Error(), "--publish-artifact is required") {
-		t.Fatalf("error = %v", err)
-	}
-}
-
-func TestFileUploadErrorPreservesRuntimeErrorCode(t *testing.T) {
-	input := filepath.Join(t.TempDir(), "report.txt")
-	if err := os.WriteFile(input, []byte("artifact body"), 0o600); err != nil {
+func TestFileUploadReturnsCatalogIDWithoutRuntimeAuthorization(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "report.txt")
+	if err := os.WriteFile(file, []byte("report"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
-		w.WriteHeader(http.StatusForbidden)
-		_, _ = w.Write([]byte(`{"error_code":"runtime_artifact_upload_denied"}`))
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/newmoi/workspaces/ws-1/catalog-files/uploads" || r.Header.Get("X-MOI-Runtime-Authorization") != "" {
+			t.Errorf("unexpected upload request %s", r.URL.Path)
+		}
+		_, _ = w.Write([]byte(`{"code":"OK","data":{"file_id":"catalog-file-1","original_name":"report.txt","size":6}}`))
 	}))
 	t.Cleanup(server.Close)
-	client, err := sdk.New(server.URL+"/newmoi", sdk.WithAPIKey("user-key"), sdk.WithRuntimeAuthorization("Bearer runtime-proof"))
+	client, err := sdk.New(server.URL+"/newmoi", sdk.WithAPIKey("user-key"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := NewContext(client, "ws-1", false, false, true)
-	err = ExecuteFileCommand(ctx, []string{"upload", "--file", input, "--publish-artifact"})
-	if !sdk.IsCode(err, "runtime_artifact_upload_denied") {
-		t.Fatalf("error = %v", err)
+	ctx := NewContext(client, "ws-1", false, true, true)
+	if err := ExecuteFileCommand(ctx, []string{"upload", "--file", file}); err != nil {
+		t.Fatal(err)
 	}
 }

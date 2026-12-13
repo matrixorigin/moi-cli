@@ -85,6 +85,7 @@ func TestMiscManagementSharedHTTPContracts(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			const plainUpload = `{"code":"OK","data":{"file_id":"catalog-file-1","original_name":"report.txt","size":8}}`
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				expectedQuery := url.Values{}
 				for key, values := range scenario.Query {
@@ -92,8 +93,13 @@ func TestMiscManagementSharedHTTPContracts(t *testing.T) {
 						expectedQuery.Add(key, value)
 					}
 				}
-				if r.Method != scenario.Method || r.URL.EscapedPath() != scenario.Path || !reflect.DeepEqual(r.URL.Query(), expectedQuery) || r.Header.Get("X-Workspace-ID") != "workspace-1" || r.Header.Get("X-API-Key") != "synthetic-key" || r.Header.Get("X-MOI-Runtime-Authorization") != scenario.RuntimeAuthorization {
-					t.Errorf("request=%s %s query=%v headers=%v", r.Method, r.URL.RequestURI(), r.URL.Query(), r.Header)
+				path, proof := scenario.Path, scenario.RuntimeAuthorization
+				productUpload := scenario.Operation == "upload-runtime-artifact" && r.URL.EscapedPath() == "/newmoi/workspaces/workspace-1/catalog-files/uploads"
+				if productUpload {
+					path, proof = "/newmoi/workspaces/workspace-1/catalog-files/uploads", ""
+				}
+				if r.Method != scenario.Method || r.URL.EscapedPath() != path || !reflect.DeepEqual(r.URL.Query(), expectedQuery) || r.Header.Get("X-Workspace-ID") != "workspace-1" || r.Header.Get("X-API-Key") != "synthetic-key" || r.Header.Get("X-MOI-Runtime-Authorization") != proof {
+					t.Errorf("unexpected request %s %s", r.Method, r.URL.RequestURI())
 				}
 				switch scenario.Operation {
 				case "upload-workspace-file", "upload-runtime-artifact", "analyze-runtime-image":
@@ -129,6 +135,10 @@ func TestMiscManagementSharedHTTPContracts(t *testing.T) {
 					w.Header().Set("Content-Type", scenario.ResponseContentType)
 				} else {
 					w.Header().Set("Content-Type", "application/json")
+				}
+				if productUpload {
+					_, _ = w.Write([]byte(plainUpload))
+					return
 				}
 				w.WriteHeader(scenario.Status)
 				_, _ = w.Write(response)
@@ -226,7 +236,14 @@ func TestMiscManagementSharedHTTPContracts(t *testing.T) {
 				}
 				args = []string{scenario.Operation, "--file", path, "--question", scenario.Question}
 			}
-			ctx := NewContext(client, "workspace-1", false, true, true)
+			cliClient := client
+			if scenario.Operation == "upload-runtime-artifact" {
+				cliClient, err = sdk.New(server.URL+"/newmoi", sdk.WithAPIKey("synthetic-key"))
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			ctx := NewContext(cliClient, "workspace-1", false, true, true)
 			var cliErr error
 			output := captureStdout(t, func() {
 				switch domain {
@@ -261,6 +278,12 @@ func TestMiscManagementSharedHTTPContracts(t *testing.T) {
 				}
 				if !proto.Equal(protoResult, expected) {
 					t.Fatalf("SDK result=%v want=%v", protoResult, expected)
+				}
+				if scenario.Operation == "upload-runtime-artifact" {
+					if !reflect.DeepEqual(miscManagementJSON([]byte(output)), miscManagementData(t, json.RawMessage(plainUpload))) {
+						t.Fatalf("CLI Catalog upload = %s", output)
+					}
+					return
 				}
 				actual := protoResult.ProtoReflect().New().Interface()
 				if err := protojson.Unmarshal([]byte(output), actual); err != nil {

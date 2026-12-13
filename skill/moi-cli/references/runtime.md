@@ -1,6 +1,6 @@
 # Prepared MOI runtime
 
-Use the injected `bin/moi-cli` and the trusted workspace `README.md` and `context.json`. Credentials and workspace are supplied by the task environment. Do not use the standalone Codex preflight or local login files.
+Use the injected `bin/moi-cli` and read the workspace `README.md` and `context.json`. The sandbox supplies the user’s UC runtime PAT, the MOI endpoint, and the originating workspace. To select a Role for a workspace, use `moi-cli config set-role <workspace-id> <role-id>`. Use `moi-cli config unset-role <workspace-id>` to let MOI resolve the user’s default Role.
 
 List visible workspaces with the global JSON flag before the domain:
 
@@ -8,4 +8,4 @@ List visible workspaces with the global JSON flag before the domain:
 moi-cli -o -no-interactive workspace list
 ```
 
-For workspace-scoped operations, use the confirmed workspace from the task context. Keep the latest dev execution, evidence, recovery and domain contracts, but resolve executable and authentication through the prepared runtime rather than a personal computer path.
+Use `--workspace-id` when the command targets a different workspace. MOI checks the user's membership and permissions in that workspace.

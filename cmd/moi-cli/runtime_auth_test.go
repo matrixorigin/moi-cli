@@ -22,15 +22,13 @@ func TestSandboxAccountCommandsUseProductIdentity(t *testing.T) {
 		name, method, path, body, response string
 		args                               []string
 		status                             int
-		withoutWorkspace                   bool
 	}{
 		{name: "workspace list", method: http.MethodGet, path: "/newmoi/workspaces", args: []string{"workspace", "list"}, response: `{"workspaces":[{"id":"ws-existing","name":"Existing"}],"total":1}`},
-		{name: "workspace list without workspace", method: http.MethodGet, path: "/newmoi/workspaces", args: []string{"workspace", "list"}, response: `{"workspaces":[{"id":"ws-existing","name":"Existing"}],"total":1}`, withoutWorkspace: true},
 		{name: "workspace create", method: http.MethodPost, path: "/newmoi/workspaces", args: []string{"workspace", "create", "--name", "新工作区"}, body: `{"name":"新工作区"}`, response: `{"id":"ws-created"}`},
 		{name: "start creation", method: http.MethodPost, path: "/newmoi/workspaces/creations", args: []string{"workspace", "start-creation", "--name", "新工作区"}, body: `{"name":"新工作区"}`, response: `{"id":"creation-job","name":"新工作区","status":"pending"}`},
 		{name: "creation progress", method: http.MethodGet, path: "/newmoi/workspaces/creations", args: []string{"workspace", "creations"}, response: `{"creations":[{"id":"creation-job","status":"succeeded","workspace_id":"ws-created"}]}`},
 		{name: "account preferences", method: http.MethodGet, path: "/newmoi/auth/preferences", args: []string{"account", "preferences"}, response: `{"locale":"zh-CN","timezone":"Asia/Shanghai"}`},
-		{name: "creation denied", method: http.MethodPost, path: "/newmoi/workspaces", args: []string{"workspace", "create", "--name", "新工作区"}, body: `{"name":"新工作区"}`, status: http.StatusForbidden, response: `{"code":"PERMISSION_DENIED","msg":"工作区创建被拒绝"}`},
+		{name: "creation denied", method: http.MethodPost, path: "/newmoi/workspaces", args: []string{"workspace", "create", "--name", "新工作区"}, body: `{"name":"新工作区"}`, status: http.StatusForbidden, response: `{"code":"ErrPermissionDenied","msg":"工作区创建被拒绝"}`},
 		{name: "account dependency unavailable", method: http.MethodGet, path: "/newmoi/auth/preferences", args: []string{"account", "preferences"}, status: http.StatusServiceUnavailable, response: `{"code":"ErrServer","msg":"账号服务暂不可用"}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -66,13 +64,13 @@ func TestSandboxAccountCommandsUseProductIdentity(t *testing.T) {
 			}))
 			defer server.Close()
 			t.Setenv("MOI_ENDPOINT", server.URL+"/newmoi")
-			t.Setenv("MOI_API_KEY", "synthetic-child-pat")
 			t.Setenv("MOI_WORKSPACE_ID", "ws-runtime")
-			if tc.withoutWorkspace {
-				t.Setenv("MOI_WORKSPACE_ID", "")
+			t.Setenv("MOI_API_KEY", "synthetic-child-pat")
+			config := filepath.Join(t.TempDir(), "roles.json")
+			if err := os.WriteFile(config, []byte(`{"workspace_current_role_ids":{"ws-runtime":"17"}}`), 0o600); err != nil {
+				t.Fatal(err)
 			}
-			t.Setenv("MOI_RUNTIME_AUTHORIZATION", "Bearer synthetic-child-proof")
-			t.Setenv("MOI_CLI_CONFIG_FILE", filepath.Join(t.TempDir(), "absent-config.json"))
+			t.Setenv("MOI_CLI_CONFIG_FILE", config)
 			binary, err := os.Executable()
 			if err != nil {
 				t.Fatal(err)
@@ -115,27 +113,24 @@ func TestRuntimeWorkspaceAuthorizationBelongsToProductAPI(t *testing.T) {
 			received := make(chan struct{}, 1)
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path != "/newmoi/catalog/healthz" || r.Header.Get("X-Workspace-ID") != tc.workspace ||
-					r.Header.Get("X-MOI-Role-ID") != tc.role || r.Header.Get("X-MOI-Runtime-Authorization") != "Bearer synthetic-child-proof" {
-					t.Error("request scope or task proof changed before reaching MOI")
+					r.Header.Get("X-MOI-Role-ID") != tc.role || r.Header.Get("X-MOI-Runtime-Authorization") != "" || r.Header.Get("Authorization") != "" {
+					t.Error("request scope or Product authentication changed before reaching MOI")
 				}
 				received <- struct{}{}
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusForbidden)
-				_, _ = w.Write([]byte(`{"code":"PERMISSION_DENIED","msg":"当前操作无权限"}`))
+				_, _ = w.Write([]byte(`{"code":"ErrPermissionDenied","msg":"当前操作无权限"}`))
 			}))
 			defer server.Close()
-			opts := []sdk.Option{sdk.WithAPIKey("synthetic-child-pat"), sdk.WithRuntimeAuthorization("Bearer synthetic-child-proof"), sdk.WithHTTPClient(runtimeHTTPClient())}
-			if tc.role != "" {
-				opts = append(opts, sdk.WithWorkspaceCurrentRoleID(tc.workspace, tc.role))
-			}
-			client, err := sdk.New(server.URL+"/newmoi", opts...)
+			opts := []sdk.Option{sdk.WithHTTPClient(runtimeHTTPClient()), sdk.WithWorkspaceCurrentRoleID("ws-runtime", "17")}
+			client, err := sdk.NewWithPersonalAccessToken(server.URL+"/newmoi", "synthetic-child-pat", opts...)
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer client.Close()
 			_, err = client.Catalog(tc.workspace).Health(t.Context())
 			var failure *sdk.Error
-			if !errors.As(err, &failure) || failure.Code != "PERMISSION_DENIED" || failure.Message != "当前操作无权限" || failure.Status != http.StatusForbidden {
+			if !errors.As(err, &failure) || failure.Code != "ErrPermissionDenied" || failure.Message != "当前操作无权限" || failure.Status != http.StatusForbidden {
 				t.Fatalf("MOI denial was not preserved: %v", err)
 			}
 			select {
@@ -147,7 +142,7 @@ func TestRuntimeWorkspaceAuthorizationBelongsToProductAPI(t *testing.T) {
 	}
 }
 
-func TestSandboxCommandUsesOnlyItsRuntimeIdentity(t *testing.T) {
+func TestSandboxCommandUsesInjectedConnectionAndSavedRole(t *testing.T) {
 	requests := make(chan http.Header, 2)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests <- r.Header.Clone()
@@ -159,17 +154,16 @@ func TestSandboxCommandUsesOnlyItsRuntimeIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Runtime identity must not consume the human's saved connection/Role config.
-	config := filepath.Join(t.TempDir(), "invalid-config.json")
-	if err := os.WriteFile(config, []byte(`not-json`), 0o600); err != nil {
+	// The saved Role is used with the injected connection.
+	config := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(config, []byte(`{"endpoint":"https://saved.example.test/newmoi","api_key":"stale-saved-pat","workspace_id":"ws-saved","workspace_current_role_ids":{"ws-runtime":"17"}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("MOI_CLI_CONFIG_FILE", config)
 	t.Setenv("MOI_ASTRA_BINARY", filepath.Join(t.TempDir(), "missing-astra"))
 	t.Setenv("MOI_ENDPOINT", server.URL+"/newmoi")
-	t.Setenv("MOI_API_KEY", "synthetic-child-pat")
 	t.Setenv("MOI_WORKSPACE_ID", "ws-runtime")
-	t.Setenv("MOI_RUNTIME_AUTHORIZATION", "Bearer synthetic-child-proof")
+	t.Setenv("MOI_API_KEY", "synthetic-child-pat")
 	cmd := exec.CommandContext(t.Context(), binary, "test-cli-entry", "-o", "sql", "meta-db-tree")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -178,7 +172,7 @@ func TestSandboxCommandUsesOnlyItsRuntimeIdentity(t *testing.T) {
 	select {
 	case header := <-requests:
 		if header.Get("X-Workspace-ID") != "ws-runtime" || header.Get("X-API-Key") != "synthetic-child-pat" ||
-			header.Get("X-MOI-Runtime-Authorization") != "Bearer synthetic-child-proof" || header.Get("X-MOI-Role-ID") != "" || header.Get("Authorization") != "" {
+			header.Get("X-MOI-Runtime-Authorization") != "" || header.Get("X-MOI-Role-ID") != "17" || header.Get("Authorization") != "" {
 			t.Fatal("runtime request did not retain its exact credential/workspace binding")
 		}
 	default:
@@ -215,14 +209,14 @@ func TestSandboxPublishedServiceAndResultRequestsReachMOI(t *testing.T) {
 			name: "other workspace denied by MOI", method: http.MethodGet,
 			path: "/newmoi/workflow/v2/workflow-apps/executions/execution-weather/result", workspace: "ws-other",
 			args:   []string{"workflow", "get-run-result-by-id", "--execution-id", "execution-weather", "--workspace-id", "ws-other"},
-			status: http.StatusForbidden, response: `{"code":"PERMISSION_DENIED","msg":"当前操作无权限"}`,
+			status: http.StatusForbidden, response: `{"code":"ErrPermissionDenied","msg":"当前操作无权限"}`,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			received := make(chan struct{}, 1)
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.Method != tc.method || r.URL.Path != tc.path || r.Header.Get("X-Workspace-ID") != tc.workspace ||
-					r.Header.Get("X-API-Key") != "synthetic-child-pat" || r.Header.Get("X-MOI-Runtime-Authorization") != "Bearer synthetic-child-proof" {
+					r.Header.Get("X-API-Key") != "synthetic-child-pat" || r.Header.Get("X-MOI-Runtime-Authorization") != "" || r.Header.Get("Authorization") != "" {
 					t.Error("CLI changed the explicit request scope or runtime credentials")
 				}
 				if tc.request != "" {
@@ -251,15 +245,14 @@ func TestSandboxPublishedServiceAndResultRequestsReachMOI(t *testing.T) {
 			}))
 			defer server.Close()
 			t.Setenv("MOI_ENDPOINT", server.URL+"/newmoi")
-			t.Setenv("MOI_API_KEY", "synthetic-child-pat")
 			t.Setenv("MOI_WORKSPACE_ID", "ws-runtime")
-			t.Setenv("MOI_RUNTIME_AUTHORIZATION", "Bearer synthetic-child-proof")
+			t.Setenv("MOI_API_KEY", "synthetic-child-pat")
 			t.Setenv("MOI_CLI_CONFIG_FILE", filepath.Join(t.TempDir(), "absent.json"))
 			binary, err := os.Executable()
 			if err != nil {
 				t.Fatal(err)
 			}
-			args := []string{"test-cli-entry", "--endpoint", server.URL + "/newmoi", "--api-key", "synthetic-child-pat", "--workspace-id", "ws-runtime", "--auth", "pat", "-o"}
+			args := []string{"test-cli-entry", "--endpoint", server.URL + "/newmoi", "--workspace-id", "ws-runtime", "-o"}
 			output, commandErr := exec.CommandContext(t.Context(), binary, append(args, tc.args...)...).CombinedOutput()
 			if (commandErr != nil) != (tc.status != 0) {
 				t.Fatalf("CLI exit = %v, output: %s", commandErr, output)
@@ -286,7 +279,7 @@ func TestSandboxPublishedServiceAndResultRequestsReachMOI(t *testing.T) {
 	}
 }
 
-func TestSandboxCommandRejectsIncompleteCredentials(t *testing.T) {
+func TestSandboxCommandRejectsIncompleteConnectionValues(t *testing.T) {
 	requests := make(chan struct{}, 16)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		requests <- struct{}{}
@@ -301,15 +294,13 @@ func TestSandboxCommandRejectsIncompleteCredentials(t *testing.T) {
 		name  string
 		empty string
 	}{
-		{name: "missing proof", empty: "MOI_RUNTIME_AUTHORIZATION"},
-		{name: "missing PAT", empty: "MOI_API_KEY"},
-		{name: "missing endpoint", empty: "MOI_ENDPOINT"},
+		{name: "blank PAT", empty: "MOI_API_KEY"},
+		{name: "blank endpoint", empty: "MOI_ENDPOINT"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("MOI_ENDPOINT", server.URL+"/newmoi")
-			t.Setenv("MOI_API_KEY", "synthetic-child-pat")
 			t.Setenv("MOI_WORKSPACE_ID", "ws-runtime")
-			t.Setenv("MOI_RUNTIME_AUTHORIZATION", "Bearer synthetic-child-proof")
+			t.Setenv("MOI_API_KEY", "synthetic-child-pat")
 			if tc.empty != "" {
 				t.Setenv(tc.empty, "")
 			}

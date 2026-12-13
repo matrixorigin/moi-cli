@@ -22,7 +22,9 @@ func TestDashboardCLIMatchesSharedHTTPContract(t *testing.T) {
 	var cases []struct {
 		Name, Operation, Method, Path, CSV string
 		DashboardID                        string `json:"dashboard_id"`
+		PublicToken                        string `json:"public_token"`
 		ChartID                            string `json:"chart_id"`
+		Anonymous                          bool   `json:"anonymous"`
 		JSONFile                           bool   `json:"json_file"`
 		DownloadFile                       bool   `json:"download_file"`
 		Input, Request, Response           json.RawMessage
@@ -54,7 +56,16 @@ func TestDashboardCLIMatchesSharedHTTPContract(t *testing.T) {
 			}
 			received := make(chan any, 1)
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.Method != scenario.Method || r.URL.Path != scenario.Path || !reflect.DeepEqual(r.URL.Query(), query) || r.Header.Get("X-API-Key") != "synthetic-key" || r.Header.Get("X-Workspace-ID") != "workspace-1" {
+				if r.Method != scenario.Method || r.URL.Path != scenario.Path || !reflect.DeepEqual(r.URL.Query(), query) {
+					t.Errorf("unexpected request: %s %s", r.Method, r.URL.RequestURI())
+				}
+				if scenario.Anonymous {
+					for _, header := range []string{"X-API-Key", "Authorization", "Cookie", "X-Workspace-ID", "X-MOI-Role-ID"} {
+						if got := r.Header.Get(header); got != "" {
+							t.Errorf("anonymous CLI request leaked %s=%q", header, got)
+						}
+					}
+				} else if r.Header.Get("X-API-Key") != "synthetic-key" || r.Header.Get("X-Workspace-ID") != "workspace-1" {
 					t.Errorf("unexpected scoped request: %s %s", r.Method, r.URL.RequestURI())
 				}
 				raw, err := io.ReadAll(r.Body)
@@ -89,6 +100,9 @@ func TestDashboardCLIMatchesSharedHTTPContract(t *testing.T) {
 			if scenario.DashboardID != "" {
 				args = append(args, "--dashboard-id", scenario.DashboardID)
 			}
+			if scenario.PublicToken != "" {
+				args = append(args, "--token", scenario.PublicToken)
+			}
 			if scenario.ChartID != "" {
 				args = append(args, "--chart-id", scenario.ChartID)
 			}
@@ -96,7 +110,7 @@ func TestDashboardCLIMatchesSharedHTTPContract(t *testing.T) {
 				args = append(args, "--query-param", key+"="+value)
 			}
 			switch scenario.Operation {
-			case "create", "list", "update", "create-chart", "update-chart", "update-chart-order", "drill-through", "download-drill-through":
+			case "create", "list", "update", "publish-data-dashboard", "create-chart", "update-chart", "update-chart-order", "drill-through", "download-drill-through":
 				if scenario.JSONFile {
 					path := filepath.Join(t.TempDir(), "request.json")
 					if err := os.WriteFile(path, scenario.Input, 0600); err != nil {
@@ -182,6 +196,10 @@ func TestDashboardCLIMatchesSharedHTTPContract(t *testing.T) {
 				expected = &sdk.DataDashboardListResult{}
 			case "update", "delete", "delete-chart":
 				expected = &sdk.DataDashboardMutationResult{}
+			case "get-data-dashboard-publication", "publish-data-dashboard":
+				expected = &sdk.DataDashboardPublication{}
+			case "get-public-data-dashboard":
+				expected = &sdk.PublicDataDashboard{}
 			case "create-chart", "update-chart":
 				expected = &sdk.DataDashboardChart{}
 			case "update-chart-order":
@@ -194,7 +212,7 @@ func TestDashboardCLIMatchesSharedHTTPContract(t *testing.T) {
 				expected = &sdk.DataDashboardChartRuns{}
 			case "run-chart":
 				expected = &sdk.DataDashboardChartRun{}
-			case "chart-result":
+			case "chart-result", "get-public-data-dashboard-chart-result":
 				expected = &sdk.DataDashboardChartExecution{}
 			case "drill-through":
 				expected = &sdk.DataDashboardDrillThroughResult{}

@@ -3,9 +3,11 @@ package commands
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
+	"strings"
 
 	sdk "github.com/matrixorigin/moi-go-sdk/v5"
 )
@@ -100,6 +102,8 @@ func ExecuteCatalogCommand(ctx *Context, args []string) error {
 		return runCatalogServiceTableInfo(ctx, args[1:])
 	case "multi-table-info":
 		return runCatalogServiceMultiTableInfo(ctx, args[1:])
+	case "update-table-description":
+		return runCatalogServiceUpdateTableDescription(ctx, args[1:])
 	case "delete-table":
 		return runCatalogServiceDeleteTable(ctx, args[1:])
 	case "table-data":
@@ -124,6 +128,8 @@ func ExecuteCatalogCommand(ctx *Context, args []string) error {
 		return runCatalogServiceFileInfo(ctx, args[1:])
 	case "delete-file":
 		return runCatalogServiceDeleteFile(ctx, args[1:])
+	case "delete-workspace-file":
+		return runCatalogServiceDeleteWorkspaceFile(ctx, args[1:])
 	case "delete-file-ref":
 		return runCatalogServiceDeleteFileRef(ctx, args[1:])
 	case "trigger-file-workflow":
@@ -145,7 +151,7 @@ func ExecuteCatalogCommand(ctx *Context, args []string) error {
 	case "upload-private":
 		return runCatalogServiceUploadPrivate(ctx, args[1:])
 	case "upload-runtime-artifact":
-		return runRuntimeArtifactUpload(ctx, args[1:], "catalog upload-runtime-artifact", false)
+		return runFileUpload(ctx, args[1:], "catalog upload-runtime-artifact")
 	case "download-workspace-file":
 		return runRuntimeWorkspaceFileDownload(ctx, args[1:], "catalog download-workspace-file")
 	case "analyze-runtime-image":
@@ -223,6 +229,7 @@ Subcommands:
   create-table                     CatalogService.CreateTable
   table-info                       CatalogService.TableInfo
   multi-table-info                 CatalogService.MultiTableInfo
+  update-table-description         CatalogService.UpdateTableDescription
   delete-table                     CatalogService.DeleteTable
   table-data                       CatalogService.TableData
   preview-table                    CatalogService.PreviewTable
@@ -236,6 +243,7 @@ Subcommands:
   create-file                      CatalogService.CreateFile
   file-info                        CatalogService.FileInfo
   delete-file                      CatalogService.DeleteFile
+  delete-workspace-file            CatalogService.DeleteWorkspaceFile
   delete-file-ref                  CatalogService.DeleteFileRef
   trigger-file-workflow            CatalogService.TriggerFileWorkflow
   download-file                    CatalogService.DownloadFile
@@ -950,6 +958,30 @@ func runCatalogServiceMultiTableInfo(ctx *Context, args []string) error {
 	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
 }
 
+func runCatalogServiceUpdateTableDescription(ctx *Context, args []string) error {
+	fs := flag.NewFlagSet("catalog update-table-description", flag.ExitOnError)
+	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
+	tableID := fs.Int("table-id", 0, "Catalog table ID")
+	description := fs.String("description", "", "New Catalog description (use an empty string to clear)")
+	fs.Usage = func() {
+		fmt.Fprintf(os.Stderr, "Usage: moi-cli catalog update-table-description [options]\n\nProduct SDK: CatalogService.UpdateTableDescription\n\nOptions:\n")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	supplied := false
+	fs.Visit(func(f *flag.Flag) { supplied = supplied || f.Name == "description" })
+	if !supplied {
+		return fmt.Errorf("--description is required")
+	}
+	wid, err := resolveWorkspaceID(ctx, *workspaceID)
+	if err != nil {
+		return err
+	}
+	return ctx.Client.Catalog(wid).UpdateTableDescription(context.Background(), *tableID, *description)
+}
+
 func runCatalogServiceDeleteTable(ctx *Context, args []string) error {
 	fs := flag.NewFlagSet("catalog delete-table", flag.ExitOnError)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
@@ -1252,6 +1284,31 @@ func runCatalogServiceDeleteFile(ctx *Context, args []string) error {
 		return err
 	}
 	fmt.Printf("catalog delete-file: ok\n")
+	return nil
+}
+
+func runCatalogServiceDeleteWorkspaceFile(ctx *Context, args []string) error {
+	fs := flag.NewFlagSet("catalog delete-workspace-file", flag.ContinueOnError)
+	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
+	fileID := fs.String("file-id", "", "File ID")
+	fs.Usage = func() {
+		fmt.Fprintln(os.Stderr, "Usage: moi-cli catalog delete-workspace-file [options]\n\nProduct SDK: CatalogService.DeleteWorkspaceFile\n\nOptions:")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return nil
+		}
+		return err
+	}
+	wid, err := resolveWorkspaceID(ctx, *workspaceID)
+	if err != nil {
+		return err
+	}
+	if err := ctx.Client.Catalog(wid).DeleteWorkspaceFile(context.Background(), *fileID); err != nil {
+		return err
+	}
+	fmt.Println("catalog delete-workspace-file: ok")
 	return nil
 }
 
@@ -2043,10 +2100,25 @@ func runCatalogServiceCatalogFileContent(ctx *Context, args []string) error {
 	setSDKCommandUsage(fs)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID")
 	fileID := fs.String("file-id", "", "file-id")
-	capability := fs.String("capability", "", "capability")
+	capability := fs.String("capability", "", "Signed capability token from catalog workspace-file-model-url")
 	output := fs.String("output", "", "Output file, or stdout")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	// matrixflow#22963: the product route serves signed model-URL capabilities
+	// and answers a uniform 404 for anything else, which reads like a missing
+	// file. Reject empty values locally and point at the commands that mint a
+	// capability or download without one.
+	const capabilityGuidance = "a signed token from catalog workspace-file-model-url; to download a file you can access, use catalog download-workspace-file --file-id <id> or catalog download-file --volume-id <id> --file-id <id>"
+	var missing []string
+	if strings.TrimSpace(*fileID) == "" {
+		missing = append(missing, "--file-id")
+	}
+	if strings.TrimSpace(*capability) == "" {
+		missing = append(missing, "--capability")
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("catalog catalog-file-content requires non-empty %s; %s", strings.Join(missing, " and "), capabilityGuidance)
 	}
 	wid, err := resolveWorkspaceID(ctx, *workspaceID)
 	if err != nil {

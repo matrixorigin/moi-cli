@@ -997,7 +997,7 @@
     "query": {},
     "status": 503,
     "response": {
-      "code": "SANDBOX_IAM_UNAVAILABLE",
+      "code": "ErrSandboxIAMUnavailable",
       "msg": "Synthetic authorization dependency unavailable"
     },
     "cli_args": [

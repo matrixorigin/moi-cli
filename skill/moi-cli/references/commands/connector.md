@@ -133,6 +133,14 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--task-id`: taskID
 - `--workspace-id`: Workspace ID (default: from config)
 
+## connector inspect-jdbc
+
+- `--catalog`: Source catalog
+- `--connector-id`: Saved JDBC connection ID
+- `--schema`: Source schema
+- `--table`: Table to describe
+- `--workspace-id`: Workspace ID
+
 ## connector list
 
 - `--query-param`: Product query parameter name=value (repeatable; pagination/filter names follow the product API)
@@ -185,6 +193,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--csv-separator`: CSV field separator; provide all three csv-* options together
 - `--file-type`: Product file type code; omit to use the stored file type
 - `--has-header`: Use a row as column names
+- `--header-end-row`: Last column-name row (1-based)
 - `--header-row`: Column-name row (1-based)
 - `--row-start`: First data row (1-based)
 - `--sheet-name`: Spreadsheet sheet name

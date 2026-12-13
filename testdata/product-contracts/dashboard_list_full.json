@@ -53,5 +53,6 @@
       "LastNotifiedAt": "2026-10-18T10:05:00Z"
     }
   ],
-  "active_alert_count": 1
+  "active_alert_count": 1,
+  "published": true
 }

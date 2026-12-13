@@ -13,7 +13,7 @@ import (
 )
 
 // Exercise the binary's real request and response-body deadlines, including
-// both the sandbox task identity and the shared human-login transport.
+// both the sandbox Product PAT and the shared human-login transport.
 func TestCLIExplicitRequestDeadline(t *testing.T) {
 	binary, err := os.Executable()
 	if err != nil {
@@ -27,6 +27,13 @@ func TestCLIExplicitRequestDeadline(t *testing.T) {
 				if r.URL.Path != "/newmoi/semantic-models/runtime/query" || r.Header.Get("X-Workspace-ID") != "ws-a" {
 					t.Errorf("unexpected route: %s", r.URL.Path)
 				}
+				authorization, apiKey := "Bearer synthetic-access", ""
+				if mode == "sandbox" {
+					authorization, apiKey = "", "synthetic-child-pat"
+				}
+				if r.Header.Get("Authorization") != authorization || r.Header.Get("X-API-Key") != apiKey || r.Header.Get("X-MOI-Runtime-Authorization") != "" {
+					t.Error("request did not use this test's Product identity")
+				}
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusOK)
 				w.(http.Flusher).Flush()
@@ -39,19 +46,17 @@ func TestCLIExplicitRequestDeadline(t *testing.T) {
 			}))
 			t.Cleanup(server.Close)
 			t.Setenv("MOI_CLI_CONFIG_FILE", filepath.Join(t.TempDir(), "config.json"))
+			t.Setenv("MOI_AUTH_DIR", t.TempDir())
 			t.Setenv("MOI_AGENT_CALL", "1")
 			t.Setenv("MOI_ASTRA_BINARY", binary)
 			t.Setenv("MOI_ROLE_TEST_ENDPOINT", server.URL+"/newmoi")
 			t.Setenv("MOI_ENDPOINT", server.URL+"/newmoi")
 			t.Setenv("MOI_WORKSPACE_ID", "ws-a")
-			t.Setenv("MOI_RUNTIME_AUTHORIZATION", "")
-			if err := os.Unsetenv("MOI_RUNTIME_AUTHORIZATION"); err != nil {
-				t.Fatal(err)
-			}
-			t.Setenv("MOI_API_KEY", "")
-			if mode == "sandbox" {
-				t.Setenv("MOI_API_KEY", "synthetic-child-key")
-				t.Setenv("MOI_RUNTIME_AUTHORIZATION", "Bearer synthetic-child-proof")
+			t.Setenv("MOI_API_KEY", "synthetic-child-pat")
+			if mode == "moi" {
+				if err := os.Unsetenv("MOI_API_KEY"); err != nil {
+					t.Fatal(err)
+				}
 			}
 			for _, tc := range []struct {
 				budget  string
@@ -66,7 +71,7 @@ func TestCLIExplicitRequestDeadline(t *testing.T) {
 			} {
 				t.Run(tc.budget, func(t *testing.T) {
 					before := requests.Load()
-					args := []string{"test-cli-entry", "--request-timeout", tc.budget, "-o", "semantic-model", "query", "--json", `{"sql":"SELECT 1"}`}
+					args := []string{"test-cli-entry", "--request-timeout", tc.budget, "-o", "semantic-model", "query", "--knowledge-base-id", "1", "--json", `{"sql":"SELECT 1"}`}
 					output, err := exec.CommandContext(t.Context(), binary, args...).CombinedOutput()
 					if (err == nil) != tc.success || !strings.Contains(string(output), tc.want) {
 						t.Fatalf("request budget %s: %v: %s", tc.budget, err, output)

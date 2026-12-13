@@ -4,12 +4,12 @@
 
 ## 来源与安装
 
-- 公开下载仓库为 `matrixorigin/moi-cli`。适配源码来自 `matrixorigin/matrixflow`。
-- 初次移植的上游提交为 `fd6fa6f3b7f83bc556db791d5e9bf151673b8150`
-- 初次移植的上游目录为 `sdk/cli/skill/codex/moi-cli/`
-- 本机安装目录为 `~/.workbuddy/skills/moi-cli`（目录名与入口 `name` 一致）
+- 源仓库：`matrixorigin/matrixflow`
+- 固定提交：`fd6fa6f3b7f83bc556db791d5e9bf151673b8150`
+- 源目录：`sdk/cli/skill/codex/moi-cli/`
+- 本机安装目录：`~/.workbuddy/skills/moi-cli`（目录名与入口 `name` 一致）
 
-在当前 GitHub 仓库版本选择 **Code → Download ZIP**，并解压。将源码中的 `skill/workbuddy/moi-cli/` 整个目录复制到 `~/.workbuddy/skills/`。安装后，`SKILL.md` 位于 `~/.workbuddy/skills/moi-cli/SKILL.md`。保留 `references/`、`scripts/` 和 `assets/`，预检查和任务模板会读取这些资源。
+从 Matrixflow 仓库取得 `sdk/cli/skill/workbuddy/moi-cli/` 整个目录，复制到上述 WorkBuddy 用户级技能目录。保留 `references/`、`scripts/` 和 `assets/`，预检查和任务模板会读取这些资源。上面的提交是移植来源，安装使用 WorkBuddy 适配后的目录。
 
 GitHub 只提供 Skill，不提供 CLI、Astra、登录态、PAT 或 workspace。本 Skill 不复制凭证，不改 MOI 配置。
 
@@ -27,11 +27,7 @@ GitHub 只提供 Skill，不提供 CLI、Astra、登录态、PAT 或 workspace�
 用 moi-cli 先检查 Skill 是否为 5.4.0，验证三套任务模板和 CLI 合同，并做本机预检查。只做只读检查，不要登录或执行线上写入。
 ```
 
-联网前先确认 AI Studio Product API 地址和认证方式。Astra 方式沿用本机目标环境的登录态。PAT 方式使用本机已配置的 API Key。准备好后，在同一对话中发送下面的只读请求。
-
-```text
-用 moi-cli 连接 <AI Studio Product API 地址>，使用 <Astra 或 PAT> 认证。先列出我可见的工作区和 ID，由我选择。选定后只读查看该工作区的 Catalog。
-```
+需要联网时，再明确 QA 或生产的 endpoint、workspace 和认证通道。不要仅凭浏览器登录状态判断环境。
 
 ## 更新
 

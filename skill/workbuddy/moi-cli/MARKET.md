@@ -13,7 +13,7 @@
 | 初次移植的上游提交 | `fd6fa6f3b7f83bc556db791d5e9bf151673b8150` |
 | 上游路径 | `sdk/cli/skill/codex/moi-cli/` |
 | 适配宿主 | WorkBuddy（Bash 工具），原为 Codex |
-| 公开仓库内分发路径 | `skill/workbuddy/moi-cli/` |
+| 仓库内分发路径 | `sdk/cli/skill/workbuddy/moi-cli/` |
 
 ## 描述文案
 

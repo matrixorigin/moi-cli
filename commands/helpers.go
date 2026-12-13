@@ -14,6 +14,7 @@ import (
 	sdk "github.com/matrixorigin/moi-go-sdk/v5"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
+	"gopkg.in/yaml.v3"
 )
 
 // queryParameters exposes the Product SDK's existing QueryOption contract.
@@ -192,6 +193,71 @@ func loadJSONFile[T any](path string) (T, error) {
 	}
 	err = json.Unmarshal(data, &value)
 	return value, err
+}
+
+// resolveDSLYAMLInput resolves a --dsl-yaml flag value into YAML content.
+// Supported forms: inline YAML (passed through unchanged), "@<path>" for an
+// explicit file, "@-" for stdin, and a bare value that names an existing file.
+// A bare value that parses as a YAML mapping keeps the inline form; a bare
+// value that neither parses as a YAML mapping nor names an existing file is
+// rejected locally with the mistaken input echoed, instead of reaching the
+// server as a malformed document.
+func resolveDSLYAMLInput(value string) (string, error) {
+	if strings.HasPrefix(value, "@") {
+		target := strings.TrimPrefix(value, "@")
+		var data []byte
+		var err error
+		if target == "-" {
+			data, err = io.ReadAll(os.Stdin)
+		} else {
+			data, err = os.ReadFile(target)
+		}
+		if err != nil {
+			return "", fmt.Errorf("--dsl-yaml file input %q cannot be read: %w", target, err)
+		}
+		return string(data), nil
+	}
+	isInline, yamlErr := parsesAsYAMLMapping(value)
+	if value == "" || isInline {
+		return value, nil
+	}
+	if info, err := os.Stat(value); err == nil && !info.IsDir() {
+		data, err := os.ReadFile(value)
+		if err != nil {
+			return "", fmt.Errorf("--dsl-yaml file input %q cannot be read: %w", value, err)
+		}
+		return string(data), nil
+	}
+	preview := echoFlagInput(value)
+	if yamlErr != nil {
+		return "", fmt.Errorf("--dsl-yaml value is neither inline YAML (parse error: %v) nor a readable file: %s (pass inline YAML, @path, or @- for stdin)", yamlErr, preview)
+	}
+	return "", fmt.Errorf("--dsl-yaml value is neither inline YAML nor a readable file: %s (pass inline YAML, @path, or @- for stdin)", preview)
+}
+
+// echoFlagInput renders a flag value in error messages. Quoting escapes
+// newlines so multiline input stays on one line, and long input is truncated;
+// short single-line values such as mistyped paths echo in full.
+func echoFlagInput(value string) string {
+	const limit = 400
+	quoted := fmt.Sprintf("%q", value)
+	if len(quoted) > limit {
+		return quoted[:limit-3] + "..."
+	}
+	return quoted
+}
+
+// parsesAsYAMLMapping reports whether value parses as a YAML document whose
+// root is a mapping. Workflow DSL is always a mapping document, so scalar or
+// sequence parses are not treated as inline workflow YAML. The parse error is
+// returned alongside so callers can surface it when the input is rejected.
+func parsesAsYAMLMapping(value string) (bool, error) {
+	var document any
+	if err := yaml.Unmarshal([]byte(value), &document); err != nil {
+		return false, err
+	}
+	_, ok := document.(map[string]any)
+	return ok, nil
 }
 
 func splitCSV(s string) []string {

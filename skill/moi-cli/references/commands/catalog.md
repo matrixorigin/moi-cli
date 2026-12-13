@@ -21,7 +21,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 ## catalog catalog-file-content
 
-- `--capability`: capability
+- `--capability`: Signed capability token from catalog workspace-file-model-url
 - `--file-id`: file-id
 - `--output`: Output file, or stdout
 - `--workspace-id`: Workspace ID
@@ -144,6 +144,11 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 ## catalog delete-volume
 
 - `--volume-id`: volumeID
+- `--workspace-id`: Workspace ID (default: from config)
+
+## catalog delete-workspace-file
+
+- `--file-id`: File ID
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## catalog download-file
@@ -350,6 +355,12 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--description`: Folder description
 - `--folder-id`: folderID
 - `--name`: Folder name
+- `--workspace-id`: Workspace ID (default: from config)
+
+## catalog update-table-description
+
+- `--description`: New Catalog description (use an empty string to clear)
+- `--table-id`: Catalog table ID
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## catalog update-volume

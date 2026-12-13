@@ -18,6 +18,7 @@ func runConnectorServicePreviewFile(ctx *Context, args []string) error {
 	sheetName := fs.String("sheet-name", "", "Spreadsheet sheet name")
 	hasHeader := fs.Bool("has-header", false, "Use a row as column names")
 	headerRow := fs.Int("header-row", 0, "Column-name row (1-based)")
+	headerEndRow := fs.Int("header-end-row", 0, "Last column-name row (1-based)")
 	rowStart := fs.Int("row-start", 0, "First data row (1-based)")
 	fileType := fs.Int("file-type", 0, "Product file type code; omit to use the stored file type")
 	separator := fs.String("csv-separator", "", "CSV field separator; provide all three csv-* options together")
@@ -43,6 +44,8 @@ func runConnectorServicePreviewFile(ctx *Context, args []string) error {
 			opts = append(opts, sdk.WithConnectorPreviewColumnName(*hasHeader))
 		case "header-row":
 			opts = append(opts, sdk.WithConnectorPreviewColumnNameRow(*headerRow))
+		case "header-end-row":
+			opts = append(opts, sdk.WithConnectorPreviewColumnNameRowEnd(*headerEndRow))
 		case "row-start":
 			opts = append(opts, sdk.WithConnectorPreviewRowStart(*rowStart))
 		case "file-type":

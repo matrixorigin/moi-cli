@@ -110,6 +110,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 ## compute get
 
 - `--id`: id
+- `--include-worker-image-pins`: Include explicit Worker image lock state
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## compute list

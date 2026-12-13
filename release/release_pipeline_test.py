@@ -75,7 +75,7 @@ class InputTests(unittest.TestCase):
 
     def build_env(self):
         return dict(RELEASE_OPERATION="build", RELEASE_ENVIRONMENT="qa", BUNDLE_VERSION="2026.09.20.1-qa",
-                    MOI_VERSION="0.1.0", ASTRA_MODE="source", ASTRA_VERSION="0.2.7",
+                    MOI_MODE="source", MOI_VERSION="0.1.0", ASTRA_MODE="source", ASTRA_VERSION="0.2.7",
                     MOI_SOURCE_REF="dev",
                     ASTRA_REF="main", COMPATIBILITY_REFERENCE="moi-native-v1",
                     ASTRA_URL="https://astra.example.com",
@@ -101,7 +101,7 @@ class InputTests(unittest.TestCase):
                 candidate.validate_inputs(env)
 
     def test_missing_build_fields_reported_together_without_traceback(self):
-        with patch.dict(os.environ, {"ASTRA_MODE": "source"}, clear=True), \
+        with patch.dict(os.environ, {"ASTRA_MODE": "source", "MOI_MODE": "source"}, clear=True), \
                 patch.object(sys, "argv", ["release_candidate.py", "validate-inputs"]), \
                 patch("sys.stderr", new_callable=io.StringIO) as stderr:
             with self.assertRaises(SystemExit) as raised:
@@ -122,6 +122,16 @@ class InputTests(unittest.TestCase):
                 candidate.validate_inputs(dict(env, **{key: ""}))
         with self.assertRaisesRegex(ValueError, "moi_mode"):
             candidate.validate_inputs(dict(env, MOI_MODE="unknown"))
+
+    def test_default_moi_release_requires_exact_version_and_derives_binary_version(self):
+        env = dict(self.build_env(), MOI_RELEASE_VERSION="5.2.3")
+        del env["MOI_MODE"], env["MOI_VERSION"]
+        candidate.validate_inputs(env)
+        for version in ("", "latest", "v5.2.3", "5.2.3-rc1"):
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, "moi_release_version"):
+                candidate.validate_inputs(dict(env, MOI_RELEASE_VERSION=version))
+        with self.assertRaisesRegex(ValueError, "moi_version: leave empty"):
+            candidate.validate_inputs(dict(env, MOI_VERSION="0.1.0"))
 
     def test_moi_source_ref_validation_is_separate_from_the_workflow_ref(self):
         env = dict(self.build_env(), MOI_SOURCE_REF="5.2.2-dev", RELEASE_DRY_RUN="false",
@@ -148,7 +158,7 @@ class InputTests(unittest.TestCase):
         self.assertEqual("matrixorigin/matrixflow", checkout["with"]["repository"])
         self.assertEqual("${{ needs.resolve.outputs.moi_source_sha }}", checkout["with"]["ref"])
         self.assertFalse(checkout["with"]["persist-credentials"])
-        self.assertEqual("inputs.moi_mode != 'reuse'", checkout["if"])
+        self.assertEqual("env.MOI_MODE == 'source'", checkout["if"])
         for name, directory in (("Test CLI and embedded Skill", "moi-source/sdk"),
                                 ("Build versioned native moi-cli", "moi-source/sdk/cli")):
             step = next(step for step in steps if step.get("name") == name)
@@ -160,21 +170,33 @@ class InputTests(unittest.TestCase):
             self.assertEqual("${{ github.sha }}", checkout["with"]["ref"])
             self.assertFalse(checkout["with"]["persist-credentials"])
 
-    def test_workflow_skips_moi_build_but_keeps_native_pair_probes_for_reuse(self):
+    def test_workflow_defaults_to_release_and_probes_every_moi_source(self):
         workflow = yaml.safe_load((Path(__file__).resolve().parents[3] /
                                    ".github/workflows/release-moi-cli.yml").read_text())
         inputs = workflow[True]["workflow_dispatch"]["inputs"]
-        self.assertEqual("source", inputs["moi_mode"]["default"])
+        self.assertEqual("release", inputs["moi_mode"]["default"])
+        self.assertEqual(["release", "source", "reuse"], inputs["moi_mode"]["options"])
+        self.assertEqual("${{ inputs.moi_mode || 'release' }}", workflow["env"]["MOI_MODE"])
+        for job_name in ("resolve", "build", "verify"):
+            self.assertNotIn("secrets.", json.dumps(workflow["jobs"][job_name]))
+        upload = next(step for step in workflow["jobs"]["resolve"]["steps"] if "upload-artifact" in step.get("uses", ""))
+        self.assertEqual("env.MOI_MODE == 'release'", upload["if"])
+        self.assertEqual("verified-moi-cli-release", upload["with"]["name"])
         steps = workflow["jobs"]["build"]["steps"]
         for name in ("Test CLI and embedded Skill", "Build versioned native moi-cli"):
             matches = [step for step in steps if step.get("name") == name]
             self.assertEqual(1, len(matches), f"expected exactly one {name} step")
-            self.assertEqual("inputs.moi_mode != 'reuse'", matches[0]["if"])
+            self.assertEqual("env.MOI_MODE == 'source'", matches[0]["if"])
         go_setup = [step for step in steps if step.get("uses") == "actions/setup-go@v5"]
         self.assertEqual(1, len(go_setup), "expected exactly one Go setup step")
-        self.assertEqual("inputs.moi_mode != 'reuse'", go_setup[0]["if"])
+        self.assertEqual("env.MOI_MODE == 'source'", go_setup[0]["if"])
         probe = next(step for step in steps if step.get("name") == "Verify real Skill discovery and package components")
         self.assertNotIn("if", probe)
+        download_step = next(step for step in steps if "download-artifact" in step.get("uses", ""))
+        self.assertEqual("env.MOI_MODE == 'release'", download_step["if"])
+        self.assertEqual(upload["with"]["name"], download_step["with"]["name"])
+        self.assertEqual("${{ matrix.moi_cli_sha256 }}", probe["env"]["MOI_RELEASE_BINARY_SHA256"])
+        self.assertNotIn("MOI_RELEASE_GITHUB_TOKEN", probe["env"])
         for name in ("build", "verify", "publish"):
             env = workflow["jobs"][name]["env"]
             self.assertEqual("${{ needs.resolve.outputs.moi_version }}", env["MOI_VERSION"])
@@ -250,7 +272,7 @@ class MoiSourceTests(unittest.TestCase):
     def test_source_resolution_defaults_to_dev_and_pins_the_selected_upstream_ref(self):
         for ref, encoded in ((None, "dev"), ("5.2.2-dev", "5.2.2-dev"),
                              ("feature/cli", "feature%2Fcli"), ("b" * 40, "b" * 40)):
-            env = {"MOI_VERSION": "1.2.3", "GITHUB_SHA": "a" * 40}
+            env = {"MOI_MODE": "source", "MOI_VERSION": "1.2.3", "GITHUB_SHA": "a" * 40}
             if ref is not None:
                 env["MOI_SOURCE_REF"] = ref
             with self.subTest(ref=ref), patch.object(candidate, "download", return_value=("c" * 40).encode()) as fetch:
@@ -259,7 +281,7 @@ class MoiSourceTests(unittest.TestCase):
                                           128, github_api=True, accept="application/vnd.github.sha")
 
     def test_source_resolution_does_not_fall_back_to_the_workflow_commit(self):
-        env = {"MOI_VERSION": "1.2.3", "GITHUB_SHA": "a" * 40, "MOI_SOURCE_REF": "missing"}
+        env = {"MOI_MODE": "source", "MOI_VERSION": "1.2.3", "GITHUB_SHA": "a" * 40, "MOI_SOURCE_REF": "missing"}
         for failure in (ValueError("synthetic missing ref"), b"not-a-commit"):
             with self.subTest(failure=failure), patch.object(candidate, "download", side_effect=[failure]):
                 with self.assertRaises(ValueError):
@@ -293,6 +315,166 @@ class MoiSourceTests(unittest.TestCase):
                     self.assertRaises(ValueError):
                 candidate.main()
             self.assertFalse(output.exists())
+
+
+class MoiReleaseTests(unittest.TestCase):
+    version = "5.2.3"
+    tag = "v5.2.3"
+    repository = "matrixorigin/moi-cli"
+    source = "c" * 40
+    api = f"https://api.github.com/repos/{repository}/releases/tags/{tag}"
+    base = f"https://github.com/{repository}/releases/download/{tag}/"
+    first, second = "darwin-arm64", "linux-arm64"
+
+    def fixture(self, *, fail=None, sidecars=()):
+        assets, downloads, checksums = [], {}, []
+
+        def add(name, data):
+            url = self.base + name
+            assets.append({"name": name, "digest": "sha256:" + candidate.digest(data),
+                           "browser_download_url": url, "state": "uploaded", "size": len(data)})
+            downloads[url] = data
+
+        for target in (self.first, self.second):
+            name = f"moi-cli-{self.version}-{target}.tar.gz"
+            sha = "d" * 40 if fail == "source" and target == self.second else self.source
+            build = f"version={self.version}\nsource_sha={sha}\nplatform={target}\n"
+            if fail == "platform" and target == self.second:
+                build = build.replace(target, self.first)
+            if fail == "version" and target == self.second:
+                build = build.replace(self.version, "5.2.4")
+            members = {"moi-cli": target.encode(), "BUILD.txt": build.encode()}
+            if fail == "members" and target == self.second:
+                members["extra"] = b"unexpected"
+            buffer = io.BytesIO()
+            with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
+                for member, data in [*members.items(), *sidecars]:
+                    entry = member if isinstance(member, tarfile.TarInfo) else tarfile.TarInfo(member)
+                    entry.size = len(data)
+                    archive.addfile(entry, io.BytesIO(data))
+            data = buffer.getvalue()
+            if fail != "absent" or target != self.second:
+                add(name, data)
+                if fail == "download" and target == self.second:
+                    downloads[self.base + name] += b"tampered"
+            sha256 = "0" * 64 if fail == "checksum" and target == self.second else candidate.digest(data)
+            if fail != "checksum missing" or target != self.second:
+                checksums.append(f"{sha256}  ./{name}\n")
+        if fail == "duplicate checksum":
+            checksums.append(checksums[0])
+        add("SHA256SUMS", "".join(checksums).encode())
+        release = {"tag_name": self.tag, "draft": False, "prerelease": fail == "prerelease", "assets": assets}
+        downloads[self.api] = candidate.canonical(release)
+        return downloads
+
+    def test_resolve_release_pins_version_source_and_binary_digest_for_each_platform(self):
+        downloads = self.fixture()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            # Select only one platform although this Release contains two.
+            env = dict(InputTests().build_env(), MOI_MODE="release", MOI_VERSION="", MOI_RELEASE_VERSION=self.version,
+                       ASTRA_MODE="release", RELEASE_PLATFORMS=self.first, GITHUB_OUTPUT=str(root / "outputs"))
+            with patch.dict(os.environ, env, clear=True), patch.object(sys, "argv", [
+                    "release_candidate.py", "resolve-source", "--output", str(root / "artifact")]), \
+                    patch.object(candidate, "download", side_effect=lambda url, *_a, **_kw: downloads[url]) as fetch:
+                candidate.main()
+            fields = dict(line.split("=", 1) for line in (root / "outputs").read_text().splitlines())
+            self.assertEqual(self.version, fields["moi_version"])
+            self.assertEqual(self.source, fields["moi_source_sha"])
+            output = root / "artifact" / self.first / "moi-cli"
+            self.assertEqual(self.first.encode(), output.read_bytes())
+            self.assertEqual([{"target": self.first, "runner": candidate.RUNNERS[self.first],
+                               "moi_cli_sha256": candidate.digest(output.read_bytes())}],
+                             json.loads(fields["matrix"])["include"])
+            self.assertEqual([self.api, self.base + "SHA256SUMS", self.base + f"moi-cli-{self.version}-{self.first}.tar.gz"],
+                             [call.args[0] for call in fetch.call_args_list])
+            self.assertFalse(output.stat().st_mode & 0o111)
+
+    def test_verify_publication_checks_platform_checksums_and_archive_contents(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "moi-cli").write_bytes(b"binary fixture")
+            sums = {}
+            for target in candidate.TARGETS:
+                (root / "BUILD.txt").write_text(f"version={self.version}\nsource_sha={self.source}\nplatform={target}\n")
+                archive = root / f"moi-cli-{self.version}-{target}.tar.gz"
+                subprocess.run([sys.executable, "-m", "tarfile", "-c", archive, "moi-cli", "BUILD.txt"],
+                               cwd=root, check=True)
+                sums[target] = f"{candidate.digest(archive.read_bytes())}  ./{archive.name}\n"
+            manifest = root / "SHA256SUMS"
+            manifest.write_text("".join(sums.values()))
+            env = {**os.environ, "CLI_VERSION": self.version, "SOURCE_SHA": self.source}
+            verify = [sys.executable, candidate.__file__, "verify-moi-packages", "--root", root]
+            subprocess.run(verify, env=env, check=True)
+            for label, replacement in (("missing", ""), ("duplicate", sums["linux-amd64"]),
+                                       ("wrong digest", "0" * 64 + sums["linux-arm64"][64:])):
+                with self.subTest(label=label):
+                    manifest.write_text("".join({**sums, "linux-arm64": replacement}.values()))
+                    result = subprocess.run(verify, env=env, capture_output=True)
+                    self.assertNotEqual(result.returncode, 0)
+            (root / "._BUILD.txt").write_bytes(bytes.fromhex("0005160700020000"))
+            subprocess.run([sys.executable, "-m", "tarfile", "-c", archive, "moi-cli", "BUILD.txt", "._BUILD.txt"],
+                           cwd=root, check=True)
+            sums[target] = f"{candidate.digest(archive.read_bytes())}  ./{archive.name}\n"
+            manifest.write_text("".join(sums.values()))
+            result = subprocess.run(verify, env=env, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"unexpected or duplicate archive members", result.stderr)
+
+    def test_import_ignores_only_known_appledouble_metadata(self):
+        header = bytes.fromhex("0005160700020000") + bytes(155)
+        sidecars = [("._moi-cli", header), ("._BUILD.txt", header)]
+        for extras in (sidecars, sidecars[:1], sidecars[1:]):
+            with self.subTest(names=[name for name, _ in extras]), tempfile.TemporaryDirectory() as temp:
+                downloads = self.fixture(sidecars=extras)
+                with patch.object(candidate, "download", side_effect=lambda url, *_a, **_kw: downloads[url]):
+                    _, source, digests = candidate.fetch_moi_release(self.version, (self.first,), Path(temp))
+                self.assertEqual(self.source, source)
+                folder = Path(temp) / self.first
+                self.assertEqual([folder / "moi-cli"], list(folder.iterdir()))
+                self.assertEqual({self.first: candidate.digest(self.first.encode())}, digests)
+        link = tarfile.TarInfo("._moi-cli")
+        link.type, link.linkname = tarfile.SYMTYPE, "moi-cli"
+        for extras in ([(link, b"")], sidecars * 2, [("._other", header)], [("dir/._BUILD.txt", header)],
+                       [("._BUILD.txt", b"not AppleDouble")], [("._moi-cli", header + bytes(65536))]):
+            with self.subTest(names=[name for name, _ in extras]), tempfile.TemporaryDirectory() as temp:
+                downloads = self.fixture(sidecars=extras)
+                with patch.object(candidate, "download", side_effect=lambda url, *_a, **_kw: downloads[url]):
+                    with self.assertRaises(ValueError):
+                        candidate.fetch_moi_release(self.version, (self.first,), Path(temp))
+                self.assertFalse((Path(temp) / self.first).exists())
+
+    def test_rejects_invalid_release_artifacts_without_using_source(self):
+        for failure, error in (("prerelease", "published stable exact tag"), ("absent", "asset missing"),
+                               ("download", "size or digest mismatch"), ("checksum", "digest disagree"),
+                               ("checksum missing", "missing a selected platform"), ("duplicate checksum", "duplicate"),
+                               ("source", "disagree on the Matrixflow source SHA"), ("platform", "version or platform"),
+                               ("version", "version or platform"), ("members", "archive members")):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as temp:
+                downloads = self.fixture(fail=failure)
+                with patch.object(candidate, "download", side_effect=lambda url, *_a, **_kw: downloads[url]), \
+                        self.assertRaisesRegex(ValueError, error):
+                    candidate.fetch_moi_release(self.version, (self.first, self.second), Path(temp))
+
+    def test_prepare_checks_transferred_binary_before_the_existing_native_probes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            binary = root / "moi-cli"
+            binary.write_bytes(b"verified binary")
+            env = dict(InputTests().build_env(), MOI_MODE="release", MOI_VERSION=self.version, MOI_SOURCE_SHA=self.source,
+                       ASTRA_MODE="release", MOI_RELEASE_BINARY_SHA256=candidate.digest(binary.read_bytes()))
+            argv = ["release_candidate.py", "prepare", "--moi", str(binary), "--output", str(root / "candidate"),
+                    "--astra-release-root", str(root / "astra")]
+            with patch.dict(os.environ, env, clear=True), patch.object(sys, "argv", argv), \
+                    patch.object(candidate, "prepare") as prepare:
+                candidate.main()
+                self.assertEqual((binary, self.version, env["ASTRA_VERSION"], self.source), prepare.call_args.args[:4])
+                self.assertTrue(binary.stat().st_mode & 0o100)
+                prepare.reset_mock()
+                binary.write_bytes(b"modified")
+                with self.assertRaisesRegex(ValueError, "differs from the verified source artifact"):
+                    candidate.main()
+                prepare.assert_not_called()
 
 
 class MemoryOSS:
@@ -794,7 +976,7 @@ class ReleaseTests(unittest.TestCase):
     def test_non_owner_publication_request_fails_preflight_without_secrets(self):
         script = Path(candidate.__file__)
         env = {**os.environ, "RELEASE_OPERATION": "build", "RELEASE_ENVIRONMENT": "qa",
-               "BUNDLE_VERSION": "2026.09.22.1-qa", "MOI_VERSION": "1.0.0", "ASTRA_VERSION": "0.2.4",
+               "BUNDLE_VERSION": "2026.09.22.1-qa", "MOI_MODE": "source", "MOI_VERSION": "1.0.0", "ASTRA_VERSION": "0.2.4",
                "ASTRA_MODE": "release", "ASTRA_URL": "https://astra.example.test",
                "MOI_RELEASE_ASTRA_URL_QA": "https://astra.example.test",
                "COMPATIBILITY_REFERENCE": "contract-v1",
@@ -1141,7 +1323,7 @@ class ReleaseTests(unittest.TestCase):
                 self.assertFalse((output / "candidate.json").exists())
 
     def test_resolve_source_entrypoint_records_one_sha_and_release_never_resolves_ref(self):
-        env = {"BUNDLE_VERSION": "one", "MOI_VERSION": "1.0.0", "ASTRA_VERSION": "0.2.4",
+        env = {"BUNDLE_VERSION": "one", "MOI_MODE": "source", "MOI_VERSION": "1.0.0", "ASTRA_VERSION": "0.2.4",
                "GITHUB_SHA": self.sha, "COMPATIBILITY_REFERENCE": "contract-v1", "ASTRA_REF": "main"}
         for mode in ("source", "release"):
             output = self.root / f"{mode}.outputs"
@@ -1157,14 +1339,14 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(mode, fields["origin_mode"])
             self.assertEqual("c" * 40, fields["moi_source_sha"])
             self.assertEqual(list(candidate.TARGETS), fields["targets"].split())
-            self.assertEqual([{"target": t, "runner": candidate.RUNNERS[t]} for t in candidate.TARGETS],
+            self.assertEqual([{"target": t, "runner": candidate.RUNNERS[t], "moi_cli_sha256": ""} for t in candidate.TARGETS],
                              json.loads(fields["matrix"])["include"])
 
     def test_reuse_resolves_original_version_and_source_without_astra_version(self):
         self.manifest, self.uploads = self.source_candidates()
         self.publish()
         output = self.root / "reuse.outputs"
-        env = {"MOI_VERSION": "1.1.0", "GITHUB_SHA": "e" * 40, "BUNDLE_VERSION": "next-bundle",
+        env = {"MOI_MODE": "source", "MOI_VERSION": "1.1.0", "GITHUB_SHA": "e" * 40, "BUNDLE_VERSION": "next-bundle",
                "COMPATIBILITY_REFERENCE": "contract-v1", "ASTRA_MODE": "reuse", "ASTRA_REF": self.manifest["bundle_version"],
                "MANIFEST_SHA256": candidate.digest(candidate.canonical(self.manifest)),
                "GITHUB_OUTPUT": str(output)}
@@ -1191,7 +1373,8 @@ class ReleaseTests(unittest.TestCase):
         resolve.assert_called_once_with("main", "0.2.7", ("darwin-arm64",))
         fields = dict(line.split("=", 1) for line in output.read_text().splitlines())
         self.assertEqual("darwin-arm64", fields["targets"])
-        self.assertEqual({"include": [{"target": "darwin-arm64", "runner": "macos-15"}]}, json.loads(fields["matrix"]))
+        self.assertEqual({"include": [{"target": "darwin-arm64", "runner": "macos-15", "moi_cli_sha256": ""}]},
+                         json.loads(fields["matrix"]))
         partial = copy.deepcopy(self.manifest)
         partial["platforms"] = {"darwin-arm64": partial["platforms"]["darwin-arm64"]}
         for selection in ("all", "linux-arm64"):

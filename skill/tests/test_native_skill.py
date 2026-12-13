@@ -5,6 +5,10 @@ import hashlib
 import copy
 import importlib.util
 import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import shlex
+import threading
+from urllib.parse import parse_qs, urlsplit
 import os
 from pathlib import Path
 import re
@@ -41,6 +45,64 @@ class NativeSkillTests(unittest.TestCase):
                 self.assertNotIn("/Users/", content, path)
                 self.assertNotIn("../../../../reference/", content, path)
                 self.assertIsNone(re.search(r"sk-uca-v\d+-[A-Za-z0-9_-]{12,}", content), path)
+
+    def test_exported_knowledge_list_examples_query_the_bound_workspace(self):
+        root = Path(self.temp.name)
+        exported = root / "skill"
+        subprocess.run([CLI, "skill", "export", "--dir", exported], check=True, cwd=root)
+        guide = (exported / "references/domains/semantic-model.md").read_text()
+        section = guide.split("## 列出工作区的知识库", 1)[1].split("\n## ", 1)[0]
+        examples = iter(re.findall(r"```sh\n(.+?)\n```", section, re.S))
+        first, following = next(examples), next(examples)
+        seen = []
+        token = "next page/+"
+
+        class KnowledgeAPI(BaseHTTPRequestHandler):
+            def do_GET(self):
+                url = urlsplit(self.path)
+                query = parse_qs(url.query)
+                seen.append((url.path, self.headers.get("X-Workspace-ID"), query))
+                result = {"items": [{"name": "second" if query else "first"}]}
+                if multiple_pages and not query:
+                    result["next_page_token"] = token
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(json.dumps(result).encode())
+
+            def log_message(self, *args):
+                pass
+
+        with HTTPServer(("127.0.0.1", 0), KnowledgeAPI) as server:
+            env = {
+                "HOME": str(root), "PATH": os.defpath,
+                "MOI_ENDPOINT": f"http://127.0.0.1:{server.server_port}/newmoi",
+                "MOI_WORKSPACE_ID": "test-workspace", "MOI_API_KEY": "synthetic",
+                "MOI_RUNTIME_AUTHORIZATION": "Bearer synthetic",
+            }
+            def query(example, page_token=""):
+                executable, *args = shlex.split(example)
+                self.assertEqual(executable, "moi-cli")
+                args = [arg.replace("$next_page_token", page_token) for arg in args]
+                return json.loads(subprocess.check_output([CLI, *args], cwd=root, env=env))
+
+            worker = threading.Thread(target=server.serve_forever)
+            worker.start()
+            try:
+                for multiple_pages in (False, True):
+                    with self.subTest(multiple_pages=multiple_pages):
+                        seen.clear()
+                        result = query(first)
+                        self.assertEqual(result["items"][0]["name"], "first")
+                        expected = [("/newmoi/semantic-models", "test-workspace", {})]
+                        if multiple_pages:
+                            result = query(following, result["next_page_token"])
+                            self.assertEqual(result["items"][0]["name"], "second")
+                            expected.append(("/newmoi/semantic-models", "test-workspace", {"page_token": [token]}))
+                        self.assertFalse(result.get("next_page_token"))
+                        self.assertEqual(seen, expected)
+            finally:
+                server.shutdown()
+                worker.join()
 
     def test_cli_export_matches_latest_skill(self):
         target = Path(self.temp.name) / "exported"

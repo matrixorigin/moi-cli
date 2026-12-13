@@ -110,10 +110,12 @@ func TestConfigShowMasksShortPAT(t *testing.T) {
 
 func TestConfigShowUsesInjectedRuntimeConnection(t *testing.T) {
 	t.Setenv("MOI_CLI_CONFIG_FILE", filepath.Join(t.TempDir(), "config.json"))
-	if err := SaveConfig(&Config{Endpoint: "https://saved.example.test/newmoi", APIKey: "saved-pat", WorkspaceID: "ws-saved"}); err != nil {
+	if err := SaveConfig(&Config{
+		Endpoint: "https://saved.example.test/newmoi", APIKey: "saved-pat", WorkspaceID: "ws-saved",
+		WorkspaceCurrentRoleIDs: rawCurrentRoleMappings(t, map[string]any{"ws-runtime": "17", "ws-other": "29"}),
+	}); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("MOI_RUNTIME_AUTHORIZATION", "Bearer synthetic-proof")
 	t.Setenv("MOI_ENDPOINT", "https://runtime.example.test/newmoi")
 	t.Setenv("MOI_API_KEY", "runtime-pat")
 	t.Setenv("MOI_WORKSPACE_ID", "ws-runtime")
@@ -122,12 +124,12 @@ func TestConfigShowUsesInjectedRuntimeConnection(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	for _, expected := range []string{"Runtime configuration (environment)", "https://runtime.example.test/newmoi", "workspace_id: ws-runtime", "api_key:      ********"} {
+	for _, expected := range []string{"Runtime configuration (environment)", "https://runtime.example.test/newmoi", "workspace_id: ws-runtime", "api_key:      ********", "ws-runtime: 17", "ws-other: 29"} {
 		if !strings.Contains(output, expected) {
 			t.Fatalf("runtime configuration missing %q: %s", expected, output)
 		}
 	}
-	for _, private := range []string{"saved.example.test", "ws-saved", "saved-pat", "runtime-pat", "synthetic-proof"} {
+	for _, private := range []string{"saved.example.test", "ws-saved", "saved-pat", "runtime-pat"} {
 		if strings.Contains(output, private) {
 			t.Fatal("config show exposed saved configuration or a credential")
 		}

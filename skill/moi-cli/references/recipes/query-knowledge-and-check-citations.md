@@ -64,35 +64,32 @@ CLI 的 JSON 结构校验只验证外层形状，`params` 仍须符合真实 A2A
 `search_rag_chunks`、`select_final_sources` 只证明当前运行时 RAG 路径被调用，不足以推断底层
 fulltext/vector 分支、并发替换原子性或向量物理清理已经通过。
 
-## 任务内检索、证据与 cite
+## 检索、证据与引用
 
-这一路径只用于平台已经准备好的 live task。`semantic-model find-files/search/read-source/
-list-passages/read-document/search-images/read-evidence/cite` 除产品身份外还需要当前任务的
-authorization proof；普通 native Astra 终端不自动具备该证明。不要复制任务证明、伪造 task scope，
-也不要把外部 CLI 的参数校验成功写成检索通过。没有准入时保留已完成的准备结果，让用户在选中该
-知识库的新任务中提问。
+本地 CLI 使用用户的 Product 登录态，智能体沙箱使用发起用户的 UC runtime PAT。每次新检索指定
+`--knowledge-base-id`。读取和引用时用保存的结果定位证据，MOI 会检查当前工作区及知识库权限。
 
-在已准入任务中按“发现文件 → 检索 → 完整读取 → 引用”推进：
-
-1. `find-files --query` 只用于定位当前任务可见资料；保存返回的 model/file/volume 身份，不按文件名猜 ID。
-2. `search --keywords ... --max-hits 8 --output "$search_result"` 保存真实检索结果。flag 默认
+1. 用 `find-files --knowledge-base-id "$kb_id" --query "$source_name"` 定位文件，保存返回的知识库、文件及 Volume ID。
+2. 用 `search --knowledge-base-id "$kb_id" --keyword "$keyword" --max-hits 8 --output "$search_result"` 保存检索结果。flag 默认
    `before=2`、`after=1`；使用 typed JSON 时显式给需要的 `max_hits` 和上下文边界。`--fulltext-only`
    是用户明确要求的检索模式，不作为向量失败后的静默 fallback。
-3. 从结果读取 enabled passages。`read-source` 或 `list-passages --from "$result" --index N`
-   沿真实来源读取；后续页只使用前次返回的 `source_page`/cursor 和同一 model/file 身份，
-   不与 keywords/max_hits/before/after 混用。`read-document` 用于 parsed Markdown 的精确 file/cursor
-   读取，不能把分段 ID 当 markdown file ID。
+3. 只需核对具体事实时，在同一来源定向 `search` 或按编号 `read-evidence`。需完整审阅时用
+   `read-source`，或用 `list-passages --source-name "$name"` 开始分页，后续用
+   `list-passages --next-from "$page"` 读取上一页确定的来源与续页游标。`read-document` 用于
+   parsed Markdown 的精确 file/cursor 读取，不能把分段 ID 当 markdown file ID。
 4. 对将用于答案的每条证据完成必要读取；图片结论还需 `search-images` / `read-evidence` 的真实图片证据，
    文本命中不证明已经看图。保留 evidence index 与正文、页码、图片和 source 身份的对应。
-5. 用保存结果生成正式 cite，例如 `cite --from "$evidence_result" --indices 0 --request-id "$request_id"`；
-   多个 `--from` 与各自 `--indices` 按真实结果配对。request ID 只用于完全相同请求的replay/核对，
+   普通文本每条读取命令用一个 `--from` 和一个 `--index`。在同一轮发出独立的并行调用，
+   同一文件的多段也各发一条。保存回执时终端也会显示能放进预算的正文，读取
+   `output.passages[0].content`。超出预算时按 `read_commands.content` 查看。用保存的
+   `path` 和 `--index 0` 续读或引用单段回执。
+5. 用保存结果生成正式 cite，例如 `cite --from "$evidence_result" --index 0 --request-id "$request_id"`；
+   多个 `--from` 与各自 `--index` 按真实结果配对。request ID 只用于完全相同请求的replay/核对，
    不把不同证据选择伪装成同一请求。
 
-`cite` 成功证明当前任务为选定证据生成了引用结果，不等于 Agent 已回答，也不等于最终答案自动采用它。
-需要验收问答时仍须完成上文 A2A 流程，核对终态、答案事实、`search_rag_chunks` /
-`select_final_sources` 和 `knowledge.answer.metadata.source_refs`。正式 source_refs 必须能回到当前
-model/source/file/chunk 或 visual hit；不得从本地 cite 结果拼造 A2A source_refs，也不得反过来用答案
-文本声称运行时 cite 已通过。
+`cite` 返回引用回执 `metadata.citation_receipt_id`。MOI 智能体用内置工具
+`select_final_sources` 把回执挂到本轮回答。验收问答时核对 A2A 终态、答案事实和
+`knowledge.answer.metadata.source_refs`。每条引用应能定位相应的知识库、来源、文件及证据。
 
 ## 跨库联合问答与范围对照
 
@@ -102,8 +99,8 @@ completed任务的正式source_refs精确覆盖四份当前文档及支持计算
 只绑定第一库的新会话问第二库独有事实时，实际检索后说明资料不足，检索结果和正式引用均只来自第一库，
 未披露第二库的库存与核验标记。验收拒答时同时检查检索产物和引用，不能只看回答说“没有使用其他库”。
 这个样例证明选定范围筛选和有限的多库联合引用，不证明普通成员权限隔离、恶意越权防护、任意多库规模
-或来源并发替换原子性。检索返回的routes可作为运行元数据记录，不能据聚合`fulltext/vector_l2`标签
-声称两个底层分支已分别验收。流30秒超时后只回读原task，不重新提问。
+或来源并发替换原子性。检索返回的 `routes` 记录执行过的检索方式。当前向量路由为 `vector_cosine`，历史记录可能为 `vector_l2`。
+分别验收全文和向量检索时，请各自检查实际命中。流30秒超时后只回读原task，不重新提问。
 
 ## 同一会话的多轮追问
 
@@ -124,23 +121,6 @@ user/assistant 消息。`list-ui-messages` 当前只有 JSON 输入，没有独�
 测试结束后删除本次 session 并确认 get 返回 404，不删除历史用户会话。
 
 ## 图片读取与正式引用
-
-图片问题需要分别确认“检索到图片”和“实际看图”。`semantic-model search-drawings`
-支持当前 help 中的 `--knowledge-base-id`、`--query-image`、`--top-k`；用本次授权图片作查询时，
-保存真实返回的 source file、object、image/page image ID、页码、bbox 和检索 channel。
-相似图片命中只证明检索，不代替 Agent 看图与正式引用。文本查图没有命中也不证明图片不存在，
-可在原范围用文件标题等已知线索作有界检索，不编造标识。
-
-### 多图联合向量化与相似度矩阵
-
-最多 6 张图的验收先为每张图保存真实 file/source ID，完成来源和图片索引准备，再逐张作为
-`--query-image` 调用 `search-drawings`。`--top-k` 要覆盖预期的候选图块数量；响应会按
-`source_file_id` 聚合成 drawings，不能把返回图块数当成不同文件数。
-
-建立 6×6 矩阵时，每次查询记录全部 target file、score 和 rank，并断言：6 次查询各返回
-6 个不同来源、36 个单元齐全、查询图自己的 `source_file_id` 排名第一。相邻帧是否比其它
-文档更相似可作为样本断言，但不能凭分数高低编造语义。2026-11-17 的 6 张图均满足上述
-条件；文本查图 `WORD-7421` 返回 0 被单独保留，没有混入图片向量通过结论。
 
 准备阶段仍需逐源核对持久 document 的 succeeded、分段和 ETag。若 sources/job 已成功而
 document 仍 pending，按准备 Recipe 做一次有依据的终态 reconcile，再回读；不要循环推进。

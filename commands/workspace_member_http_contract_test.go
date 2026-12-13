@@ -54,6 +54,7 @@ type workspaceMemberContractInput struct {
 	DefaultRoleID      int                             `json:"default_role_id"`
 	RoleIDs            []int                           `json:"role_ids"`
 	AutoAccept         bool                            `json:"auto_accept"`
+	SsoAccount         string                          `json:"sso_account"`
 	TagID              int                             `json:"tag_id"`
 	Tags               []workspaceMemberContractTag    `json:"tags"`
 	Page               int                             `json:"page"`
@@ -178,7 +179,9 @@ func workspaceMemberCLIArgs(scenario workspaceMemberCLIContract) []string {
 		args = append(args, "--tag-id", strconv.Itoa(input.TagID), "--name", input.Name)
 	case "delete-user-tag":
 		args = append(args, "--tag-id", strconv.Itoa(input.TagID))
-	case "audit-logs":
+	case "resolve-invitation-sso-account":
+		args = append(args, "--sso-account", input.SsoAccount)
+	case "audit-logs", "audit-log-overview":
 		keys := make([]string, 0, len(scenario.Query))
 		for key := range scenario.Query {
 			keys = append(keys, key)
@@ -217,6 +220,8 @@ func assertWorkspaceMemberCLIOutput(t *testing.T, scenario workspaceMemberCLICon
 		got = &sdk.IDResult{}
 	case "user-tags":
 		got = &sdk.DataTagListResult{}
+	case "resolve-invitation-sso-account":
+		got = &sdk.WorkspaceMemberResolveResult{}
 	case "audit-logs":
 		got = &sdk.AuditLogListResult{}
 	case "audit-log-overview":

@@ -2,23 +2,26 @@
 
 [简体中文](README_zh-CN.md)
 
-`moi-cli` is the MatrixOne Intelligence (MOI) 5.x AI Studio command-line tool for interactive use and automation. It uses the Product Go SDK and applies the server's workspace and role permissions. It covers workspaces, Catalog and files, connectors and transfers, workflows, knowledge bases, SQL, agents, models, compute, task monitoring, and data sharing.
+`moi-cli` is the MatrixOne Intelligence (MOI) AI Studio command-line tool for interactive use and automation. It uses the Product Go SDK and applies the server's workspace and role permissions. It covers workspaces, Catalog and files, connectors and transfers, workflows, knowledge bases, SQL, agents, models, compute, task monitoring, and data sharing.
 
 ## Requirements and installation
 
-- **[GitHub Release v5.2.3](https://github.com/matrixorigin/moi-cli/releases/tag/v5.2.3).** Confirm the version matches your deployment, then download `moi-cli-<version>-<os>-<arch>.tar.gz` for your system and its `SHA256SUMS`. The OS is `linux` or `darwin` (macOS), and the architecture is `amd64` or `arm64`; for example, Apple silicon Macs use `moi-cli-<version>-darwin-arm64.tar.gz`. Verify the downloaded archive against its SHA-256 entry in `SHA256SUMS`, extract it, and put `moi-cli` on your `PATH`. The filename version omits the release tag’s `v` prefix.
+- **[GitHub Releases](https://github.com/matrixorigin/moi-cli/releases).** Download the archive for your OS and architecture and verify it against `SHA256SUMS`. Extract the archive and put `moi-cli` on your `PATH`.
 - **Astra-managed installation.** Use the paired Astra / MOI installer supplied for your deployment. For managed installations, check with `astra update check`, then update with `astra update`. For manual installs, replace the binary with a matching build.
-- **Build from source.** Use Go 1.25.7 or newer. From the root of this repository, build with the bundled dependencies:
+- **Build from source.** Use Go 1.25.7 or newer. From the root of this repository, run the commands below. The first build downloads the pinned public Go modules:
 
 ```sh
-go build -trimpath -buildvcs=false -ldflags '-X main.version=5.2.3' -o moi-cli ./cmd/moi-cli
-./moi-cli -version
+go build -trimpath -buildvcs=false -o moi-cli ./cmd/moi-cli
+./moi-cli --version
 ```
 
-Use the build command above with the v5.2.3 source. After installation, verify the binary on your `PATH` reports `moi-cli version 5.2.3`:
+To build a released version from source, check out the matching release tag in the public `matrixorigin/moi-cli` repository and follow the README at that tag.
+The release workflow generates the tagged source snapshot with its pinned build dependencies. When reporting a build failure, include the tag, build command, and error.
+
+Verify the installation:
 
 ```sh
-moi-cli -version
+moi-cli --version
 moi-cli --help
 ```
 
@@ -43,7 +46,7 @@ PAT connections use `~/.moi-cli.json` by default. Use `MOI_CLI_CONFIG_FILE` for 
 
 Use `config set-role <workspace-id> <role-id>` to select an assigned role and `config unset-role <workspace-id>` to restore the server's Default Role. Use a canonical positive decimal `int64` for the role ID. An invalid saved mapping blocks product requests. Find the mapping with `config show` and correct it. See [Configuration and authentication](https://docs.matrixorigin.cn/moi/en/5.0/developer/cli/configuration-authentication.html).
 
-**Astra shared login.** With a matching Astra client, sign in to a trusted target environment first. For ordinary local commands, default `-auth auto` uses the Astra endpoint, identity, and workspace, with no saved PAT fallback even before sign-in. Any explicit endpoint must match the signed-in environment. In a managed agent sandbox, the CLI uses the injected task credentials when `MOI_RUNTIME_AUTHORIZATION` is present.
+**Astra shared login.** With a matching Astra client, sign in to a trusted target environment first. For ordinary local commands, default `-auth auto` uses the Astra endpoint, identity, and workspace, with no saved PAT fallback even before sign-in. Any explicit endpoint must match the signed-in environment. In an agent sandbox, the CLI uses the supplied endpoint, workspace, and the initiating user's UC runtime PAT. Use `--workspace-id` to select another workspace. The same `config set-role` and `config unset-role` commands select or clear the Role for either workspace. MOI checks workspace membership and the selected Role, or resolves the workspace's current Default Role when there is no selection.
 
 ```sh
 astra login
@@ -64,19 +67,25 @@ moi-cli skill export --dir ./moi-cli-skill
 
 `schema <domain> <command> --validate-file <path>` checks the structure of supported JSON inputs offline. The server still validates business inputs, resources, and permissions. `skill export` requires a destination directory that does not exist.
 
+For WorkBuddy, install the [MOI CLI Skill for WorkBuddy](skill/workbuddy/README.md).
+
 On upload commands supporting `--file-path`, select regular files explicitly and quote paths containing spaces. Use `--file-path` separately from `--json` or `--json-file`. The default total limit is 64 MiB, adjustable with `--max-upload-bytes`.
+
+To search knowledge, pass the target knowledge-base ID. Repeat the flag to search multiple bases. Use evidence selectors returned by the search for follow-up reads and citations.
+
+```sh
+moi-cli -o semantic-model search --knowledge-base-id 42 --keyword "retention policy"
+```
+
+`moi-cli file upload` returns a Catalog `file_id`. To attach that file to the current managed agent reply, use the built-in `attach_catalog_file` tool with the returned ID. An explicit `--publish-artifact` flag returns a migration error before uploading.
 
 Agent package authoring commands `agent init`, `agent verify`, `agent build`, and `agent unpack` also run locally. Loading and exporting a package through the service require authentication.
 
 ## Compatibility and license
 
-`moi-cli` 5.2.3 targets the AI Studio API (`/v5`) on MOI 5.2.3. For other MOI versions, use the build specified by your deployment documentation. `core-cli` and the legacy Catalog SDKs address the Catalog service.
+See the [Release notes](https://github.com/matrixorigin/moi-cli/releases) or your MOI deployment documentation for compatibility. `core-cli` and the legacy Catalog SDKs address the Catalog service.
 
 MOI CLI is licensed under the [Apache License 2.0](LICENSE). Dependencies and separately distributed components retain their own licenses and copyright notices.
-
-## Client Skills
-
-Install the [Codex Skill](skill/codex/README.md) or the [WorkBuddy Skill](skill/workbuddy/README.md) to use MOI from that client. Each guide lists the local CLI requirements.
 
 ## Documentation
 

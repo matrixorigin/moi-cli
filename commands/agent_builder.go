@@ -91,6 +91,10 @@ func runAgentBuilder(ctx *Context, args []string) error {
 func runAgentBuilderContext(ctx *Context, args []string) error {
 	fs := flag.NewFlagSet("agent builder context", flag.ContinueOnError)
 	setSDKCommandUsage(fs)
+	draftID := fs.String("draft-id", "", "Draft ID from a previous Product authoring context")
+	agentID := fs.String("agent-id", "", "Existing Agent ID for revision")
+	version := fs.String("version", "", "Published Agent version for revision")
+	advice := fs.String("advice", "", "User's requested change")
 	output := fs.String("output-file", "", "Write trusted editing context to this JSON file")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -101,7 +105,11 @@ func runAgentBuilderContext(ctx *Context, args []string) error {
 	if *output == "" || fs.NArg() != 0 {
 		return fmt.Errorf("usage: moi-cli agent builder context --output-file <context.json>")
 	}
-	data, err := agentBuilderRequest(ctx, "context", nil)
+	var authoring map[string]any
+	if *draftID != "" || *agentID != "" || *version != "" || *advice != "" {
+		authoring = map[string]any{"draft_id": *draftID, "agent_id": *agentID, "version": *version, "raw_advice": *advice}
+	}
+	data, err := agentBuilderRequest(ctx, "context", nil, authoring)
 	if err != nil {
 		return err
 	}
@@ -123,6 +131,7 @@ func runAgentBuilderPropose(ctx *Context, args []string) error {
 	fs := flag.NewFlagSet("agent builder propose", flag.ContinueOnError)
 	setSDKCommandUsage(fs)
 	input := fs.String("json-file", "", "JSON object containing config or changes")
+	contextFile := fs.String("context-file", "", "Previously saved Product authoring context")
 	output := fs.String("output-file", "", "Optionally save the complete server result to a JSON file")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -133,7 +142,28 @@ func runAgentBuilderPropose(ctx *Context, args []string) error {
 	if fs.NArg() != 0 {
 		return fmt.Errorf("unexpected positional arguments")
 	}
-	return submitAgentBuilderFile(ctx, "propose", *input, *output)
+	authoring, err := readAgentBuilderContextFile(*contextFile)
+	if err != nil {
+		return err
+	}
+	return submitAgentBuilderFile(ctx, "propose", *input, *output, authoring)
+}
+
+func readAgentBuilderContextFile(path string) (map[string]any, error) {
+	if path == "" {
+		return nil, nil
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var saved struct {
+		Authoring map[string]any `json:"authoring_context"`
+	}
+	if err := json.Unmarshal(raw, &saved); err != nil || len(saved.Authoring) == 0 {
+		return nil, invalidAgentBuilderResponse()
+	}
+	return saved.Authoring, nil
 }
 
 func runAgentBuilderWorkspaceMCP(ctx *Context, args []string) error {
@@ -153,7 +183,7 @@ func runAgentBuilderWorkspaceMCP(ctx *Context, args []string) error {
 	return submitAgentBuilderFile(ctx, "workspace_mcp", *input, *output)
 }
 
-func submitAgentBuilderFile(ctx *Context, operation, input, output string) error {
+func submitAgentBuilderFile(ctx *Context, operation, input, output string, authoring ...map[string]any) error {
 	if input == "" {
 		return fmt.Errorf("--json-file is required")
 	}
@@ -165,7 +195,7 @@ func submitAgentBuilderFile(ctx *Context, operation, input, output string) error
 		return fmt.Errorf("--json-file must contain valid JSON")
 	}
 	// Keep the source JSON intact. The owner validates keys, duplicates and values.
-	data, err := agentBuilderRequest(ctx, operation, json.RawMessage(rawBody))
+	data, err := agentBuilderRequest(ctx, operation, json.RawMessage(rawBody), authoring...)
 	if err != nil {
 		return err
 	}
@@ -194,7 +224,7 @@ func submitAgentBuilderFile(ctx *Context, operation, input, output string) error
 	return printJSON(receipt)
 }
 
-func agentBuilderRequest(ctx *Context, operation string, input any) (map[string]any, error) {
+func agentBuilderRequest(ctx *Context, operation string, input any, authoring ...map[string]any) (map[string]any, error) {
 	workspace, err := resolveWorkspaceID(ctx, "")
 	if err != nil {
 		return nil, err
@@ -202,6 +232,9 @@ func agentBuilderRequest(ctx *Context, operation string, input any) (map[string]
 	command := map[string]any{"operation": operation}
 	if input != nil {
 		command["input"] = input
+	}
+	if len(authoring) > 0 && len(authoring[0]) > 0 {
+		command["authoring_context"] = authoring[0]
 	}
 	result, err := ctx.Client.Agents(workspace).ResourcePost(context.Background(), "agent-builder", "/runtime", command)
 	if err != nil {

@@ -55,10 +55,8 @@ CLI只消费PAT，不提供创建/轮换命令。正式 `config set-api-key` 只
 stdin/fd入口；不要让用户把key贴进聊天、截图、命令历史或验收日志，也不读取已有凭证文件。
 缺PAT时说明需通过账号凭据管理owner及本机安全配置流程提供，不要求重新Astra登录。
 
-正式沙箱会自动注入runtime PAT与签名proof，但当前invoke路由使用普通requireIdentity，
-明确不接受runtime proof；本次只核对合同，没有发送已知不支持的runtime请求。
-不能删除proof降成默认角色、混用Bearer和X-API-Key、搬移token或伪造header。
-支持native Bearer/runtime proof需要产品owner修改认证合同并测试部署，不能由Skill绕过。
+MOI 沙箱里的 CLI 使用发起用户的 UC runtime PAT调用动态服务。服务在目标工作区检查当前用户对
+该动态服务的执行权限。
 
 ## 带参数 API 的当前失败边界
 

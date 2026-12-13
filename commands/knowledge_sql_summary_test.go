@@ -58,7 +58,7 @@ func TestKnowledgeSQLSavedResultsProduceExactCitations(t *testing.T) {
 			t.Cleanup(func() { _ = client.Close() })
 			args := []string{"cite", "--from", path}
 			if test.selected {
-				args = append(args, "--indices", "0")
+				args = append(args, "--index", "0")
 			}
 			captureStdout(t, func() {
 				if err := ExecuteSemanticModelCommand(NewContext(client, "ws", false, true, true), args); err != nil {

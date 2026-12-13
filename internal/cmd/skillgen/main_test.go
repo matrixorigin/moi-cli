@@ -85,14 +85,20 @@ func TestSavedResultReferenceMatchesKnowledgeOperations(t *testing.T) {
 	for _, command := range commands {
 		var accepted, rejected []string
 		switch command.Name {
-		case "semantic-model search", "semantic-model read-source", "semantic-model list-passages", "semantic-model read-document", "semantic-model search-document":
+		case "semantic-model search":
+			accepted, rejected = []string{"from", "index", "keyword"}, []string{"indices", "keywords", "quote", "local-read"}
+		case "semantic-model describe-tables":
+			accepted, rejected = []string{"keyword"}, []string{"from", "index", "indices", "keywords"}
+		case "semantic-model list-passages":
+			accepted, rejected = []string{"source-name", "next-from", "page-size"}, []string{"from", "index", "cursor"}
+		case "semantic-model read-source", "semantic-model read-document", "semantic-model search-document":
 			accepted, rejected = []string{"from", "index"}, []string{"indices", "quote", "local-read"}
 		case "semantic-model query", "semantic-model find-files":
 			rejected = []string{"from", "index", "indices", "quote", "local-read"}
 		case "semantic-model cite":
-			accepted, rejected = []string{"from", "indices", "quote"}, []string{"index", "local-read"}
+			accepted, rejected = []string{"from", "index", "quote"}, []string{"indices", "local-read"}
 		case "semantic-model read-evidence":
-			accepted = []string{"from", "index", "indices", "quote", "local-read"}
+			accepted, rejected = []string{"from", "index", "quote", "local-read"}, []string{"indices"}
 		default:
 			continue
 		}

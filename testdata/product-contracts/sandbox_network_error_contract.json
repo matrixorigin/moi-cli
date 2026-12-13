@@ -36,8 +36,8 @@
   },
   {
     "name": "runtime_error_code_takes_precedence", "status": 403,
-    "response": {"error_code": "runtime_artifact_upload_denied", "msg": "Artifact denied", "error": "policy_denied", "detail": "RAW-SECRET"},
-    "expected_code": "runtime_artifact_upload_denied", "expected_details": {}
+    "response": {"error_code": "ErrRuntimeArtifactUploadDenied", "msg": "Artifact denied", "error": "policy_denied", "detail": "RAW-SECRET"},
+    "expected_code": "ErrRuntimeArtifactUploadDenied", "expected_details": {}
   },
   {
     "name": "jsonrpc_error_takes_precedence", "status": 403,
@@ -72,6 +72,56 @@
   {
     "name": "malformed_forbidden_response", "status": 403,
     "response": {"unexpected": "RAW-SECRET"},
+    "expected_code": "ErrResponseInvalid", "expected_details": {}
+  },
+  {
+    "name": "generic_error_string_is_not_an_http_status_classifier", "status": 401,
+    "response": {"error": "access_denied", "error_description": "RAW-SECRET"},
+    "expected_code": "ErrResponseInvalid", "expected_details": {}
+  },
+  {
+    "name": "nested_request_id_is_diagnostic_not_correlation", "status": 403,
+    "response": {"error": {"code": "actor_not_linked", "message": "账号尚未关联", "request_id": "nested-request", "retryable": false}},
+    "expected_code": "actor_not_linked", "expected_details": {"request_id": "nested-request", "retryable": "false"}
+  },
+  {
+    "name": "nested_zero_success_code", "status": 403,
+    "response": {"error": {"code": 0, "message": "RAW-SECRET"}},
+    "expected_code": "ErrResponseInvalid", "expected_details": {}
+  },
+  {
+    "name": "nested_http_success_code", "status": 403,
+    "response": {"error": {"code": 200, "message": "RAW-SECRET"}},
+    "expected_code": "ErrResponseInvalid", "expected_details": {}
+  },
+  {
+    "name": "nested_ok_success_code", "status": 403,
+    "response": {"error": {"code": "OK", "message": "RAW-SECRET"}},
+    "expected_code": "ErrResponseInvalid", "expected_details": {}
+  },
+  {
+    "name": "nested_string_zero_success_code", "status": 403,
+    "response": {"error": {"code": "0", "message": "RAW-SECRET"}},
+    "expected_code": "ErrResponseInvalid", "expected_details": {}
+  },
+  {
+    "name": "nested_string_http_success_code", "status": 403,
+    "response": {"error": {"code": "200", "message": "RAW-SECRET"}},
+    "expected_code": "ErrResponseInvalid", "expected_details": {}
+  },
+  {
+    "name": "legacy_error_code_zero_success_code", "status": 403,
+    "response": {"error_code": "0", "msg": "RAW-SECRET"},
+    "expected_code": "ErrResponseInvalid", "expected_details": {}
+  },
+  {
+    "name": "legacy_error_code_http_success_code", "status": 403,
+    "response": {"error_code": "200", "msg": "RAW-SECRET"},
+    "expected_code": "ErrResponseInvalid", "expected_details": {}
+  },
+  {
+    "name": "legacy_error_code_ok_success_code", "status": 403,
+    "response": {"error_code": "OK", "msg": "RAW-SECRET"},
     "expected_code": "ErrResponseInvalid", "expected_details": {}
   }
 ]
