@@ -577,7 +577,7 @@
     "query": {},
     "status": 409,
     "response": {
-      "code": "RESOURCE_TAG_DUPLICATE",
+      "code": "ErrResourceTagDuplicate",
       "msg": "模拟：标签名称已存在",
       "data": null
     }
@@ -606,7 +606,7 @@
     "query": {},
     "status": 400,
     "response": {
-      "code": "RESOURCE_TAG_INVALID_ARGUMENT",
+      "code": "ErrResourceTagInvalidArgument",
       "msg": "模拟：标签筛选缺少值",
       "data": null
     }

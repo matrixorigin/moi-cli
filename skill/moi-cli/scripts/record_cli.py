@@ -7,7 +7,7 @@ spawn; the CLI reads those snapshots, not the original paths. Inline --json and
 --query become their formal --json-file / --query-file counterparts. Only pass
 commands whose help supports those counterparts. --validate-file is JSON input.
 Registered Workflow/Knowledge JSON inputs are copied as structured UTF-8 files.
-Explicit --file-path / --file / --query-image inputs are copied as opaque bytes:
+Explicit --file-path / --file inputs are copied as opaque bytes:
 this can retain private business content and requires the caller's upload/retention scope.
 This helper does not inspect opaque files or claim that they are secret-free.
 
@@ -58,10 +58,10 @@ _STRUCTURED_FILES = {
     "--tables-file": ".json",
     "--source-selections-file": ".json",
 }
-_OPAQUE_FILES = {"--file-path", "--file", "--query-image"}
+_OPAQUE_FILES = {"--file-path", "--file"}
 _INLINE = {"--json": ("--json-file", ".json"), "--query": ("--query-file", ".sql")}
 _OUTPUTS = {"--output", "--output-file"}
-_CREDENTIAL_FILES = {"--api-key-file", "--runtime-token-file", "--actor-assertion-file", "--provisioner-token-file"}
+_CREDENTIAL_FILES = {"--api-key-file", "--actor-assertion-file", "--provisioner-token-file"}
 _GLOBAL_OVERRIDES = {"endpoint", "workspaceid", "auth", "apikey", "config", "configfile", "profile", "nointeractive", "o"}
 _SECRET_KEYS = {
     "password", "passwd", "pwd", "token", "accesstoken", "refreshtoken", "idtoken",

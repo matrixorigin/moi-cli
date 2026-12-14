@@ -12,22 +12,26 @@ metadata:
 
 本 Skill 以最新 dev 的能力目录、执行合同、恢复规则和领域 Recipe 为内容基线，名称与仓库产品版本统一为 `moi-cli` / `5.2.3`。
 
-在 prepared MOI conversation 中，先读 workspace `README.md`、`context.json` 和[运行时合同](references/runtime.md)，使用平台注入的 `bin/moi-cli`、task-scoped 身份和 workspace。调用形式为 `moi-cli -o DOMAIN COMMAND`，全局 `-o` 位于 domain 前。
+在 MOI 平台准备的任务会话中，从平台提供的任务工作目录读取 `./README.md`、`./context.json` 和[运行时合同](references/runtime.md)，使用平台注入的 `bin/moi-cli`、发起用户的 UC runtime PAT 和当前工作区。调用形式为 `moi-cli -o DOMAIN COMMAND`，全局 `-o` 位于 domain 前。
 
-不要读取本机登录或配置文件，不输出凭证，不修改 HOME，不执行 `astra login`，也不覆盖平台注入的 endpoint、PAT、Role 或 workspace。文档中的 `MOI_DEV_CLI_BIN`、`~/.local/bin/moi-cli-dev` 和本机 preflight 仅适用于独立 Codex，不用于 prepared MOI 运行态。
+平台任务不得读取本机登录或配置文件，不输出凭证，不修改 HOME，不执行 `astra login`，也不覆盖平台注入的 endpoint、PAT 或 workspace。需要切换当前工作区的 Role 时，按[运行时合同](references/runtime.md)使用 `config set-role`。文档中的 `MOI_DEV_CLI_BIN`、`~/.local/bin/moi-cli-dev` 和本机 preflight 仅适用于独立 Codex，不用于 prepared MOI 运行态。
+
+在用户电脑上从任意目录启动 Astra 时，使用已安装的 `moi-cli` 和该 CLI 已配置的身份与工作区。无需克隆源码、扫描当前目录或寻找、创建 `context.json`。仅在工作区缺失或目标不明确时，列出可见工作区并请用户选择。
 
 ## 统一执行合同
 
 首次远程操作前，prepared MOI 按[运行时合同](references/runtime.md)核对任务上下文和注入身份；
 独立 Codex 才按[环境预检查](references/contracts/environment-preflight.md)运行 `scripts/preflight.py`。
-两种模式都要区分 native/PAT、目标工作区及权限详情的可用状态，未检查的通道不能说已通过。
+各运行环境都要区分 native/PAT、目标工作区及权限详情的可用状态，未检查的通道不能说已通过。
 后续命令沿用已确认的 `-endpoint`、认证通道及程序路径；终端工具每次启动独立进程时，
 每次显式传入相同环境变量，不能假定上一次 shell 的 `export` 会保留。
 独立模式的版本基线和动态服务字段差异见[兼容合同](references/contracts/dev-compatibility.md)。
 
-执行前先按[能力边界合同](references/contracts/capability-boundary.md#执行前范围判断)判断用户目标是否在当前能力和已验证场景内；超出覆盖范围时，先明确提示操作者具体缺口，再按其授权决定是否进行隔离探索。菜单或命令存在不等于场景已覆盖。
+目标、工作区和配套命令均已明确的同步只读查询，直接运行命令。查询结果足以回答用户问题时即可结束。列出知识库的用法与分页见[知识库领域说明](references/domains/semantic-model.md#列出工作区的知识库)。
 
-所有任务按“发现 → 执行 → 状态 → 核验”推进，具体规则见：
+对多步任务、写入、异步操作或尚未确认的能力，先按[能力边界合同](references/contracts/capability-boundary.md#执行前范围判断)判断用户目标是否在当前能力和已验证场景内；超出覆盖范围时，先明确提示操作者具体缺口，再按其授权决定是否进行隔离探索。菜单或命令存在不等于场景已覆盖。
+
+这些任务按“发现 → 执行 → 状态 → 核验”推进，具体规则见：
 
 - [执行合同](references/contracts/execution.md)
 - [异步状态](references/contracts/async-state.md)
@@ -39,7 +43,7 @@ metadata:
 - [文件输入与冻结](references/contracts/cli-file-inputs.md)
 - [CLI 正式合同缺口](references/contracts/cli-contract-gaps.md)
 
-执行前用 `scripts/capability_status.py query` 查询[唯一场景状态源](references/capability-catalog.md#查询和维护)，
+需要核实场景覆盖或验收状态时，用 `scripts/capability_status.py query` 查询[唯一场景状态源](references/capability-catalog.md#查询和维护)，
 按条件和常规/候选 CLI 渠道匹配；静态支持形态不能当成已验收成功。复杂任务使用
 [本地任务记录与接续](references/recipes/record-and-resume-task.md)，保存范围、依赖和逐次证据。
 Catalog→Workflow→Knowledge、Workflow 候选创建修改和 Agent 双版本任务，优先从

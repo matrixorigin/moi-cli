@@ -33,6 +33,10 @@ func ExecuteAccountCommand(ctx *Context, args []string) error {
 		return runAccountServiceRewardCenterItems(ctx, args[1:])
 	case "current-credit":
 		return runAccountServiceCurrentCredit(ctx, args[1:])
+	case "list-billing-accounts":
+		return runAccountServiceListBillingAccounts(ctx, args[1:])
+	case "list-usage-aggregates":
+		return runAccountServiceListUsageAggregates(ctx, args[1:])
 	case "checkin-status":
 		return runAccountServiceCheckinStatus(ctx, args[1:])
 	case "update-preferences":
@@ -71,6 +75,8 @@ Subcommands:
   reward-center-invitations        AccountService.RewardCenterInvitations
   reward-center-items              AccountService.RewardCenterItems
   current-credit                   AccountService.CurrentCredit
+  list-billing-accounts            AccountService.ListBillingAccounts
+  list-usage-aggregates            AccountService.ListUsageAggregates
   checkin-status                   AccountService.CheckinStatus
   update-preferences               AccountService.UpdatePreferences
   preferences                      AccountService.Preferences
@@ -297,6 +303,44 @@ func runAccountServiceCurrentCredit(ctx *Context, args []string) error {
 		return err
 	}
 	result, err := ctx.Client.Account().CurrentCredit(context.Background())
+	if err != nil {
+		return err
+	}
+	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
+}
+
+func runAccountServiceListBillingAccounts(ctx *Context, args []string) error {
+	fs := flag.NewFlagSet("account list-billing-accounts", flag.ExitOnError)
+	fs.Usage = func() {
+		fmt.Fprintf(os.Stderr, "Usage: moi-cli account list-billing-accounts [options]\n\nProduct SDK: AccountService.ListBillingAccounts\n\nOptions:\n")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	result, err := ctx.Client.Account().ListBillingAccounts(context.Background())
+	if err != nil {
+		return err
+	}
+	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
+}
+
+func runAccountServiceListUsageAggregates(ctx *Context, args []string) error {
+	fs := flag.NewFlagSet("account list-usage-aggregates", flag.ExitOnError)
+	accountID := fs.String("account-id", "", "Billing account ID")
+	dimension := fs.String("dimension", "", "Usage aggregate dimension")
+	fs.Usage = func() {
+		fmt.Fprintf(os.Stderr, "Usage: moi-cli account list-usage-aggregates [options]\n\nProduct SDK: AccountService.ListUsageAggregates\n\nOptions:\n")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	var opts []sdk.QueryOption
+	if *dimension != "" {
+		opts = append(opts, sdk.WithQueryParam("dimension", *dimension))
+	}
+	result, err := ctx.Client.Account().ListUsageAggregates(context.Background(), *accountID, opts...)
 	if err != nil {
 		return err
 	}

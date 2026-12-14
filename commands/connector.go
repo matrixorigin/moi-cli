@@ -36,6 +36,8 @@ func ExecuteConnectorCommand(ctx *Context, args []string) error {
 		return runConnectorServiceProbeREST(ctx, args[1:])
 	case "preview-rest":
 		return runConnectorServicePreviewREST(ctx, args[1:])
+	case "inspect-jdbc":
+		return runConnectorServiceInspectJDBC(ctx, args[1:])
 	case "files":
 		return runConnectorServiceFiles(ctx, args[1:])
 	case "upload":
@@ -147,6 +149,7 @@ Subcommands:
   probe-rest-draft                 ConnectorService.ProbeRESTDraft
   probe-rest                       ConnectorService.ProbeREST
   preview-rest                     ConnectorService.PreviewREST
+  inspect-jdbc                     ConnectorService.InspectJDBC
   files                            ConnectorService.Files
   upload                           ConnectorService.Upload
   local-upload                     ConnectorService.LocalUpload
@@ -418,6 +421,30 @@ func runConnectorServiceProbeREST(ctx *Context, args []string) error {
 		return err
 	}
 	result, err := ctx.Client.Connectors(wid).ProbeREST(context.Background(), *connectorID)
+	if err != nil {
+		return err
+	}
+	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
+}
+
+func runConnectorServiceInspectJDBC(ctx *Context, args []string) error {
+	fs := flag.NewFlagSet("connector inspect-jdbc", flag.ExitOnError)
+	setSDKCommandUsage(fs)
+	workspaceID := fs.String("workspace-id", "", "Workspace ID")
+	connectorID := fs.String("connector-id", "", "Saved JDBC connection ID")
+	catalog := fs.String("catalog", "", "Source catalog")
+	schema := fs.String("schema", "", "Source schema")
+	table := fs.String("table", "", "Table to describe")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	wid, err := resolveWorkspaceID(ctx, *workspaceID)
+	if err != nil {
+		return err
+	}
+	result, err := ctx.Client.Connectors(wid).InspectJDBC(context.Background(), *connectorID, &sdk.ConnectorJDBCInspectRequest{
+		Catalog: *catalog, Schema: *schema, Table: *table,
+	})
 	if err != nil {
 		return err
 	}

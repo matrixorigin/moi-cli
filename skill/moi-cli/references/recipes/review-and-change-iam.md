@@ -16,8 +16,7 @@ Skill 不自行合并角色、owner 或 grants 推断 allow/deny。
 ## 隔离角色的已验证边界
 
 create-role 使用实时 permission-schema 的 schema_version、唯一 request_id、name、statements 和 data_privilege_mutations。
-两类授权均为空会被拒绝；不要把400误报认证失败。无成员的隔离角色可用一条明确目标表的 table.read 应用权限验证管理链路，
-但不能据此承诺表SQL可读：table.query/SELECT的数据面授权是另一分支。
+两类授权均为空会被拒绝；不要把400误报认证失败。测试指定表的读取权限时，可为无成员的隔离角色授予该表的 table.query，并在 data-privileges 中核对目标表。
 按实时Schema把应用权限放入statements、SELECT放入data_privilege_mutations；不能把table.query塞进普通应用语句。
 
 角色创建后回读 role-permission-view、role-members 和 data-privileges，确认没有额外授权或成员。

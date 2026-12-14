@@ -247,7 +247,7 @@
     "error": {
       "status": 401,
       "response": {
-        "code": "UNAUTHENTICATED",
+        "code": "ErrUnauthenticated",
         "message": "authentication is required"
       }
     }
@@ -354,7 +354,7 @@
     "error": {
       "status": 401,
       "response": {
-        "code": "UNAUTHENTICATED",
+        "code": "ErrUnauthenticated",
         "message": "authentication is required"
       }
     }
@@ -387,7 +387,7 @@
     "error": {
       "status": 401,
       "response": {
-        "code": "UNAUTHENTICATED",
+        "code": "ErrUnauthenticated",
         "message": "authentication is required"
       }
     }
@@ -426,7 +426,7 @@
     "error": {
       "status": 401,
       "response": {
-        "code": "UNAUTHENTICATED",
+        "code": "ErrUnauthenticated",
         "message": "authentication is required"
       }
     }

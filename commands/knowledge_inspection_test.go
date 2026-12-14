@@ -15,7 +15,7 @@ import (
 	sdk "github.com/matrixorigin/moi-go-sdk/v5"
 )
 
-func TestKnowledgeEvidenceReaderKeepsSelectorsWithReorderedDocumentPositions(t *testing.T) {
+func TestKnowledgeExportKeepsSelectorsWithReorderedDocumentPositions(t *testing.T) {
 	const fact = "A shipment is complete only after all active parcels arrive."
 	var selected []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -56,7 +56,7 @@ func TestKnowledgeEvidenceReaderKeepsSelectorsWithReorderedDocumentPositions(t *
 	ctx := NewContext(client, "workspace", false, true, true)
 	path := filepath.Join(t.TempDir(), "evidence with 'quotes'.json")
 	printed := captureStdout(t, func() {
-		if err := ExecuteSemanticModelCommand(ctx, []string{"search", "--keywords", "completion", "--output", path}); err != nil {
+		if err := ExecuteSemanticModelCommand(ctx, []string{"search", "--keyword", "completion", "--output", path}); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -66,10 +66,12 @@ func TestKnowledgeEvidenceReaderKeepsSelectorsWithReorderedDocumentPositions(t *
 	if err := json.Unmarshal([]byte(printed), &summary); err != nil {
 		t.Fatal(err)
 	}
-	args := summary.ReadCommands["evidence"]
-	if len(args) == 0 {
-		t.Fatal("no executable evidence reader with stable selectors")
+	if summary.ReadCommands["evidence"] != nil {
+		t.Fatal("normal search must not require reading the export")
 	}
+	// Explicit data export remains usable, including stable selectors across
+	// multiple artifacts; it is no longer the default model interaction.
+	args := []string{"jq", "--arg", "from", path, "--", "[.artifacts[].data.chunks[]?] | to_entries[] | {from:$from,index:.key,content:.value.content,source_position:{chunk_index:.value.chunk_index}}", path}
 	raw, err := exec.CommandContext(t.Context(), args[0], args[1:]...).CombinedOutput()
 	if err != nil {
 		t.Fatalf("inspect evidence: %s: %v", raw, err)
@@ -99,7 +101,7 @@ func TestKnowledgeEvidenceReaderKeepsSelectorsWithReorderedDocumentPositions(t *
 		t.Fatal("later page's requested fact was omitted")
 	}
 	captureStdout(t, func() {
-		if err := ExecuteSemanticModelCommand(ctx, []string{"cite", "--from", path, "--indices", strconv.Itoa(index)}); err != nil {
+		if err := ExecuteSemanticModelCommand(ctx, []string{"cite", "--from", path, "--index", strconv.Itoa(index)}); err != nil {
 			t.Fatal(err)
 		}
 	})

@@ -2,27 +2,27 @@
   {
     "name": "catalog tree defaults",
     "command": "tree", "path": "/catalog/tree",
-    "input": {}, "request": {},
+    "input": {}, "request": {"include_relation_type": true},
     "response": {"tree": []}
   },
   {
     "name": "catalog tree search pagination and table leaf exclusion",
     "command": "tree", "path": "/catalog/tree",
     "input": {"page_size": 25, "page_token": "5", "search": "订单", "resource_types": ["table", "volume"], "include_table_leaves": false},
-    "request": {"page_size": 25, "page_token": "5", "search": "订单", "resource_types": ["table", "volume"], "include_table_leaves": false},
+    "request": {"page_size": 25, "page_token": "5", "search": "订单", "resource_types": ["table", "volume"], "include_table_leaves": false, "include_relation_type": true},
     "response": {"tree": [{"id": "79", "type": "volume", "name": "订单", "node_list": [], "allowed_actions": ["read"]}], "next_page_token": "80"}
   },
   {
     "name": "catalog exact lookup preserves int64 resource ID",
     "command": "tree", "path": "/catalog/tree",
     "input": {"resource_id": 9007199254740993, "resource_types": ["table"]},
-    "request": {"resource_id": 9007199254740993, "resource_types": ["table"]},
+    "request": {"resource_id": 9007199254740993, "resource_types": ["table"], "include_relation_type": true},
     "response": {"tree": [{"id": "9007199254740993", "type": "table", "name": "orders", "node_list": [], "allowed_actions": ["read"]}]}
   },
   {
     "name": "empty resource type filter follows Go omitempty",
     "command": "tree", "path": "/catalog/tree",
-    "input": {"resource_types": []}, "request": {},
+    "input": {"resource_types": []}, "request": {"include_relation_type": true},
     "response": {"tree": []}
   },
   {

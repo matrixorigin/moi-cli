@@ -4,7 +4,7 @@
 
 ## 发布与更新
 
-只更新 Astra／astra-edge 而不升级 moi-cli 时，设置 `moi_mode=reuse`、`moi_ref=<已有 bundle ID>`、`moi_manifest_sha256=<该 manifest 的 SHA256>`。`moi_version` 不再填写，由原 manifest 推导；`moi_source_sha` 保留原源码提交，不记为当前发布器提交。旧 moi-cli 归档（含内嵌 Skill）、版本、URL、大小和 SHA256 原样复用，不编译、不重新打包；仍用新版 Astra 与旧 moi-cli 做真实 Skill 和更新协议探针。默认 `moi_mode=source` 保持原有构建行为。两种复用独立：`astra_mode=reuse` 复用 Astra，`moi_mode=reuse` 复用 moi-cli。
+只更新 Astra／astra-edge 而不升级 moi-cli 时，设置 `moi_mode=reuse`、`moi_ref=<已有 bundle ID>`、`moi_manifest_sha256=<该 manifest 的 SHA256>`。`moi_version` 不再填写，由原 manifest 推导；`moi_source_sha` 保留原源码提交，不记为当前发布器提交。旧 moi-cli 归档（含内嵌 Skill）、版本、URL、大小和 SHA256 原样复用，不编译、不重新打包；仍用新版 Astra 与旧 moi-cli 做真实 Skill 和更新协议探针。日常发布默认使用 `moi_mode=release`，填写 `moi_release_version`（例如 `5.2.3`），从 `matrixorigin/moi-cli` 的精确 tag 读取已构建的 CLI。验证下载产物后，仍逐平台运行 binary 版本、更新协议和 Astra Skill 探针。手动选择 `moi_mode=source` 时填写 `moi_version`。两种复用独立：`astra_mode=reuse` 复用 Astra，`moi_mode=reuse` 复用 moi-cli。
 
 MatrixFlow 源仓中的 `Release MOI Client Components` 工作流（`.github/workflows/release-moi-cli.yml`）支持手动触发。固定目标为杭州区公开读的 `astra-suite` bucket；不修改 ACL，不允许匿名写。默认 dry-run，上传仅允许 `matrixorigin/matrixflow` 的 `dev`，使用 repository Actions Secrets，不设人工审批。
 

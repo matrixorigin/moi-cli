@@ -6,7 +6,7 @@
 
 ## 1. 准备本机环境
 
-- 安装 Codex。可以从公开的 `matrixorigin/moi-cli` 仓库下载源码 ZIP，也可以用 Git 克隆。
+- 安装 Codex 和 Git。Git 需要能读取 Matrixflow 仓库。
 - 从 MOI 环境管理员处获取兼容的 MOI CLI。默认路径为 `$HOME/.local/bin/moi-cli-dev`。若程序装在其他位置，为 Codex 的终端进程设置 `MOI_DEV_CLI_BIN`，或在请求中提供实际绝对路径。用下面的命令查看版本，适用版本见[兼容说明](moi-cli/references/contracts/dev-compatibility.md)。
 - 准备目标环境的 MOI Product API 地址，以及能访问目标工作区的 MOI 账号。使用 Astra 登录时，`astra` 应在 Codex 终端的 `PATH` 中，也可以用 `MOI_ASTRA_BINARY` 指定绝对路径。
 
@@ -16,9 +16,14 @@
 
 ## 2. 安装 Skill
 
-在当前 GitHub 仓库版本选择 **Code → Download ZIP**，并解压。将源码中的 `skill/codex/moi-cli/` 整个目录复制到 `~/.codex/skills/`。安装后，`SKILL.md` 位于 `~/.codex/skills/moi-cli/SKILL.md`。
+把下面这段发给 Codex。
 
-打开一个新的 Codex 对话，使用 `$moi-cli` 调用。若同名目录已存在，先核对已装版本，并将旧目录备份到技能扫描目录之外，再安装新版本。
+```text
+请用 $skill-installer，以 Git 方式（--method git）安装这个 Skill：
+https://github.com/matrixorigin/matrixflow/tree/5.4.0-dev/sdk/cli/skill/codex/moi-cli
+```
+
+默认安装目录为 `~/.codex/skills/moi-cli`。安装后打开一个新的 Codex 对话，使用 `$moi-cli` 调用。若同名目录已存在，先核对已装版本，更新时备份旧目录后再安装。
 
 ## 3. 登录并验证连接
 

@@ -5,7 +5,7 @@
     "method": "POST",
     "path": "/newmoi/catalog/table/multi_info",
     "input": {"table_ids": [41, 42]},
-    "request": {"ids": [41, 42]},
+    "request": {"ids": [41, 42], "include_relation_type": true},
     "response": {"code": "OK", "msg": "success", "data": {"tables": [{"name": "orders", "columns": [], "stats": []}, {"name": "customers", "columns": [], "stats": []}]}},
     "status": 200
   },
@@ -89,7 +89,7 @@
     "method": "POST",
     "path": "/newmoi/catalog/table/info",
     "input": {"table_id": 41, "include_stats": false},
-    "request": {"id": 41, "include_stats": false},
+    "request": {"id": 41, "include_stats": false, "include_relation_type": true},
     "response": {"code": "OK", "msg": "success", "data": {"name": "orders", "lines": 0, "size": 0, "columns": [{"name": "id", "type": "BIGINT", "is_pk": false}], "stats": []}},
     "status": 200
   },
@@ -99,7 +99,7 @@
     "method": "POST",
     "path": "/newmoi/catalog/table/info",
     "input": {"table_id": 0, "name": "statement_info", "database_name": "system", "include_stats": true},
-    "request": {"name": "statement_info", "database_name": "system", "include_stats": true},
+    "request": {"name": "statement_info", "database_name": "system", "include_stats": true, "include_relation_type": true},
     "response": {"code": "OK", "msg": "success", "data": {"name": "statement_info", "columns": [], "stats": []}},
     "status": 200
   },

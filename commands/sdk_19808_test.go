@@ -24,7 +24,7 @@ func TestSDK19808HTTPCommands(t *testing.T) {
 		{"ownership", "GET", "/iam/roles/7/ownership-impact", "table-1", []string{"ownership-impact", "--role-id", "7", "--query-param", "limit=1"}, nil, map[string]any{"items": []any{map[string]any{"resource_id": "table-1"}}}, "limit=1", ExecuteIAMCommand},
 		{"role audit", "GET", "/iam/roles/7/audit-events", "role-next", []string{"role-audit-events", "--role-id", "7"}, nil, map[string]any{"next_cursor": "role-next"}, "", ExecuteIAMCommand},
 		{"user audit", "GET", "/iam/users/u1/audit-events", "user-next", []string{"user-audit-events", "--user-id", "u1"}, nil, map[string]any{"next_cursor": "user-next"}, "", ExecuteIAMCommand},
-		{"default role", "PUT", "/iam/me/default-role", "changed", []string{"set-default-role", "--json", `{"target_role_id":"7","expected_default_role_version":0,"request_id":"set-1"}`}, map[string]any{"target_role_id": "7", "expected_default_role_version": float64(0), "request_id": "set-1"}, map[string]any{"audit_event_id": "changed"}, "", ExecuteIAMCommand},
+		{"default role", "PUT", "/iam/me/default-role", "changed", []string{"set-default-role", "--json", `{"target_role_id":"7","request_id":"set-1"}`}, map[string]any{"target_role_id": "7", "request_id": "set-1"}, map[string]any{"audit_event_id": "changed"}, "", ExecuteIAMCommand},
 		{"artifacts", "GET", "/agent-artifacts", "snapshot-1", []string{"artifacts", "--query-param", "page=2"}, nil, map[string]any{"snapshot_at": "snapshot-1"}, "page=2", ExecuteAgentCommand},
 		{"artifact", "GET", "/agent-artifacts/a1/versions/2", "a1", []string{"artifact", "--artifact-id", "a1", "--version", "2"}, nil, map[string]any{"artifact_id": "a1", "version": 2}, "", ExecuteAgentCommand},
 		{"delete", "POST", "/agent-artifacts/batch-delete", "missing", []string{"delete-artifacts", "--json", `{"items":[{"artifact_id":"a1","version":2}]}`}, map[string]any{"items": []any{map[string]any{"artifact_id": "a1", "version": float64(2)}}}, map[string]any{"failed": []any{map[string]any{"artifact_id": "missing", "reason": "not_found"}}}, "", ExecuteAgentCommand},
@@ -135,7 +135,7 @@ func TestSDK19808CommandErrorsPreserveOwnerResponse(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = ExecuteIAMCommand(NewContext(client, "ws", false, true, true), []string{"set-default-role", "--json", `{"target_role_id":"7","expected_default_role_version":0,"request_id":"set"}`})
+			err = ExecuteIAMCommand(NewContext(client, "ws", false, true, true), []string{"set-default-role", "--json", `{"target_role_id":"7","request_id":"set"}`})
 			var failure *sdk.Error
 			if !errors.As(err, &failure) || failure.Code != test.code || failure.Status != http.StatusConflict || failure.RequestID != "default-role-request" {
 				t.Fatalf("command error: %v", err)

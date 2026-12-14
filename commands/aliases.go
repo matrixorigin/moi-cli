@@ -2,6 +2,7 @@ package commands
 
 import (
 	"context"
+	"crypto/rand"
 	"flag"
 	"fmt"
 	"os"
@@ -50,15 +51,29 @@ func runWorkspaceGetAlias(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	ws, err := ctx.Client.Workspace(wid)
+	// #21987: Client.Workspace only builds a local handle whose name is never
+	// filled. Read the visible workspace from the product list API (the API has
+	// no pagination and no single-workspace GET) so the name matches `workspace list`.
+	result, err := ctx.Client.Workspaces().List(context.Background())
 	if err != nil {
 		return err
 	}
-	out := map[string]any{"id": ws.ID(), "name": ws.Name()}
+	var found *sdk.Workspace
+	for _, workspace := range result.GetWorkspaces() {
+		if workspace.GetId() == wid {
+			found = workspace
+			break
+		}
+	}
+	if found == nil {
+		return fmt.Errorf("workspace %q not found among workspaces visible to the current identity", wid)
+	}
+	out := map[string]any{"id": found.GetId(), "name": found.GetName(), "status": found.GetStatus()}
 	return printJSONOrTable(ctx, out, func() error {
 		fmt.Printf("Workspace:\n")
-		printKV("id", ws.ID())
-		printKV("name", ws.Name())
+		printKV("id", found.GetId())
+		printKV("name", found.GetName())
+		printKV("status", found.GetStatus())
 		return nil
 	})
 }
@@ -219,7 +234,7 @@ func runAgentSendAlias(ctx *Context, args []string) error {
 	agentID := fs.String("agent-id", "", "Agent ID")
 	text := fs.String("text", "", "User text")
 	requestID := fs.String("request-id", "", "Request id")
-	messageID := fs.String("message-id", "", "Message id")
+	messageID := fs.String("message-id", "", "Message id (generated when omitted)")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli agent send --text <text> (--agent-code|--agent-id)\n")
 		fs.PrintDefaults()
@@ -250,7 +265,11 @@ func runAgentSendAlias(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	msg := sdk.AgentTextMessage{Text: *text, RequestID: *requestID, MessageID: *messageID}
+	id := *messageID
+	if id == "" {
+		id = "cli-" + rand.Text()
+	}
+	msg := sdk.AgentTextMessage{Text: *text, RequestID: *requestID, MessageID: id}
 	result, err := agent.SendText(context.Background(), msg)
 	if err != nil {
 		return err

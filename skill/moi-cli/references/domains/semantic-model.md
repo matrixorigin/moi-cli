@@ -1,5 +1,21 @@
 # Knowledge / Semantic Model 领域
 
+## 列出工作区的知识库
+
+当前工作区已确认时，直接执行：
+
+```sh
+moi-cli -o -no-interactive semantic-model list
+```
+
+读取返回的 `items`。若需完整清单且 `next_page_token` 非空，把它原样作为下一页的 `page_token`，继续查询同一工作区，直到没有下一页：
+
+```sh
+moi-cli -o -no-interactive semantic-model list --query-param "page_token=$next_page_token"
+```
+
+只有用户明确要求查询多个工作区且身份获准时，才对这些工作区分别指定 `-workspace-id ID`。各工作区的第一页可一起发起，同一工作区的后续页依次使用上一页的 token。
+
 ## 创建入口与配置归属
 
 按用户目标选择创建入口，不用另一条命令绕过业务校验：

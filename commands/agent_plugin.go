@@ -460,6 +460,7 @@ func runAgentServiceBeginPluginOAuth(ctx *Context, args []string) error {
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
 	id := fs.String("id", "", "id")
 	expectedVersion := fs.Int("expected-version", 0, "expected-version")
+	setupOperationID := fs.String("setup-operation-id", "", "Chat setup card ID")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli agent begin-plugin-oauth [options]\n\nProduct SDK: AgentService.BeginPluginOAuth\n\nOptions:\n")
 		fs.PrintDefaults()
@@ -471,7 +472,11 @@ func runAgentServiceBeginPluginOAuth(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	result, err := ctx.Client.Agents(wid).BeginPluginOAuth(context.Background(), *id, *expectedVersion)
+	requestCtx := context.Background()
+	if *setupOperationID != "" {
+		requestCtx = sdk.WithPluginSetupOperation(requestCtx, *setupOperationID)
+	}
+	result, err := ctx.Client.Agents(wid).BeginPluginOAuth(requestCtx, *id, *expectedVersion)
 	if err != nil {
 		return err
 	}
@@ -507,6 +512,7 @@ func runAgentServiceDisconnectPluginConnection(ctx *Context, args []string) erro
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
 	id := fs.String("id", "", "id")
 	expectedGeneration := fs.Int64("expected-generation", 0, "expected-generation")
+	setupOperationID := fs.String("setup-operation-id", "", "Chat setup card ID")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli agent disconnect-plugin-connection [options]\n\nProduct SDK: AgentService.DisconnectPluginConnection\n\nOptions:\n")
 		fs.PrintDefaults()
@@ -518,7 +524,11 @@ func runAgentServiceDisconnectPluginConnection(ctx *Context, args []string) erro
 	if err != nil {
 		return err
 	}
-	result, err := ctx.Client.Agents(wid).DisconnectPluginConnection(context.Background(), *id, *expectedGeneration)
+	requestCtx := context.Background()
+	if *setupOperationID != "" {
+		requestCtx = sdk.WithPluginSetupOperation(requestCtx, *setupOperationID)
+	}
+	result, err := ctx.Client.Agents(wid).DisconnectPluginConnection(requestCtx, *id, *expectedGeneration)
 	if err != nil {
 		return err
 	}

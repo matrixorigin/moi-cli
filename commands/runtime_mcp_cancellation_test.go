@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"testing"
 
 	sdk "github.com/matrixorigin/moi-go-sdk/v5"
@@ -14,7 +13,8 @@ import (
 
 func TestRuntimeMCPCancellationCLIHasEmptyAcknowledgement(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/mcp/http" || r.Header.Get("Authorization") != "Bearer runtime-grant" {
+		if r.URL.Path != "/newmoi/workspaces/workspace-1/published-mcp" || r.Header.Get("X-API-Key") != "user-key" ||
+			r.Header.Get("X-Workspace-ID") != "workspace-1" || r.Header.Get("X-MOI-Runtime-Authorization") != "" {
 			t.Errorf("request=%s headers=%v", r.URL.Path, r.Header)
 		}
 		var body map[string]any
@@ -33,17 +33,14 @@ func TestRuntimeMCPCancellationCLIHasEmptyAcknowledgement(t *testing.T) {
 	}
 	ctx := NewContext(client, "workspace-1", false, true, true)
 	ctx.Endpoint = server.URL + "/newmoi"
-	grant := filepath.Join(t.TempDir(), "grant")
-	if err := os.WriteFile(grant, []byte("runtime-grant"), 0600); err != nil {
-		t.Fatal(err)
-	}
+	defer client.Close()
 	read, write, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
 	}
 	original := os.Stdout
 	os.Stdout = write
-	callErr := ExecuteRuntimeGatewayCommand(ctx, []string{"mcp", "--runtime-token-file", grant, "--json", `{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"exchange","reason":"test"}}`})
+	callErr := ExecuteRuntimeGatewayCommand(ctx, []string{"mcp", "--json", `{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"exchange","reason":"test"}}`})
 	os.Stdout = original
 	_ = write.Close()
 	output, _ := io.ReadAll(read)

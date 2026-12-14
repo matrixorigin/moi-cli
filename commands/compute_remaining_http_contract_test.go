@@ -101,7 +101,15 @@ func computeRemainingExpected(t *testing.T, scenario computeRemainingContract) a
 		}
 	}
 	switch scenario.Operation {
-	case "admin-delete", "delete":
+	case "admin-delete":
+		// ComputeDeleteAcknowledgement is a plain published struct, not a
+		// protobuf alias, so decode it with the standard JSON contract.
+		expected := &sdk.ComputeDeleteAcknowledgement{}
+		if err := json.Unmarshal(raw, expected); err != nil {
+			t.Fatal(err)
+		}
+		return expected
+	case "delete":
 		return nil
 	case "admin-preflight-delete", "preflight-delete":
 		expected := &sdk.ComputeDeletePreflightResult{}
@@ -169,8 +177,7 @@ func computeRemainingQuery(scenario computeRemainingContract) queryParameters {
 	return params
 }
 
-// computeRemainingCall exercises the typed Go SDK method that backs each
-// product route. Operations that only report deletion return no payload.
+// computeRemainingCall exercises the typed Go SDK method that backs each product route.
 func computeRemainingCall(t *testing.T, service *sdk.ComputeService, scenario computeRemainingContract) (any, error) {
 	t.Helper()
 	ctx := t.Context()
@@ -187,7 +194,7 @@ func computeRemainingCall(t *testing.T, service *sdk.ComputeService, scenario co
 	}
 	switch scenario.Operation {
 	case "admin-delete":
-		return nil, service.AdminDelete(ctx, rawID, params...)
+		return service.AdminDeleteWithAcknowledgement(ctx, rawID, params...)
 	case "admin-preflight-delete":
 		return service.AdminPreflightDelete(ctx, rawID)
 	case "admin-resume":

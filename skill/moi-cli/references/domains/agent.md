@@ -21,6 +21,16 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" agent get-task --agent-
 工具与正式文件闭环见[交付Recipe](../recipes/agent-tools-and-deliver-files.md)，Team见[协作Recipe](../recipes/configure-agent-team-ingress.md)。
 模型计算、实际工具执行、文件产物、知识引用、包加载是独立验收条件。
 
+## 会话归档
+
+工作区 Agent 会话不公开 DELETE。归档使用现有 PATCH 合同，历史消息保留，默认会话列表不再显示该会话：
+
+```text
+moi-cli -o -no-interactive -workspace-id "$workspace_id" agent resource-patch --resource conversations --tail-path "/$conversation_id" --json '{"status":"archived"}'
+```
+
+`agent resource-delete --resource conversations` 会返回 HTTP 405 和 `ErrMethodNotAllowed`，不能用它归档会话。
+
 ## 绑定资源的正式入口
 
 可用资源通过 `agent resource-get --resource agent-builder --tail-path /resources` 发现；

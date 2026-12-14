@@ -25,12 +25,10 @@ FLAG_COMMANDS = {
     "--files-file": [("semantic-model", "create-with-sources"), ("semantic-model", "create-with-spec")],
     "--tables-file": [("semantic-model", "create-with-spec")],
     "--source-selections-file": [("semantic-model", "create-with-sources")],
-    "--query-image": [("semantic-model", "search-drawings")],
 }
 
 CREDENTIAL_FLAG_COMMANDS = {
     "--api-key-file": ("model", "probe-llm-models"),
-    "--runtime-token-file": ("runtime-gateway", "invoke-model"),
     "--actor-assertion-file": ("system", "service-account-workspaces"),
     "--provisioner-token-file": ("system", "service-account-workspaces"),
 }

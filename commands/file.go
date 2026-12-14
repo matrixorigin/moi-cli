@@ -3,6 +3,8 @@ package commands
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -23,7 +25,7 @@ const (
 	runtimeImageAnalysisCLITimeout   = 180 * time.Second
 )
 
-// ExecuteFileCommand uses the Product SDK and preserves sandbox runtime proof.
+// ExecuteFileCommand uses the Product SDK for workspace files.
 func ExecuteFileCommand(ctx *Context, args []string) error {
 	if len(args) == 0 {
 		ShowFileHelp(nil)
@@ -33,9 +35,11 @@ func ExecuteFileCommand(ctx *Context, args []string) error {
 	case "list":
 		return runWorkspaceFileList(ctx, args[1:])
 	case "upload":
-		return runRuntimeArtifactUpload(ctx, args[1:], "file upload", true)
+		return runFileUpload(ctx, args[1:], "file upload")
 	case "download":
 		return runRuntimeWorkspaceFileDownload(ctx, args[1:], "file download")
+	case "download-review-diff":
+		return runReviewDiffDownload(ctx, args[1:], os.Stdin, os.Stdout)
 	case "analyze-image":
 		return runRuntimeImageAnalysis(ctx, args[1:], "file analyze-image")
 	default:
@@ -43,22 +47,67 @@ func ExecuteFileCommand(ctx *Context, args []string) error {
 	}
 }
 
+// runReviewDiffDownload streams and verifies a diff into the caller's staging file.
+func runReviewDiffDownload(ctx *Context, args []string, input io.Reader, output io.Writer) error {
+	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
+		fmt.Fprintln(os.Stderr, "Usage: moi-cli file download-review-diff")
+		return nil
+	}
+	if len(args) != 0 {
+		return errors.New("review diff transfer does not accept arguments")
+	}
+	var receipt struct {
+		FileID string `json:"file_id"`
+		Size   int64  `json:"size"`
+		SHA256 string `json:"sha256"`
+	}
+	decoder := json.NewDecoder(io.LimitReader(input, 65537))
+	if err := decoder.Decode(&receipt); err != nil {
+		return errors.New("invalid review diff receipt")
+	}
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) || receipt.FileID == "" || receipt.Size < 0 || receipt.Size == int64(^uint64(0)>>1) {
+		return errors.New("invalid review diff receipt")
+	}
+	digest, err := hex.DecodeString(receipt.SHA256)
+	if err != nil || len(digest) != sha256.Size {
+		return errors.New("invalid review diff receipt")
+	}
+	wid, err := resolveWorkspaceID(ctx, "")
+	if err != nil {
+		return err
+	}
+	stream, err := ctx.Client.Catalog(wid).DownloadWorkspaceFile(context.Background(), receipt.FileID)
+	if err != nil {
+		return err
+	}
+	hash := sha256.New()
+	written, readErr := io.Copy(io.MultiWriter(output, hash), io.LimitReader(stream.Body, receipt.Size+1))
+	if err := errors.Join(readErr, stream.Body.Close()); err != nil {
+		return err
+	}
+	if written != receipt.Size || !bytes.Equal(hash.Sum(nil), digest) {
+		return errors.New("invalid review diff digest or length")
+	}
+	// If deletion fails, the existing zero-reference collector reclaims it.
+	_ = ctx.Client.Catalog(wid).DeleteWorkspaceFile(context.Background(), receipt.FileID)
+	return nil
+}
+
 // ShowFileHelp prints the workspace and child-runtime file contract.
 func ShowFileHelp(_ []string) {
 	fmt.Fprint(os.Stderr, `Usage: file <subcommand> [options]
 
-Task-scoped Product SDK surface. The sandbox supplies the short-lived runtime
-authorization and technical API key through its environment.
+Workspace files use Product authentication and workspace permissions.
 
 Subcommands:
   list        Discover IAM-visible file placements in the workspace
-  upload      Upload and publish a file to the active runtime task (--publish-artifact required)
-  download    Download a task-visible workspace file
-  analyze-image Analyze a prepared JPEG using the active sandbox identity
+  upload      Upload a file and return its Catalog file ID
+  download    Download a readable workspace file
+  analyze-image Analyze a prepared JPEG using the workspace model
 
 Examples:
   moi-cli -o file list --name report --extensions pdf,csv --page-size 100
-  moi-cli file upload --file ./report.pdf --publish-artifact
+  moi-cli -o file upload --file ./report.pdf
   moi-cli file download --file-id abc123 --output ./downloaded.pdf
   moi-cli file analyze-image --file ./prepared.jpg --question "What is shown?"
 `)
@@ -139,20 +188,16 @@ func runWorkspaceFileList(ctx *Context, args []string) error {
 	})
 }
 
-func runRuntimeArtifactUpload(ctx *Context, args []string, commandName string, requirePublishArtifact bool) error {
+func runFileUpload(ctx *Context, args []string, commandName string) error {
 	fs := flag.NewFlagSet(commandName, flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config or MOI_WORKSPACE_ID)")
 	filePath := fs.String("file", "", "Local file path to upload")
 	name := fs.String("name", "", "Override filename (optional)")
-	publishArtifact := fs.Bool("publish-artifact", false, "Publish the uploaded file to the active runtime task")
+	publishArtifact := fs.Bool("publish-artifact", false, "Old publication flag; use the built-in attachment tool after upload")
 	_ = fs.Bool("yes", false, "Accepted for sandbox command compatibility")
 	fs.Usage = func() {
-		if requirePublishArtifact {
-			fmt.Fprintf(os.Stderr, "Usage: moi-cli file upload --file <path> [--name <filename>] --publish-artifact [--workspace-id <id>]\n")
-		} else {
-			fmt.Fprintf(os.Stderr, "Usage: moi-cli catalog upload-runtime-artifact --file <path> [--name <filename>] [--workspace-id <id>]\n")
-		}
+		fmt.Fprintf(os.Stderr, "Usage: moi-cli %s --file <path> [--name <filename>] [--workspace-id <id>] [--publish-artifact]\n", commandName)
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -161,8 +206,8 @@ func runRuntimeArtifactUpload(ctx *Context, args []string, commandName string, r
 		}
 		return err
 	}
-	if requirePublishArtifact && !*publishArtifact {
-		return fmt.Errorf("--publish-artifact is required")
+	if *publishArtifact {
+		return &sdk.Error{Code: "CLI_ATTACHMENT_TOOL_REQUIRED", Message: "Upload the file without --publish-artifact, then pass the returned file_id to attach_catalog_file."}
 	}
 	if *filePath == "" {
 		return fmt.Errorf("--file is required")
@@ -180,16 +225,14 @@ func runRuntimeArtifactUpload(ctx *Context, args []string, commandName string, r
 	if filename == "" {
 		filename = filepath.Base(*filePath)
 	}
-	result, err := ctx.Client.Catalog(wid).UploadRuntimeArtifact(context.Background(), filename, file)
+	result, err := ctx.Client.Catalog(wid).UploadPrivate(context.Background(), filename, file)
 	if err != nil {
 		return err
 	}
-	if ctx.OutputJSON {
-		return json.NewEncoder(os.Stdout).Encode(result)
-	}
-	_, err = fmt.Fprintf(os.Stdout, "FileID: %s\nOriginalName: %s\nSize: %d\nMD5: %s\nArtifactID: %s\nSHA256: %s\n",
-		result.GetFileId(), result.GetOriginalName(), result.GetSize(), result.GetMd5(), result.GetArtifactId(), result.GetSha256())
-	return err
+	return printJSONOrTable(ctx, result, func() error {
+		_, err := fmt.Fprintf(os.Stdout, "FileID: %s\nOriginalName: %s\nSize: %d\nMD5: %s\n", result.GetFileId(), result.GetOriginalName(), result.GetSize(), result.GetMd5())
+		return err
+	})
 }
 
 func runRuntimeWorkspaceFileDownload(ctx *Context, args []string, commandName string) error {

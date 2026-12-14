@@ -131,6 +131,9 @@ func ExecuteSchemaCommand(args []string) error {
 	if *argument == "json" && (name == "semantic-model create-with-sources" || name == "semantic-model append-sources") {
 		description["guidance"] = semanticModelSourceGuidance()
 	}
+	if *argument == "json" && name == "semantic-model find-files" {
+		description["guidance"] = "Supply a non-blank filename fragment in query or with --query. Example JSON: {\"query\":\"annual report\"}."
+	}
 	if *argument == "json" && (name == "workflow invoke-workitem-api-service" || name == "workflow invoke-dynamic-service" || name == "workflow invoke-workflow-dynamic-service") {
 		description["guidance"] = workflowServiceInvokeGuidance(name)
 	}

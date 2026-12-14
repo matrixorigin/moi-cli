@@ -28,9 +28,9 @@ func TestMissingRouteCLIContracts(t *testing.T) {
 				t.Error("provisioner identity was not isolated")
 			}
 			io.WriteString(w, `{"items":[]}`)
-		case "/api/v1/mcp/http":
-			if r.Header.Get("Authorization") != "Bearer grant" {
-				t.Error("missing runtime grant")
+		case "/newmoi/workspaces/workspace/published-mcp":
+			if r.Header.Get("X-API-Key") != "key" || r.Header.Get("X-MOI-Runtime-Authorization") != "" {
+				t.Error("expected Product identity")
 			}
 			w.WriteHeader(401)
 			io.WriteString(w, `{"jsonrpc":"2.0","id":"rpc","error":{"code":-32001,"message":"Runtime admission denied"}}`)
@@ -64,7 +64,7 @@ func TestMissingRouteCLIContracts(t *testing.T) {
 	if err := ExecuteSystemCommand(ctx, []string{"service-account-workspaces", "--provisioner-token-file", file("token", "provisioner"), "--actor-assertion-file", file("actor", "actor")}); err != nil {
 		t.Fatal(err)
 	}
-	err = ExecuteRuntimeGatewayCommand(ctx, []string{"mcp", "--runtime-token-file", file("grant", "grant"), "--json", `{"jsonrpc":"2.0","id":"rpc","method":"tools/list","params":{}}`})
+	err = ExecuteRuntimeGatewayCommand(ctx, []string{"mcp", "--json", `{"jsonrpc":"2.0","id":"rpc","method":"tools/list","params":{}}`})
 	if !sdk.IsCode(err, "-32001") {
 		t.Fatalf("runtime owner code lost: %v", err)
 	}

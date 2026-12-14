@@ -26,6 +26,8 @@ type accountCLIContract struct {
 	WorkspaceScope string            `json:"workspace_scope"`
 	Input          struct {
 		WorkspaceID   string          `json:"workspace_id"`
+		AccountID     string          `json:"account_id"`
+		Dimension     string          `json:"dimension"`
 		ReturnTo      string          `json:"return_to"`
 		State         string          `json:"state"`
 		Source        string          `json:"source"`
@@ -111,6 +113,8 @@ func TestAccountCLISharedHTTPContracts(t *testing.T) {
 			switch scenario.Operation {
 			case "db-connection":
 				args = append(args, "--workspace-id", scenario.Input.WorkspaceID)
+			case "list-usage-aggregates":
+				args = append(args, "--account-id", scenario.Input.AccountID, "--dimension", scenario.Input.Dimension)
 			case "begin-browser-login":
 				args = append(args, "--return-to", scenario.Input.ReturnTo)
 			case "complete-browser-login":

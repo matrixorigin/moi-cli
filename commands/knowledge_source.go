@@ -64,11 +64,13 @@ func knowledgeReadingView(result *sdk.KnowledgeRuntimeResult, receipt string, so
 		index          int
 		chunk          map[string]any
 		position, page float64
+		manual         bool
 	}
 	var passages []passage
 	var names []string
 	scope := ""
 	comparable := sourceOrder
+	hasManual := false
 	for _, artifact := range result.Artifacts {
 		data, _ := artifact.AsMap()["data"].(map[string]any)
 		chunks, _ := data["chunks"].([]any)
@@ -86,13 +88,18 @@ func knowledgeReadingView(result *sdk.KnowledgeRuntimeResult, receipt string, so
 			kind, _ := chunk["chunk_index_scope"].(string)
 			position, valid := chunk["chunk_index"].(float64)
 			page, paged := chunk["page_number"].(float64)
-			if scope == "" {
-				scope = kind
+			manual := valid && position < 0 && math.Trunc(position) == position
+			if manual {
+				hasManual = true
+			} else {
+				if scope == "" {
+					scope = kind
+				}
+				if kind != scope || !valid || math.Trunc(position) != position || (kind != "file" && kind != "page") || (kind == "page" && (!paged || page <= 0 || math.Trunc(page) != page)) {
+					comparable = false
+				}
 			}
-			if kind != scope || !valid || position < 0 || math.Trunc(position) != position || (kind != "file" && kind != "page") || (kind == "page" && (!paged || page <= 0 || math.Trunc(page) != page)) {
-				comparable = false
-			}
-			passages = append(passages, passage{index: len(passages), chunk: chunk, position: position, page: page})
+			passages = append(passages, passage{index: len(passages), chunk: chunk, position: position, page: page, manual: manual})
 		}
 	}
 	order := "canonical_artifact_order"
@@ -101,7 +108,24 @@ func knowledgeReadingView(result *sdk.KnowledgeRuntimeResult, receipt string, so
 		if scope == "page" {
 			order = "page_then_chunk_index"
 		}
+	}
+	if sourceOrder && hasManual {
+		order = "manual_then_" + order
+	}
+	if sourceOrder && (hasManual || comparable && scope != "") {
 		slices.SortStableFunc(passages, func(a, b passage) int {
+			if a.manual != b.manual {
+				if a.manual {
+					return -1
+				}
+				return 1
+			}
+			if a.manual {
+				return cmp.Compare(a.position, b.position)
+			}
+			if !comparable || scope == "" {
+				return 0
+			}
 			if scope == "page" {
 				if compared := cmp.Compare(a.page, b.page); compared != 0 {
 					return compared
@@ -122,8 +146,8 @@ func knowledgeReadingView(result *sdk.KnowledgeRuntimeResult, receipt string, so
 	if !sourceOrder {
 		fmt.Fprintln(&view, "Coverage: retrieved passages only; this view does not establish complete source coverage.")
 	}
-	if order == "canonical_artifact_order" {
-		fmt.Fprintln(&view, "Document order is not established by the supplied positions; scan all passages for requested concepts.")
+	if !comparable || scope == "" {
+		fmt.Fprintln(&view, "Document order is not established by the supplied positions. INDEX still identifies the original saved passage.")
 	}
 	for _, item := range passages {
 		position := map[string]any{}
@@ -145,9 +169,24 @@ func knowledgeReadingView(result *sdk.KnowledgeRuntimeResult, receipt string, so
 			return knowledgeReadingProjection{}, err
 		}
 		hasTables = hasTables || table
-		fmt.Fprintf(&view, "\n===== PASSAGE %s =====\n%s\n", header, text)
+		nearby, err := knowledgeSourceContextText(item.chunk["source_context"])
+		if err != nil {
+			return knowledgeReadingProjection{}, err
+		}
+		fmt.Fprintf(&view, "\nINDEX %d | PAGE %v\n%s\n%s%s\n", item.index, item.page, header, nearby, text)
 	}
 	return knowledgeReadingProjection{text: []byte(view.String()), order: order, hasTables: hasTables}, nil
+}
+
+func knowledgeSourceContextText(value any) (string, error) {
+	if value == nil {
+		return "", nil
+	}
+	raw, err := knowledgeInlineJSON(value)
+	if err != nil {
+		return "", err
+	}
+	return "Nearby source blocks (adjacency does not establish applicability):\n" + string(raw), nil
 }
 
 func knowledgeSourceRequestID(operation, base, cursor string) string {
@@ -171,6 +210,10 @@ func writeKnowledgeFailure(result *sdk.KnowledgeRuntimeResult) error {
 	code, _ := output["code"].(string)
 	if code == "" {
 		code, _ = output["reason"].(string)
+		switch code {
+		case "source_name_not_found", "source_name_ambiguous":
+			code = "CLI_KNOWLEDGE_SOURCE_SELECTION_REQUIRED"
+		}
 	}
 	if code != "" {
 		message, _ := output["message"].(string)
@@ -181,7 +224,7 @@ func writeKnowledgeFailure(result *sdk.KnowledgeRuntimeResult) error {
 
 func selectKnowledgeNamedSource(ctx context.Context, service *sdk.KnowledgeService, request *sdk.KnowledgeSearchRequest, query string) error {
 	result, err := service.FindFiles(ctx, &sdk.KnowledgeFindFilesRequest{
-		RequestId: knowledgeSourceRequestID("find-files", request.RequestId, ""), Query: query,
+		RequestId: knowledgeSourceRequestID("find-files", request.RequestId, ""), Query: query, KnowledgeBaseIds: request.KnowledgeBaseIds,
 	})
 	if err != nil {
 		return err
@@ -189,27 +232,48 @@ func selectKnowledgeNamedSource(ctx context.Context, service *sdk.KnowledgeServi
 	if result.GetFailed() {
 		return writeKnowledgeFailure(result)
 	}
+	file, err := singleKnowledgeInventoryFile(result)
+	if err != nil {
+		return err
+	}
+	return applyKnowledgeSearchSource(request, file)
+}
+
+func singleKnowledgeInventoryFile(result *sdk.KnowledgeRuntimeResult) (map[string]any, error) {
 	output := result.GetOutput().AsMap()
 	files, valid := output["files"].([]any)
 	matched, counted := output["row_count"].(float64)
 	if !valid || !counted || matched < float64(len(files)) || math.Trunc(matched) != matched {
-		return fmt.Errorf("CLI_KNOWLEDGE_RESULT_INVALID: missing source inventory")
+		return nil, fmt.Errorf("CLI_KNOWLEDGE_RESULT_INVALID: missing source inventory")
 	}
 	if len(files) != 1 || matched != 1 {
 		if err := printKnowledgeResult(result); err != nil {
-			return err
+			return nil, err
 		}
-		return fmt.Errorf("CLI_KNOWLEDGE_SOURCE_SELECTION_REQUIRED: inspect the returned inventory; choose a distinctive --source-name or save an explicit find-files selection with --from / --index")
+		if matched == 0 {
+			return nil, &sdk.Error{Code: "CLI_KNOWLEDGE_SOURCE_SELECTION_REQUIRED", Message: "No file matched --source-name in the selected knowledge bases. Check the filename or report that the requested source was not found."}
+		}
+		return nil, fmt.Errorf("CLI_KNOWLEDGE_SOURCE_SELECTION_REQUIRED: inspect the returned inventory; choose a distinctive --source-name or provide the selected source identity in --json")
 	}
 	file, valid := files[0].(map[string]any)
 	if !valid {
-		return fmt.Errorf("CLI_KNOWLEDGE_RESULT_INVALID")
+		return nil, fmt.Errorf("CLI_KNOWLEDGE_RESULT_INVALID")
 	}
-	fileID, modelID, err := knowledgeResultSourceIdentity(file)
+	return file, nil
+}
+
+func applyKnowledgeSearchSource(request *sdk.KnowledgeSearchRequest, source map[string]any) error {
+	fileID, modelID, err := knowledgeResultSourceIdentity(source)
 	if err != nil {
 		return err
 	}
-	request.SourcePage.FileId, request.SourcePage.SemanticModelId = fileID, modelID
+	if request.SourcePage != nil {
+		request.SourcePage.FileId, request.SourcePage.SemanticModelId = fileID, modelID
+		request.FileIds = nil
+	} else {
+		request.FileIds = []string{fileID}
+		request.SemanticModelId = modelID
+	}
 	return nil
 }
 

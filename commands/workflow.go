@@ -402,7 +402,7 @@ func runWorkflowServiceDeploy(ctx *Context, args []string) error {
 	fs := flag.NewFlagSet("workflow deploy", flag.ExitOnError)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
 	name := fs.String("name", "", "name")
-	dslYAML := fs.String("dsl-yaml", "", "dslYAML")
+	dslYAML := fs.String("dsl-yaml", "", "DSL YAML: inline content, @path file input, @- stdin, or a bare existing file path")
 	workflowFile := fs.String("workflow-file", "", "Authored native MOWL JSON file (exclusive with --dsl-yaml)")
 	workflowID := fs.String("workflow-id", "", "Existing workflow definition ID to deploy a new version")
 	description := fs.String("description", "", "Workflow description")
@@ -458,7 +458,11 @@ func runWorkflowServiceDeploy(ctx *Context, args []string) error {
 		return err
 	}
 	opts = append(opts, configuration...)
-	result, err := ctx.Client.Workflows(wid).Deploy(context.Background(), *name, *dslYAML, opts...)
+	resolvedYAML, err := resolveDSLYAMLInput(*dslYAML)
+	if err != nil {
+		return err
+	}
+	result, err := ctx.Client.Workflows(wid).Deploy(context.Background(), *name, resolvedYAML, opts...)
 	if err != nil {
 		return err
 	}
@@ -521,7 +525,7 @@ func runWorkflowServiceUpdate(ctx *Context, args []string) error {
 	description := fs.String("description", "", "Workflow description; pass an empty value to clear it")
 	executionMode := fs.String("execution-mode", "", "Workflow execution mode: one_shot, cron, volume_trigger or dynamic_service")
 	cronExpression := fs.String("cron-expression", "", "Cron expression; see workflow update --help for syntax, timezone and examples")
-	dslYAML := fs.String("dsl-yaml", "", "Replacement DSL YAML; pass an empty value to clear it")
+	dslYAML := fs.String("dsl-yaml", "", "Replacement DSL YAML (inline, @path, @- stdin, or bare file path); pass an empty value to clear it")
 	volumeTriggerFile := fs.String("volume-trigger-file", "", "Volume trigger configuration JSON file")
 	dynamicServiceFile := fs.String("dynamic-service-file", "", "Dynamic service configuration JSON file")
 	defaultValuesFile := fs.String("default-values-file", "", "Workflow default values JSON file")
@@ -555,6 +559,7 @@ func runWorkflowServiceUpdate(ctx *Context, args []string) error {
 		}
 		opts = append(opts, sdk.WithWorkflowUpdateFormLayout(layout))
 	}
+	dslYAMLSet := false
 	fs.Visit(func(value *flag.Flag) {
 		switch value.Name {
 		case "name":
@@ -566,9 +571,16 @@ func runWorkflowServiceUpdate(ctx *Context, args []string) error {
 		case "cron-expression":
 			opts = append(opts, sdk.WithWorkflowUpdateCronExpression(*cronExpression))
 		case "dsl-yaml":
-			opts = append(opts, sdk.WithWorkflowUpdateDSLYAML(*dslYAML))
+			dslYAMLSet = true
 		}
 	})
+	if dslYAMLSet {
+		resolved, err := resolveDSLYAMLInput(*dslYAML)
+		if err != nil {
+			return err
+		}
+		opts = append(opts, sdk.WithWorkflowUpdateDSLYAML(resolved))
+	}
 	if *volumeTriggerFile != "" {
 		trigger, err := loadJSONFile[sdk.WorkflowVolumeTriggerParam](*volumeTriggerFile)
 		if err != nil {
@@ -1957,6 +1969,8 @@ func runWorkflowServiceTestCustomOperator(ctx *Context, args []string) error {
 	operatorID := fs.String("operator-id", "", "operatorID")
 	bodyJSON := fs.String("json", "", "JSON object containing the required input payload")
 	bodyFile := fs.String("json-file", "", "JSON file containing the required input payload")
+	waitTimeout := fs.Int("wait-timeout-seconds", 0, "Seconds to wait for the test run to finish (0: server default)")
+	outputFile := fs.String("output-file", "", "Write the full runtime_output as indented JSON to this file")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli workflow test-custom-operator [options]\n\nProduct SDK: WorkflowService.TestCustomOperator\n\nOptions:\n")
 		fs.PrintDefaults()
@@ -1978,9 +1992,40 @@ func runWorkflowServiceTestCustomOperator(ctx *Context, args []string) error {
 			return fmt.Errorf("parse --json: %w", err)
 		}
 	}
+	if input.WaitTimeoutSeconds != nil && *input.WaitTimeoutSeconds < 0 {
+		return fmt.Errorf("--wait-timeout-seconds must be non-negative")
+	}
+	waitTimeoutSet := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "wait-timeout-seconds" {
+			waitTimeoutSet = true
+		}
+	})
+	if waitTimeoutSet {
+		if *waitTimeout < 0 {
+			return fmt.Errorf("--wait-timeout-seconds must be non-negative")
+		}
+		input.WaitTimeoutSeconds = waitTimeout
+	}
 	result, err := ctx.Client.Workflows(wid).TestCustomOperator(context.Background(), *operatorID, input)
 	if err != nil {
 		return err
+	}
+	if *outputFile != "" {
+		if result.GetTestRun() == nil || result.GetTestRun().GetRuntimeOutput() == nil {
+			return fmt.Errorf("write runtime output: test run response has no runtime output")
+		}
+		encoded, err := json.MarshalIndent(result.GetTestRun().GetRuntimeOutput().AsInterface(), "", "  ")
+		if err != nil {
+			return fmt.Errorf("encode runtime output: %w", err)
+		}
+		target, err := filepath.Abs(*outputFile)
+		if err != nil {
+			return err
+		}
+		if err := writeCommandResultFile(target, append(encoded, '\n'), true); err != nil {
+			return fmt.Errorf("write runtime output: %w", err)
+		}
 	}
 	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
 }
@@ -2634,7 +2679,7 @@ func runWorkflowServiceCreateWorkflowTemplate(ctx *Context, args []string) error
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
 	addWorkflowTemplateFlags(fs)
 	name := fs.String("name", "", "name")
-	dslYAML := fs.String("dsl-yaml", "", "dslYAML")
+	dslYAML := fs.String("dsl-yaml", "", "DSL YAML: inline content, @path file input, @- stdin, or a bare existing file path")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli workflow create-workflow-template [options]\n\nProduct SDK: WorkflowService.CreateWorkflowTemplate\n\nOptions:\n")
 		fs.PrintDefaults()
@@ -2646,7 +2691,11 @@ func runWorkflowServiceCreateWorkflowTemplate(ctx *Context, args []string) error
 	if err != nil {
 		return err
 	}
-	result, err := ctx.Client.Workflows(wid).CreateWorkflowTemplate(context.Background(), *name, *dslYAML, workflowTemplateCLIOptions(fs)...)
+	resolvedYAML, err := resolveDSLYAMLInput(*dslYAML)
+	if err != nil {
+		return err
+	}
+	result, err := ctx.Client.Workflows(wid).CreateWorkflowTemplate(context.Background(), *name, resolvedYAML, workflowTemplateCLIOptions(fs)...)
 	if err != nil {
 		return err
 	}
@@ -2716,7 +2765,7 @@ func runWorkflowServiceUpdateWorkflowTemplate(ctx *Context, args []string) error
 	addWorkflowTemplateFlags(fs)
 	templateID := fs.String("template-id", "", "templateID")
 	name := fs.String("name", "", "name")
-	dslYAML := fs.String("dsl-yaml", "", "dslYAML")
+	dslYAML := fs.String("dsl-yaml", "", "DSL YAML: inline content, @path file input, @- stdin, or a bare existing file path")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli workflow update-workflow-template [options]\n\nProduct SDK: WorkflowService.UpdateWorkflowTemplate\n\nOptions:\n")
 		fs.PrintDefaults()
@@ -2728,7 +2777,11 @@ func runWorkflowServiceUpdateWorkflowTemplate(ctx *Context, args []string) error
 	if err != nil {
 		return err
 	}
-	result, err := ctx.Client.Workflows(wid).UpdateWorkflowTemplate(context.Background(), *templateID, *name, *dslYAML, workflowTemplateCLIOptions(fs)...)
+	resolvedYAML, err := resolveDSLYAMLInput(*dslYAML)
+	if err != nil {
+		return err
+	}
+	result, err := ctx.Client.Workflows(wid).UpdateWorkflowTemplate(context.Background(), *templateID, *name, resolvedYAML, workflowTemplateCLIOptions(fs)...)
 	if err != nil {
 		return err
 	}
@@ -2930,7 +2983,8 @@ func runWorkflowServiceSubmitCandidate(ctx *Context, args []string) error {
 	workspaceID := fs.String("workspace-id", "", "workspace-id")
 	bodyJSON := fs.String("json", "", "json")
 	bodyFile := fs.String("json-file", "", "json-file")
-	projectDir := fs.String("project-dir", "", "Workflow authoring directory in this filesystem (requires a live runtime task)")
+	projectDir := fs.String("project-dir", "", "Workflow authoring directory in this filesystem")
+	testResult := fs.String("test-result-id", "", "Product workflow test receipt ID")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli workflow submit-candidate [options]\n\nProduct SDK: WorkflowService.SubmitCandidate\n\nOptions:\n")
 		fs.PrintDefaults()
@@ -2950,6 +3004,12 @@ func runWorkflowServiceSubmitCandidate(ctx *Context, args []string) error {
 	if err := json.Unmarshal(rawBody, &request); err != nil {
 		return fmt.Errorf("parse --json: %w", err)
 	}
+	if *testResult != "" {
+		if *projectDir == "" {
+			return fmt.Errorf("--test-result-id requires --project-dir")
+		}
+		request.TestResultId = *testResult
+	}
 	result, err := ctx.Client.Workflows(wid).SubmitCandidate(context.Background(), &request)
 	if err != nil {
 		return err
@@ -2962,7 +3022,8 @@ func runWorkflowServiceTestCandidate(ctx *Context, args []string) error {
 	workspaceID := fs.String("workspace-id", "", "workspace-id")
 	bodyJSON := fs.String("json", "", "json")
 	bodyFile := fs.String("json-file", "", "json-file")
-	projectDir := fs.String("project-dir", "", "Workflow authoring directory in this filesystem (requires a live runtime task)")
+	projectDir := fs.String("project-dir", "", "Workflow authoring directory in this filesystem")
+	testResult := fs.String("test-result-id", "", "Product workflow test receipt ID for verification-only")
 	caseName := fs.String("case", "", "One JSON filename under project tests/cases (diagnostic only)")
 	verificationOnly := fs.Bool("verification-only", false, "Re-run project verification against the preceding suite execution")
 	fs.Usage = func() {
@@ -2972,8 +3033,8 @@ func runWorkflowServiceTestCandidate(ctx *Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if *projectDir == "" && (*caseName != "" || *verificationOnly) {
-		return fmt.Errorf("--case and --verification-only require --project-dir")
+	if *projectDir == "" && (*caseName != "" || *verificationOnly || *testResult != "") {
+		return fmt.Errorf("--case, --verification-only and --test-result-id require --project-dir")
 	}
 	wid, err := resolveWorkspaceID(ctx, *workspaceID)
 	if err != nil {
@@ -2988,7 +3049,7 @@ func runWorkflowServiceTestCandidate(ctx *Context, args []string) error {
 		return fmt.Errorf("parse --json: %w", err)
 	}
 	if *projectDir != "" {
-		request.Case, request.VerificationOnly = *caseName, *verificationOnly
+		request.Case, request.VerificationOnly, request.TestResultId = *caseName, *verificationOnly, *testResult
 	}
 	result, err := ctx.Client.Workflows(wid).TestCandidate(context.Background(), &request)
 	if err != nil {

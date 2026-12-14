@@ -159,6 +159,9 @@ func assertIAMReadCLIOutput(t *testing.T, scenario iamReadCLIContract, output st
 	if err := json.Unmarshal(scenario.Response, &envelope); err != nil {
 		t.Fatal(err)
 	}
+	if scenario.Operation == "current-principal-roles" && !reflect.DeepEqual(iamReadCLIJSON([]byte(output)), iamReadCLIJSON(envelope.Data)) {
+		t.Fatalf("CLI role choices = %s, want %s", output, envelope.Data)
+	}
 	expected := got.ProtoReflect().New().Interface()
 	if err := protojson.Unmarshal(envelope.Data, expected); err != nil {
 		t.Fatal(err)

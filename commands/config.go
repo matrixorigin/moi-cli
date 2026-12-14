@@ -220,23 +220,26 @@ func runConfigShow(args []string) error {
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, `Usage: moi-cli config show
 
-Show the conversation's injected connection, or saved configuration outside a conversation.
+Show the active connection settings and saved workspace roles.
 `)
 	}
 	_ = fs.Parse(args)
-	cfg, runtime := RuntimeConfig()
-	if !runtime {
-		var err error
-		cfg, err = LoadConfig()
-		if err != nil {
-			return err
+	connection, sandbox := SandboxProductConnection()
+	cfg, err := LoadConfig()
+	if err != nil {
+		return err
+	}
+	if sandbox {
+		if cfg == nil {
+			cfg = &Config{}
 		}
+		cfg.Endpoint, cfg.APIKey, cfg.WorkspaceID = connection.Endpoint, connection.APIKey, connection.WorkspaceID
 	}
 	if cfg == nil {
 		fmt.Println("No config file (~/.moi-cli.json). Use config set-endpoint / set-api-key / set-workspace.")
 		return nil
 	}
-	if runtime {
+	if sandbox {
 		fmt.Println("Runtime configuration (environment):")
 	} else {
 		path, _ := GetConfigPath()

@@ -74,6 +74,10 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--query-param`: 筛选或分页参数 name=value，可重复
 - `--workspace-id`: 工作区 ID，省略时读取配置
 
+## agent automation-sandbox-health
+
+- `--workspace-id`: Workspace ID (default: from config)
+
 ## agent backfill-artifacts
 
 - `--json`: 请求 JSON
@@ -84,6 +88,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 - `--expected-version`: expected-version
 - `--id`: id
+- `--setup-operation-id`: Chat setup card ID
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## agent bind-channel
@@ -106,10 +111,15 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 ## agent builder context
 
+- `--advice`: User's requested change
+- `--agent-id`: Existing Agent ID for revision
+- `--draft-id`: Draft ID from a previous Product authoring context
 - `--output-file`: Write trusted editing context to this JSON file
+- `--version`: Published Agent version for revision
 
 ## agent builder propose
 
+- `--context-file`: Previously saved Product authoring context
 - `--json-file`: JSON object containing config or changes
 - `--output-file`: Optionally save the complete server result to a JSON file
 
@@ -328,6 +338,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 - `--expected-generation`: expected-generation
 - `--id`: id
+- `--setup-operation-id`: Chat setup card ID
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## agent executor-health
@@ -904,7 +915,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 - `--agent-code`: Agent code
 - `--agent-id`: Agent ID
-- `--message-id`: Message id
+- `--message-id`: Message id (generated when omitted)
 - `--request-id`: Request id
 - `--text`: User text
 - `--workspace-id`: Workspace ID
@@ -1103,6 +1114,5 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--agent-id`: agent-id
 - `--json`: Request JSON
 - `--json-file`: Request JSON file
-- `--runtime-token-file`: Runtime grant file
 - `--workspace-id`: Workspace ID
 

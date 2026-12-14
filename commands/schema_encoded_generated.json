@@ -44,6 +44,9 @@
             "columnNameRow": {
               "type": "integer"
             },
+            "columnNameRowEnd": {
+              "type": "integer"
+            },
             "conflict": {
               "type": "integer"
             },
@@ -181,6 +184,9 @@
                 "additionalProperties": true,
                 "properties": {
                   "columnNameRow": {
+                    "type": "integer"
+                  },
+                  "columnNameRowEnd": {
                     "type": "integer"
                   },
                   "conflict": {

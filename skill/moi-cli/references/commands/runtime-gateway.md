@@ -7,17 +7,15 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 - `--json`: Request JSON
 - `--json-file`: Request JSON file
-- `--runtime-token-file`: Runtime grant file
 
 ## runtime-gateway authorize-executor
 
 - `--json`: Request JSON
 - `--json-file`: Request JSON file
-- `--runtime-token-file`: Runtime grant file
+- `--workspace-id`: Product workspace ID
 
 ## runtime-gateway check-edge-token
 
-- `--runtime-token-file`: Runtime grant file
 - `--token`: token
 
 ## runtime-gateway invoke-model
@@ -25,22 +23,21 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--json`: Request JSON
 - `--json-file`: Request JSON file
 - `--output`: Output file, or stdout
-- `--runtime-token-file`: Runtime grant file
+- `--workspace-id`: Product workspace ID
 
 ## runtime-gateway mcp
 
 - `--json`: Request JSON
 - `--json-file`: Request JSON file
-- `--runtime-token-file`: Runtime grant file
+- `--workspace-id`: Product workspace ID
 
 ## runtime-gateway renew-edge-token
 
-- `--runtime-token-file`: Runtime grant file
 - `--token`: token
 
 ## runtime-gateway resolve-model
 
 - `--json`: Request JSON
 - `--json-file`: Request JSON file
-- `--runtime-token-file`: Runtime grant file
+- `--workspace-id`: Product workspace ID
 

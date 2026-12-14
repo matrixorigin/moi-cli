@@ -106,7 +106,7 @@ Subcommands:
   admin-update                     ComputeService.AdminUpdate
   admin-runtime                    ComputeService.AdminRuntime
   admin-preflight-delete           ComputeService.AdminPreflightDelete
-  admin-delete                     ComputeService.AdminDelete
+  admin-delete                     ComputeService.AdminDeleteWithAcknowledgement
   admin-suspend                    ComputeService.AdminSuspend
   admin-resume                     ComputeService.AdminResume
   admin-retry                      ComputeService.AdminRetry
@@ -115,6 +115,20 @@ Complex arguments accept --json / --json-file.
 Stream methods accept --output <path>.
 
 `)
+}
+
+// resolvePlatformWorkspaceID resolves the workspace for the compute
+// spec-administration commands that Genesis administrators also call. An empty
+// workspace is allowed there and simply omits the workspace header, so unlike
+// resolveWorkspaceID it does not fail when no workspace is configured.
+func resolvePlatformWorkspaceID(ctx *Context, fromFlag string) string {
+	if fromFlag != "" {
+		return fromFlag
+	}
+	if ctx != nil {
+		return ctx.WorkspaceID
+	}
+	return ""
 }
 
 func runComputeServiceList(ctx *Context, args []string) error {
@@ -150,10 +164,7 @@ func runComputeServiceSpecs(ctx *Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	wid, err := resolveWorkspaceID(ctx, *workspaceID)
-	if err != nil {
-		return err
-	}
+	wid := resolvePlatformWorkspaceID(ctx, *workspaceID)
 	result, err := ctx.Client.Compute(wid).Specs(context.Background())
 	if err != nil {
 		return err
@@ -171,10 +182,7 @@ func runComputeServiceSpecManagementPermission(ctx *Context, args []string) erro
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	wid, err := resolveWorkspaceID(ctx, *workspaceID)
-	if err != nil {
-		return err
-	}
+	wid := resolvePlatformWorkspaceID(ctx, *workspaceID)
 	result, err := ctx.Client.Compute(wid).SpecManagementPermission(context.Background())
 	if err != nil {
 		return err
@@ -201,10 +209,7 @@ func runComputeServiceCreateSpec(ctx *Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	wid, err := resolveWorkspaceID(ctx, *workspaceID)
-	if err != nil {
-		return err
-	}
+	wid := resolvePlatformWorkspaceID(ctx, *workspaceID)
 	opts := computeSpecCreateOptions(fs)
 	if *nodePlacementFile != "" {
 		placement, err := loadJSONFile[map[string]any](*nodePlacementFile)
@@ -239,10 +244,7 @@ func runComputeServiceUpdateSpec(ctx *Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	wid, err := resolveWorkspaceID(ctx, *workspaceID)
-	if err != nil {
-		return err
-	}
+	wid := resolvePlatformWorkspaceID(ctx, *workspaceID)
 	opts := computeSpecUpdateOptions(fs)
 	if *nodePlacementFile != "" {
 		placement, err := loadJSONFile[map[string]any](*nodePlacementFile)
@@ -270,10 +272,7 @@ func runComputeServiceSetSpecEnabled(ctx *Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	wid, err := resolveWorkspaceID(ctx, *workspaceID)
-	if err != nil {
-		return err
-	}
+	wid := resolvePlatformWorkspaceID(ctx, *workspaceID)
 	result, err := ctx.Client.Compute(wid).SetSpecEnabled(context.Background(), *specID, *enabled)
 	if err != nil {
 		return err
@@ -348,6 +347,7 @@ func runComputeServiceGet(ctx *Context, args []string) error {
 	fs := flag.NewFlagSet("compute get", flag.ExitOnError)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
 	id := fs.String("id", "", "id")
+	includePins := fs.Bool("include-worker-image-pins", false, "Include explicit Worker image lock state")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli compute get [options]\n\nProduct SDK: ComputeService.Get\n\nOptions:\n")
 		fs.PrintDefaults()
@@ -359,7 +359,11 @@ func runComputeServiceGet(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	result, err := ctx.Client.Compute(wid).Get(context.Background(), *id)
+	var opts []sdk.QueryOption
+	if *includePins {
+		opts = append(opts, sdk.WithQueryParam("include_worker_image_pins", "true"))
+	}
+	result, err := ctx.Client.Compute(wid).Get(context.Background(), *id, opts...)
 	if err != nil {
 		return err
 	}
@@ -614,10 +618,7 @@ func runComputeServiceAdminList(ctx *Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	wid, err := resolveWorkspaceID(ctx, *workspaceID)
-	if err != nil {
-		return err
-	}
+	wid := resolvePlatformWorkspaceID(ctx, *workspaceID)
 	result, err := ctx.Client.Compute(wid).AdminList(context.Background(), queryParams...)
 	if err != nil {
 		return err
@@ -648,10 +649,7 @@ func runComputeServiceAdminUpdate(ctx *Context, args []string) error {
 	if len(opts) == 0 {
 		return fmt.Errorf("at least one compute update option is required")
 	}
-	wid, err := resolveWorkspaceID(ctx, *workspaceID)
-	if err != nil {
-		return err
-	}
+	wid := resolvePlatformWorkspaceID(ctx, *workspaceID)
 	result, err := ctx.Client.Compute(wid).AdminUpdate(context.Background(), *id, opts...)
 	if err != nil {
 		return err
@@ -673,10 +671,7 @@ func runComputeServiceAdminRuntime(ctx *Context, args []string) error {
 	if *computeResourceID == "" {
 		return fmt.Errorf("--compute-resource-id is required")
 	}
-	wid, err := resolveWorkspaceID(ctx, *workspaceID)
-	if err != nil {
-		return err
-	}
+	wid := resolvePlatformWorkspaceID(ctx, *workspaceID)
 	result, err := ctx.Client.Compute(wid).AdminRuntime(context.Background(), *computeResourceID)
 	if err != nil {
 		return err
@@ -695,10 +690,7 @@ func runComputeServiceAdminPreflightDelete(ctx *Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	wid, err := resolveWorkspaceID(ctx, *workspaceID)
-	if err != nil {
-		return err
-	}
+	wid := resolvePlatformWorkspaceID(ctx, *workspaceID)
 	result, err := ctx.Client.Compute(wid).AdminPreflightDelete(context.Background(), *id)
 	if err != nil {
 		return err
@@ -719,15 +711,18 @@ func runComputeServiceAdminDelete(ctx *Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	wid, err := resolveWorkspaceID(ctx, *workspaceID)
+	if *id == "" {
+		return fmt.Errorf("--id is required")
+	}
+	wid := resolvePlatformWorkspaceID(ctx, *workspaceID)
+	// admin-delete prints the durable acknowledgement, so it uses the
+	// acknowledgement-returning SDK method while the error-only AdminDelete
+	// remains available for callers that do not need the payload.
+	result, err := ctx.Client.Compute(wid).AdminDeleteWithAcknowledgement(context.Background(), *id, queryParams...)
 	if err != nil {
 		return err
 	}
-	if err := ctx.Client.Compute(wid).AdminDelete(context.Background(), *id, queryParams...); err != nil {
-		return err
-	}
-	fmt.Printf("compute admin-delete: ok\n")
-	return nil
+	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
 }
 
 func runComputeServiceAdminSuspend(ctx *Context, args []string) error {
@@ -741,10 +736,7 @@ func runComputeServiceAdminSuspend(ctx *Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	wid, err := resolveWorkspaceID(ctx, *workspaceID)
-	if err != nil {
-		return err
-	}
+	wid := resolvePlatformWorkspaceID(ctx, *workspaceID)
 	result, err := ctx.Client.Compute(wid).AdminSuspend(context.Background(), *id)
 	if err != nil {
 		return err
@@ -763,10 +755,7 @@ func runComputeServiceAdminResume(ctx *Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	wid, err := resolveWorkspaceID(ctx, *workspaceID)
-	if err != nil {
-		return err
-	}
+	wid := resolvePlatformWorkspaceID(ctx, *workspaceID)
 	result, err := ctx.Client.Compute(wid).AdminResume(context.Background(), *id)
 	if err != nil {
 		return err
@@ -785,10 +774,7 @@ func runComputeServiceAdminRetry(ctx *Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	wid, err := resolveWorkspaceID(ctx, *workspaceID)
-	if err != nil {
-		return err
-	}
+	wid := resolvePlatformWorkspaceID(ctx, *workspaceID)
 	result, err := ctx.Client.Compute(wid).AdminRetry(context.Background(), *id)
 	if err != nil {
 		return err

@@ -9,6 +9,8 @@ import (
 	"strconv"
 
 	sdk "github.com/matrixorigin/moi-go-sdk/v5"
+	"github.com/matrixorigin/moi-go-sdk/v5/product"
+	"google.golang.org/protobuf/encoding/protojson"
 )
 
 // ExecuteIAMCommand runs product SDK IAMService methods via moi-cli.
@@ -43,8 +45,8 @@ func ExecuteIAMCommand(ctx *Context, args []string) error {
 		return runIAMServiceApplyApplicationPolicy(ctx, args[1:])
 	case "current-principal-roles":
 		return runIAMServiceCurrentPrincipalRoles(ctx, args[1:])
-	case "current-principal-capabilities":
-		return runIAMServiceCurrentPrincipalCapabilities(ctx, args[1:])
+	case "current-principal-capabilities", "current-principal-capability-decisions":
+		return runIAMServiceCurrentPrincipalCapabilities(ctx, sub, args[1:])
 	case "permission-schema":
 		return runIAMServicePermissionSchema(ctx, args[1:])
 	case "roles":
@@ -108,6 +110,7 @@ Subcommands:
   user-audit-events               IAMService.UserAuditEvents
   set-default-role                IAMService.SetDefaultRole
   current-principal-capabilities   IAMService.CurrentPrincipalCapabilities
+  current-principal-capability-decisions   IAMService.CurrentPrincipalCapabilityDecisions
   current-principal-roles          IAMService.CurrentPrincipalRoles
   role-inheritance                 IAMService.RoleInheritance
   role-inheritance-graph           IAMService.RoleInheritanceGraph
@@ -1037,11 +1040,30 @@ func runIAMServiceCurrentPrincipalRoles(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
+	// Protobuf JSON tags omit false and empty values. Retain the role choices
+	// in CLI JSON while keeping lifecycle and default-role versions numeric.
+	type roleOption struct {
+		*product.WorkspaceIAMRoleOption
+		SystemRole     bool   `json:"system_role"`
+		Selectable     bool   `json:"selectable"`
+		DisabledReason string `json:"disabled_reason"`
+	}
+	roles := make([]roleOption, len(result.GetRoles()))
+	for index, role := range result.GetRoles() {
+		roles[index] = roleOption{
+			WorkspaceIAMRoleOption: role,
+			SystemRole:             role.GetSystemRole(), Selectable: role.GetSelectable(), DisabledReason: role.GetDisabledReason(),
+		}
+	}
+	return printJSON(struct {
+		*sdk.IAMCurrentPrincipalRolesResult
+		Roles         []roleOption `json:"roles"`
+		DefaultRoleID string       `json:"default_role_id"`
+	}{result, roles, result.GetDefaultRoleId()})
 }
 
-func runIAMServiceCurrentPrincipalCapabilities(ctx *Context, args []string) error {
-	fs := flag.NewFlagSet("iam current-principal-capabilities", flag.ExitOnError)
+func runIAMServiceCurrentPrincipalCapabilities(ctx *Context, command string, args []string) error {
+	fs := flag.NewFlagSet("iam "+command, flag.ExitOnError)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
 	var capabilityIDs []string
 	fs.Func("capability-id", "Capability ID to query (repeatable; omit for all; unsupported IDs are reported)", func(value string) error {
@@ -1049,7 +1071,7 @@ func runIAMServiceCurrentPrincipalCapabilities(ctx *Context, args []string) erro
 		return nil
 	})
 	fs.Usage = func() {
-		fmt.Fprintf(os.Stderr, "Usage: moi-cli iam current-principal-capabilities [options]\n\nProduct SDK: IAMService.CurrentPrincipalCapabilities\n\nOptions:\n")
+		fmt.Fprintf(os.Stderr, "Usage: moi-cli iam %s [options]\n\nOptions:\n", command)
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -1059,11 +1081,27 @@ func runIAMServiceCurrentPrincipalCapabilities(ctx *Context, args []string) erro
 	if err != nil {
 		return err
 	}
-	result, err := ctx.Client.IAM(wid).CurrentPrincipalCapabilities(context.Background(), capabilityIDs...)
-	if err != nil {
+	switch command {
+	case "current-principal-capabilities":
+		result, err := ctx.Client.IAM(wid).CurrentPrincipalCapabilities(context.Background(), capabilityIDs...)
+		if err != nil {
+			return err
+		}
+		return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
+	case "current-principal-capability-decisions":
+		result, err := ctx.Client.IAM(wid).CurrentPrincipalCapabilityDecisions(context.Background(), capabilityIDs...)
+		if err != nil {
+			return err
+		}
+		payload, err := (protojson.MarshalOptions{UseProtoNames: true, EmitDefaultValues: true, Indent: "  "}).Marshal(result)
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintln(os.Stdout, string(payload))
 		return err
+	default:
+		return fmt.Errorf("unknown iam subcommand: %s", command)
 	}
-	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
 }
 
 func runIAMServiceRoleMembers(ctx *Context, args []string) error {

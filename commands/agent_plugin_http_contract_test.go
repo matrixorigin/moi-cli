@@ -113,8 +113,9 @@ func invokeAgentPluginSDK(t *testing.T, client *sdk.Client, scenario agentPlugin
 		}
 	}
 	var versions struct {
-		ExpectedVersion    int64 `json:"expected_version"`
-		ExpectedGeneration int64 `json:"expected_generation"`
+		ExpectedVersion    int64  `json:"expected_version"`
+		ExpectedGeneration int64  `json:"expected_generation"`
+		SetupOperationID   string `json:"setup_operation_id"`
 	}
 	if len(scenario.Input) != 0 {
 		decodeAgentChannelCallbackInput(t, scenario.Input, &versions)
@@ -126,6 +127,12 @@ func invokeAgentPluginSDK(t *testing.T, client *sdk.Client, scenario agentPlugin
 		args = append(args, "--expected-generation", strconv.FormatInt(versions.ExpectedGeneration, 10))
 	case "install-plugin", "update-plugin-installation", "create-plugin-connection", "update-plugin-connection", "store-plugin-secret":
 		args = append(args, "--json", string(scenario.Input))
+	}
+
+	requestCtx := t.Context()
+	if versions.SetupOperationID != "" && (scenario.Operation == "begin-plugin-oauth" || scenario.Operation == "disconnect-plugin-connection") {
+		args = append(args, "--setup-operation-id", versions.SetupOperationID)
+		requestCtx = sdk.WithPluginSetupOperation(requestCtx, versions.SetupOperationID)
 	}
 
 	var result proto.Message
@@ -174,11 +181,11 @@ func invokeAgentPluginSDK(t *testing.T, client *sdk.Client, scenario agentPlugin
 		decodeAgentChannelCallbackInput(t, scenario.Input, &request)
 		result, err = service.StorePluginSecret(t.Context(), scenario.ConnectionID, &request)
 	case "begin-plugin-oauth":
-		result, err = service.BeginPluginOAuth(t.Context(), scenario.ConnectionID, int(versions.ExpectedVersion))
+		result, err = service.BeginPluginOAuth(requestCtx, scenario.ConnectionID, int(versions.ExpectedVersion))
 	case "poll-plugin-oauth":
 		result, err = service.PollPluginOAuth(t.Context(), scenario.ConnectionID, scenario.AttemptID, int(versions.ExpectedVersion))
 	case "disconnect-plugin-connection":
-		result, err = service.DisconnectPluginConnection(t.Context(), scenario.ConnectionID, versions.ExpectedGeneration)
+		result, err = service.DisconnectPluginConnection(requestCtx, scenario.ConnectionID, versions.ExpectedGeneration)
 	default:
 		t.Fatalf("unknown operation %s", scenario.Operation)
 	}

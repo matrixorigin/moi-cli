@@ -4,7 +4,7 @@
 
 ## 1. Prepare your local tools
 
-Install Codex. Download a source ZIP from the public `matrixorigin/moi-cli` repository, or clone it with Git. Obtain a compatible MOI CLI from your MOI environment administrator. Codex uses `$HOME/.local/bin/moi-cli-dev` by default. Set `MOI_DEV_CLI_BIN` for the Codex terminal if your binary lives elsewhere.
+Install Codex and Git, and make sure your Git account can read the repository. Obtain a compatible MOI CLI from your MOI environment administrator. Codex uses `$HOME/.local/bin/moi-cli-dev` by default. Set `MOI_DEV_CLI_BIN` for the Codex terminal if your binary lives elsewhere.
 
 ```sh
 "${MOI_DEV_CLI_BIN:-$HOME/.local/bin/moi-cli-dev}" --version
@@ -14,9 +14,14 @@ Find your MOI Product API endpoint, including its deployment path prefix. For As
 
 ## 2. Install the Skill
 
-On GitHub, select **Code → Download ZIP** for this revision and extract the archive. Copy the entire `skill/codex/moi-cli/` directory into `~/.codex/skills/`. The entry file should be at `~/.codex/skills/moi-cli/SKILL.md`.
+Send this message to Codex.
 
-Open a new Codex conversation and invoke `$moi-cli`. If the destination already exists, check the installed version and back it up outside the skills directory before updating.
+```text
+Use $skill-installer with --method git to install this Skill:
+https://github.com/matrixorigin/matrixflow/tree/5.4.0-dev/sdk/cli/skill/codex/moi-cli
+```
+
+Open a new conversation after installation. The installer normally puts the Skill in `~/.codex/skills/moi-cli`. If the installer reports that the destination exists, check the installed version and back it up outside the skills directory before updating.
 
 ## 3. Connect and verify
 

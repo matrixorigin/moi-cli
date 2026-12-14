@@ -16,14 +16,20 @@ import (
 // message/send admission contract: a working task that completes through
 // resubscribe plus tasks/get.
 type a2aCLIMock struct {
-	mu      sync.Mutex
-	methods []string
+	mu         sync.Mutex
+	methods    []string
+	messageIDs []string
 }
 
 func (m *a2aCLIMock) handler(t *testing.T) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Method string `json:"method"`
+			Params struct {
+				Message struct {
+					ID string `json:"messageId"`
+				} `json:"message"`
+			} `json:"params"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			t.Errorf("decode request: %v", err)
@@ -32,6 +38,9 @@ func (m *a2aCLIMock) handler(t *testing.T) http.Handler {
 		}
 		m.mu.Lock()
 		m.methods = append(m.methods, body.Method)
+		if body.Method == "message/send" {
+			m.messageIDs = append(m.messageIDs, body.Params.Message.ID)
+		}
 		m.mu.Unlock()
 		task := func(state string, cursor int64) map[string]any {
 			return map[string]any{
@@ -70,6 +79,34 @@ func (m *a2aCLIMock) handler(t *testing.T) http.Handler {
 			w.WriteHeader(http.StatusInternalServerError)
 		}
 	})
+}
+
+func TestAgentSendAliasUsesMessageIdentity(t *testing.T) {
+	mock := &a2aCLIMock{}
+	server := httptest.NewServer(mock.handler(t))
+	t.Cleanup(server.Close)
+	client, err := sdk.New(server.URL+"/newmoi", sdk.WithAPIKey("user-key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = client.Close() })
+	ctx := NewContext(client, "ws-1", false, true, true)
+	for _, messageID := range []string{"", "", "caller-owned-message"} {
+		args := []string{"send", "--agent-id", "agent-1", "--text", "Inspect the sample"}
+		if messageID != "" {
+			args = append(args, "--message-id", messageID)
+		}
+		if err := ExecuteAgentCommand(ctx, args); err != nil {
+			t.Fatalf("agent send with message id %q: %v", messageID, err)
+		}
+	}
+	mock.mu.Lock()
+	defer mock.mu.Unlock()
+	var got [3]string
+	copy(got[:], mock.messageIDs)
+	if got[0] == "" || got[1] == "" || got[0] == got[1] || got[2] != "caller-owned-message" {
+		t.Fatalf("unexpected message identities: %q", mock.messageIDs)
+	}
 }
 
 func (m *a2aCLIMock) callSequence() string {

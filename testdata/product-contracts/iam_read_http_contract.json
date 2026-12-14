@@ -219,7 +219,37 @@
     "response": {
       "code": "OK",
       "msg": "success",
-      "data": {}
+      "data": {
+        "roles": [
+          {
+            "role_id": "10",
+            "role_name": "analyst",
+            "lifecycle_state": "active",
+            "lifecycle_version": 2,
+            "system_role": false,
+            "selectable": true,
+            "disabled_reason": ""
+          },
+          {
+            "role_id": "11",
+            "role_name": "archived",
+            "lifecycle_state": "disabled",
+            "lifecycle_version": 3,
+            "system_role": false,
+            "selectable": false,
+            "disabled_reason": "ROLE_NOT_ACTIVE"
+          }
+        ],
+        "default_role_id": "",
+        "default_role_version": 4,
+        "explicit_role_id": "10",
+        "effective_role_id": "10",
+        "role_context_status": "ready",
+        "schema_version": "schema-1",
+        "capability_version": "capabilities-1",
+        "request_id": "request-1",
+        "trace_id": "trace-1"
+      }
     },
     "status": 200
   },

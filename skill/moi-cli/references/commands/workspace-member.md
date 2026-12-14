@@ -10,6 +10,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 ## workspace-member audit-log-overview
 
+- `--scope`: Member scope: self (default) or workspace
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## workspace-member audit-logs
@@ -19,6 +20,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--page`: Page number
 - `--page-size`: Page size
 - `--result`: Audit result
+- `--scope`: Member scope: self (default) or workspace
 - `--start-time`: Start time (RFC3339)
 - `--status-code`: HTTP status code
 - `--workspace-id`: Workspace ID (default: from config)
@@ -65,6 +67,11 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--filter`: Member filter name=value1,value2 (repeatable)
 - `--page`: Page number
 - `--page-size`: Page size
+- `--workspace-id`: Workspace ID (default: from config)
+
+## workspace-member resolve-invitation-sso-account
+
+- `--sso-account`: Exact enterprise SSO account
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## workspace-member update

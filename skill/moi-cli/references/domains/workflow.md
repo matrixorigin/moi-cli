@@ -59,7 +59,8 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" workflow list-runs --wo
 Agent 会话编写、部署和实测原生 MOWL 使用普通 `workflow deploy --workflow-file`，不经过
 Workflow 页面的候选接受流程。图、运行字段、默认值和测试输入的写法见
 [创建与运行 Recipe](../recipes/create-and-run-workflow.md)。YAML DSL 仍是另一种定义格式，
-`--dsl-yaml` 接收内容而非文件路径，且与 `--workflow-file` 互斥；不要把两种格式混用。
+`--dsl-yaml` 接受内联内容、`@<path>` 文件、`@-` 标准输入或自动识别的裸值（详见
+[文件输入合同](../contracts/cli-file-inputs.md)），且与 `--workflow-file` 互斥；不要把两种格式混用。
 解析档位、附件、音视频、清洗和 XML 的结果断言见
 [解析节点核验 Recipe](../recipes/verify-parser-workitems.md)。
 

@@ -49,8 +49,13 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 ## iam current-principal-capabilities
 
-- `--capability-id`: Capability ID to query (repeatable; omit for all; unsupported IDs are reported)
 - `--workspace-id`: Workspace ID (default: from config)
+- `--capability-id`: Capability ID to query (repeatable; omit for all; unsupported IDs are reported)
+
+## iam current-principal-capability-decisions
+
+- `--workspace-id`: Workspace ID (default: from config)
+- `--capability-id`: Capability ID to query (repeatable; omit for all; unsupported IDs are reported)
 
 ## iam current-principal-roles
 
