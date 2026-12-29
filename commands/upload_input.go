@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"flag"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -11,9 +12,24 @@ import (
 
 const defaultMaxUploadBytes int64 = 64 << 20
 
+// CodeJSONInputRequired identifies a command that requires a JSON body.
+const CodeJSONInputRequired = "CLI_JSON_INPUT_REQUIRED"
+
+type jsonInputKind uint8
+
+const (
+	jsonBody jsonInputKind = iota
+	jsonFile
+	jsonOrProjectDir
+)
+
 // LocalInputError describes a client-side failure, never a server business error.
 // Stable codes and safe display messages must not expose raw OS/provider causes.
-type LocalInputError struct{ Code string }
+type LocalInputError struct {
+	Code     string
+	command  string
+	jsonKind jsonInputKind
+}
 
 var localInputMessages = map[string]string{
 	"CLI_SCHEMA_METADATA_INVALID":       "the bundled input description is invalid",
@@ -27,7 +43,24 @@ var localInputMessages = map[string]string{
 	"CLI_FILE_PATH_REPEATED":            "this command accepts exactly one file-path",
 }
 
-func (e *LocalInputError) Error() string { return e.Code + ": " + localInputMessages[e.Code] }
+func (e *LocalInputError) Error() string { return e.Code + ": " + e.Message() }
+
+// Message returns the CLI display message for this local failure.
+func (e *LocalInputError) Message() string {
+	if e.Code == CodeJSONInputRequired {
+		flags := "--json or --json-file"
+		schemaArgs := ""
+		switch e.jsonKind {
+		case jsonFile:
+			flags = "--json-file"
+			schemaArgs = " --argument json-file"
+		case jsonOrProjectDir:
+			flags += " or --project-dir"
+		}
+		return fmt.Sprintf("%s requires %s (see: moi-cli schema %s%s)", e.command, flags, e.command, schemaArgs)
+	}
+	return localInputMessages[e.Code]
+}
 
 type uploadFlags struct {
 	paths    []string

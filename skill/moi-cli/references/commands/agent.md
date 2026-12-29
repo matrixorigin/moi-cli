@@ -115,13 +115,8 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--agent-id`: Existing Agent ID for revision
 - `--draft-id`: Draft ID from a previous Product authoring context
 - `--output-file`: Write trusted editing context to this JSON file
+- `--session-file`: Current conversation workspace context.json
 - `--version`: Published Agent version for revision
-
-## agent builder propose
-
-- `--context-file`: Previously saved Product authoring context
-- `--json-file`: JSON object containing config or changes
-- `--output-file`: Optionally save the complete server result to a JSON file
 
 ## agent builder workspace-mcp
 
@@ -550,7 +545,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 ## agent list-channel-instances
 
-- `--provider`: Channel provider ID (required; see agent list-connector-catalog)
+- `--provider`: Channel provider ID (required). Example: moi-cli -o agent list-channel-instances --provider github
 - `--query-param`: Product query parameter name=value (repeatable; pagination/filter names follow the product API)
 - `--workspace-id`: Workspace ID (default: from config)
 
@@ -625,6 +620,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 ## agent list-resource-meta
 
 - `--output-file`: Write all selectable resource metadata to this JSON file
+- `--session-file`: Current conversation workspace context.json
 
 ## agent list-team-members
 
@@ -1055,6 +1051,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--json`: JSON for complex arguments
 - `--json-file`: JSON file for complex arguments
 - `--max-upload-bytes`: Total byte limit for file-path input
+- `--query-param`: Product query parameter name=value (repeatable; use conversation_id for Webapp uploads)
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## agent verify

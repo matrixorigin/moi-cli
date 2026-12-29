@@ -12,6 +12,8 @@ import (
 	"slices"
 	"syscall"
 	"time"
+
+	"github.com/matrixorigin/matrixflow/sdk/cli/internal/terminal"
 )
 
 const usage = `Usage: astra update [check | --rollback]
@@ -120,7 +122,7 @@ func Startup(exe string, args []string) {
 	if MachineCall(args) {
 		return
 	}
-	if !terminal(os.Stderr.Fd()) || !terminal(os.Stdin.Fd()) || os.Getenv("TERM") == "dumb" {
+	if !terminal.IsTerminal(os.Stderr.Fd()) || !terminal.IsTerminal(os.Stdin.Fd()) || os.Getenv("TERM") == "dumb" {
 		return
 	}
 	m, err := Discover(exe)

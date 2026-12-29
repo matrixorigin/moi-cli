@@ -13,7 +13,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--name`: name
 - `--remark`: Publication remark (omitted: no remark; explicit empty sends an empty remark)
 - `--source-database-id`: source database ID
-- `--table-ids`: MatrixOne table rel_ids (comma-separated; required for selected)
+- `--table-names`: MatrixOne table names (comma-separated; required for selected)
 - `--table-scope-mode`: table scope mode: all or selected
 - `--target-workspace-ids`: target workspace IDs (comma-separated)
 - `--workspace-id`: Workspace ID (default: from config)
@@ -69,7 +69,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 - `--publish-id`: publishID
 - `--remark`: Replacement remark (empty clears it)
-- `--table-ids`: Replacement MatrixOne table rel_ids (comma-separated; use with selected scope)
+- `--table-names`: Replacement MatrixOne table names (comma-separated; use with selected scope)
 - `--table-scope-mode`: Replacement scope: all or selected (provide when changing tables)
 - `--target-workspace-ids`: Replacement target workspace IDs (comma-separated)
 - `--workspace-id`: Workspace ID (default: from config)

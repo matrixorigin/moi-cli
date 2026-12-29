@@ -9,12 +9,12 @@
 
 ## 表身份与两侧核验
 
-`source-tables --source-database-id ID` 返回发布所用的 MatrixOne rel ID；`create-publish --table-ids` 使用这些值，
-不是 Catalog table_id。selected 只含用户批准的表；all 会包含后续新增表，不能为省事改 all。
+`source-tables --source-database-id ID` 返回来源库的精确表名，`create-publish --table-names` 使用这些名称。
+selected 只含用户批准的表；all 会包含后续新增表，不能为省事改 all。
 source_database_id 还必须绑定源 workspace，不脱离租户单独使用。
 
 ```sh
-"$moi_cli" -o -no-interactive -endpoint "$endpoint" -auth "$cli_auth" -workspace-id "$source_workspace_id" data-share create-publish --name "$publish_name" --source-database-id "$database_id" --table-scope-mode selected --table-ids "$rel_ids" --target-workspace-ids "$target_workspace_id"
+"$moi_cli" -o -no-interactive -endpoint "$endpoint" -auth "$cli_auth" -workspace-id "$source_workspace_id" data-share create-publish --name "$publish_name" --source-database-id "$database_id" --table-scope-mode selected --table-names "$table_names" --target-workspace-ids "$target_workspace_id"
 "$moi_cli" -o -no-interactive -endpoint "$endpoint" -auth "$cli_auth" -workspace-id "$target_workspace_id" data-share subscriptions
 "$moi_cli" -o -no-interactive -endpoint "$endpoint" -auth "$cli_auth" -workspace-id "$target_workspace_id" data-share subscribe --subscription-id "$subscription_id" --sub-name "$subscription_name"
 ```
@@ -33,7 +33,7 @@ subscribe 返回 target_database_id，目标 Catalog tree 应有 is_sub=true、�
 不要自动撤旧发布或复制数据来避开限制。
 
 用户已明确授权“只复制指定合成数据、创建隔离源库表、向指定接收方测试”时，可以新建隔离库表。
-复制后先逐行比对获准数据，再用新库的 `source-tables` 取得新 rel_id；新发布使用 `selected`，
+复制后先逐行比对获准数据，再用新库的 `source-tables` 确认新表名称；新发布使用 `selected`，
 仅包含这张新表。原表和原分享保持原状。没有这项授权时报告前置冲突，不能把普通发布授权
 解释成允许复制和分享新对象。
 
@@ -46,7 +46,7 @@ workspace 执行，全局选项放在 domain 前。
 "$moi_cli" -o -no-interactive -endpoint "$endpoint" -auth "$cli_auth" -workspace-id "$target_workspace_id" data-share unsubscribe --subscription-id "$subscription_id"
 "$moi_cli" -o -no-interactive -endpoint "$endpoint" -auth "$cli_auth" -workspace-id "$target_workspace_id" data-share subscriptions
 "$moi_cli" -o -no-interactive -endpoint "$endpoint" -auth "$cli_auth" -workspace-id "$target_workspace_id" catalog tree
-"$moi_cli" -o -no-interactive -endpoint "$endpoint" -auth "$cli_auth" -workspace-id "$target_workspace_id" catalog table-info --table-id "$target_table_id"
+"$moi_cli" -o -no-interactive -endpoint "$endpoint" -auth "$cli_auth" -workspace-id "$target_workspace_id" catalog table-info --db-name "$subscription_name" --table-name "$target_table_name"
 "$moi_cli" -o -no-interactive -endpoint "$endpoint" -auth "$cli_auth" -workspace-id "$target_workspace_id" sql run --db "$subscription_name" --query 'SELECT COUNT(*) FROM approved_table' --limit 10
 "$moi_cli" -o -no-interactive -endpoint "$endpoint" -auth "$cli_auth" -workspace-id "$source_workspace_id" data-share delete-publish --publish-id "$publish_id"
 "$moi_cli" -o -no-interactive -endpoint "$endpoint" -auth "$cli_auth" -workspace-id "$source_workspace_id" data-share publishes
@@ -92,5 +92,5 @@ SQL 示例中的 `approved_table` 替换为已批准、且此前查询成功的�
 
 当前 dev 已能正式执行 `update-publish`。2026-11-15 隔离发布只含 `approved_orders` 时，approved 可读、
 未选表不存在；加入 `later_table` 后它变为可读，移除后再次不存在，approved 始终可读。每次都用接收方
-真实 SQL 和 selected rel_id 集合核对，不能只信更新回执。该路径补齐了 dev 的范围更新能力，但未选或移除表
+真实 SQL 和 selected 表名集合核对，不能只信更新回执。该路径补齐了 dev 的范围更新能力，但未选或移除表
 仍返回500/table does not exist，不能据此宣称规范403/404权限语义已改善。

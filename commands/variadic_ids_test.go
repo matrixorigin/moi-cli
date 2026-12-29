@@ -13,8 +13,7 @@ import (
 	sdk "github.com/matrixorigin/moi-go-sdk/v5"
 )
 
-// Each case drives a CLI command whose Product SDK method takes a variadic ID
-// list and asserts that the IDs reach the request body (matrixflow#18266).
+// Verify that CLI list flags reach the request body (matrixflow#18266).
 func TestVariadicIDFlagsReachRequestBody(t *testing.T) {
 	t.Parallel()
 
@@ -31,7 +30,10 @@ func TestVariadicIDFlagsReachRequestBody(t *testing.T) {
 		{"trigger-file-workflow", runCatalogServiceTriggerFileWorkflow, []string{"--volume-id", "2", "--file-ids", "f1,f2"}, "/newmoi/catalog/file/trigger_workflow", "file_ids", []any{"f1", "f2"}},
 		{"batch-get-data-assets", runCatalogServiceBatchGetDataAssets, []string{"--raw-file-ids", "r1,r2"}, "/newmoi/catalog/data-assets/batch-get", "raw_file_ids", []any{"r1", "r2"}},
 		{"batch-resolve-file-artifacts", runCatalogServiceBatchResolveFileArtifacts, []string{"--file-ids", "f1"}, "/newmoi/catalog/file-artifacts:batchResolve", "file_ids", []any{"f1"}},
-		{"multi-table-info", runCatalogServiceMultiTableInfo, []string{"--table-ids", "7,9"}, "/newmoi/catalog/table/multi_info", "ids", []any{float64(7), float64(9)}},
+		{"multi-table-info", runCatalogServiceMultiTableInfo,
+			[]string{"--tables", `[{"db_name":"sales","table_name":"91"},{"db_name":"archive","table_name":"91"}]`},
+			"/newmoi/catalog/table/multi_info", "tables",
+			[]any{map[string]any{"db_name": "sales", "table_name": "91"}, map[string]any{"db_name": "archive", "table_name": "91"}}},
 		{"retry-task-files", runConnectorServiceRetryTaskFiles, []string{"--task-id", "t1", "--ids", "a,b"}, "/newmoi/task/retry", "ids", []any{"a", "b"}},
 		{"retry-export-task", runConnectorServiceRetryExportTask, []string{"--task-id", "t1", "--file-ids", "f1"}, "/newmoi/export/task/t1/rerun", "files", []any{"f1"}},
 	}
@@ -89,19 +91,15 @@ func TestCreateFileWithoutFileIDsReturnsSDKError(t *testing.T) {
 	}
 }
 
-func TestMultiTableInfoRejectsNonIntegerTableID(t *testing.T) {
+func TestMultiTableInfoRejectsOldTableSelectors(t *testing.T) {
 	t.Parallel()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		t.Errorf("unexpected request %s", r.URL.Path)
-	}))
-	t.Cleanup(server.Close)
-	client, err := sdk.New(server.URL+"/newmoi", sdk.WithAPIKey("user-key"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx := NewContext(client, "ws-1", false, true, true)
-	err = runCatalogServiceMultiTableInfo(ctx, []string{"--table-ids", "7,x"})
-	if err == nil || !strings.Contains(err.Error(), "table-ids") {
-		t.Fatalf("err = %v, want table-ids parse error", err)
+	for _, args := range [][]string{
+		{"--table-ids", "7,9"},
+		{"--tables", `[{"db_name":"sales","table_name":"91","table_id":null}]`},
+	} {
+		err := runCatalogServiceMultiTableInfo(nil, args)
+		if err == nil || (!strings.Contains(err.Error(), "--tables") && !strings.Contains(err.Error(), "table_id")) {
+			t.Fatalf("args %v: expected table selection validation error, got %v", args, err)
+		}
 	}
 }

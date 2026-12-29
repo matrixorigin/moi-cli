@@ -111,7 +111,7 @@ func runAgentServiceApproveFeedbackReward(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}

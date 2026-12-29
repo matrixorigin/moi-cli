@@ -69,7 +69,7 @@ NULL，不能用显示层的 `NULL` 文本、CSV 空单元格或字符串长度�
 ## 5. 表与查询结果下载
 
 ```sh
-"$moi_cli" -o -no-interactive -endpoint "$endpoint" -auth "$cli_auth" -workspace-id "$workspace_id" catalog download-table --table-id "$table_id" --output "$table_csv"
+"$moi_cli" -o -no-interactive -endpoint "$endpoint" -auth "$cli_auth" -workspace-id "$workspace_id" catalog download-table --db-name "$db_name" --table-name "$table_name" --output "$table_csv"
 "$moi_cli" -o -no-interactive -endpoint "$endpoint" -auth "$cli_auth" -workspace-id "$workspace_id" sql download-query-result --statement-id "$statement_id" --output "$query_csv"
 ```
 

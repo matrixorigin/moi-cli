@@ -65,6 +65,18 @@ func TestIAMPermissionResourceCommandsUseTypedRoutes(t *testing.T) {
 		t.Fatalf("batch output = %q, want JSON items", output)
 	}
 
+	captureStdout(t, func() {
+		if err := ExecuteIAMCommand(ctx, []string{
+			"list-permission-resources", "--workspace-id", "ws/1", "--resource-type", "connector",
+			"--action-id", "role.update", "--purpose", "application_policy", "--resource-id", "a/b", "--resource-id", "c&d",
+		}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if !strings.Contains(requests[2].query, "resource_id=a%2Fb&resource_id=c%26d") {
+		t.Fatalf("selected resources query = %q", requests[2].query)
+	}
+
 	if requests[0].method != http.MethodGet ||
 		requests[0].path != "/newmoi/workspaces/ws%2F1/iam/permissions/resources" {
 		t.Fatalf("list request = %#v", requests[0])

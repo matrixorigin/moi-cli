@@ -108,7 +108,7 @@ func runResourceTagBody(ctx *Context, operation string, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*inline, *input)
+	rawBody, err := requireJSONBytes("resource-tag "+operation, *inline, *input)
 	if err != nil {
 		return err
 	}

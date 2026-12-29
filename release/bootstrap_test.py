@@ -50,7 +50,7 @@ class BootstrapTests(unittest.TestCase):
             "#!/bin/sh\nexec " + shlex.quote(sys.executable) + " -c " + shlex.quote(
                 "import os, sys\n"
                 "args = sys.argv[1:]\n"
-                "assert args[-1] == 'https://downloads.example.test/cli.tar.gz'\n"
+                "assert args[-1] == os.environ['TEST_BOOTSTRAP_URL']\n"
                 "index = args.index('--proto') + 1\n"
                 "assert args[index] == '=https'\n"
                 "args[index] = '=http'\n"
@@ -73,11 +73,13 @@ class BootstrapTests(unittest.TestCase):
         self.thread.join(timeout=5)
 
     def script(self, corrupt=None, platforms=("darwin-arm64", "darwin-amd64", "linux-arm64", "linux-amd64")):
+        self.env["TEST_BOOTSTRAP_URL"] = self.origin + "/cli.tar.gz"
         fake = b'''#!/bin/sh
 set -eu
 if [ "$1" = --moi-update-protocol ]; then echo moi-client-update-v1; exit; fi
 [ "$1" = update ] && [ "$2" = install ] && [ "$3" = --dir ]
 prefix=$4
+if [ -n "${TEST_UPDATE_ERROR:-}" ]; then echo "$TEST_UPDATE_ERROR" >&2; exit 17; fi
 mkdir -p "$prefix/current"
 for binary in astra astra-edge moi-cli; do
   printf '#!/bin/sh\nprintf "%%s\\n" "$ASTRA_API_URL" "$PWD" "$@"\n' > "$prefix/current/$binary"
@@ -123,6 +125,57 @@ done
                 self.assertFalse((prefix / "client-auth").exists())
                 self.assertFalse((self.home / ".moi").exists())
 
+    def test_reinstall_explains_pointer_mismatch_without_changing_login(self):
+        script = self.script()
+        prefix = self.home / "customer's client"
+        prefix.mkdir()
+        (prefix / "installation.json").write_text("{}")
+        auth = self.home / ".moi"
+        auth.mkdir()
+        (auth / "sentinel").write_text("keep")
+        args = ["sh", str(script), "--dir", str(prefix), "--no-modify-path"]
+        code = "CLI_UPDATE_POINTER_STATE_MISMATCH"
+        for diagnostic in (code, code + ": previous updater guidance\nadditional diagnostic"):
+            result = subprocess.run(args, env=dict(self.env, TEST_UPDATE_ERROR=diagnostic),
+                                    capture_output=True, text=True, timeout=15)
+            self.assertEqual(17, result.returncode)
+            self.assertNotIn(code, result.stderr)
+            if "\n" in diagnostic:
+                self.assertIn("additional diagnostic", result.stderr)
+            self.assertIn("--dir", result.stderr)
+            self.assertNotIn("get.matrixorigin.cn", result.stderr)
+            self.assertTrue((prefix / "installation.json").is_file())
+        backup = next(line.strip() for line in result.stderr.splitlines() if line.strip().startswith("backup="))
+        subprocess.run(["sh", "-c", backup], env=self.env, capture_output=True, check=True)
+        self.assertFalse(prefix.exists())
+        self.assertEqual("{}", next(self.home.glob("*.backup.*/client/installation.json")).read_text())
+        repaired = subprocess.run(args, env=self.env, capture_output=True, text=True, timeout=15)
+        self.assertEqual(0, repaired.returncode, repaired.stderr)
+        self.assertTrue((prefix / "bin/astra").is_file())
+        self.assertEqual("keep", (auth / "sentinel").read_text())
+
+    def test_default_public_install_shows_website_but_custom_options_are_preserved(self):
+        self.origin = "https://astra-suite.oss-cn-hangzhou.aliyuncs.com"
+        script = self.script()
+        prefix = self.home / ".local/share/moi/client"
+        prefix.mkdir(parents=True)
+        (prefix / "installation.json").write_text("{}")
+        for options in ([], ["--no-modify-path"]):
+            result = subprocess.run(["sh", str(script), *options], capture_output=True, text=True,
+                                    env=dict(self.env, TEST_UPDATE_ERROR="CLI_UPDATE_POINTER_STATE_MISMATCH"), timeout=15)
+            self.assertEqual(17, result.returncode)
+            self.assertEqual(not options, "curl -fsSL https://get.matrixorigin.cn/astra | sh" in result.stderr)
+
+    def test_reinstall_preserves_other_updater_failures(self):
+        prefix = self.home / ".local/share/moi/client"
+        prefix.mkdir(parents=True)
+        (prefix / "installation.json").write_text("{}")
+        result = subprocess.run(["sh", str(self.script())], capture_output=True, text=True,
+                                env=dict(self.env, TEST_UPDATE_ERROR="unrelated diagnostic"), timeout=15)
+        self.assertEqual(17, result.returncode)
+        self.assertIn("unrelated diagnostic", result.stderr)
+        self.assertNotIn("backup=", result.stderr)
+
     def test_download_failure_does_not_touch_installation_or_profile(self):
         for corrupt in ({"sha256": "0" * 64}, {"size": 1}):
             script = self.script(corrupt)
@@ -130,6 +183,15 @@ done
             self.assertNotEqual(0, result.returncode)
             self.assertFalse((self.home / ".local").exists())
             self.assertFalse((self.home / ".profile").exists())
+
+    def test_missing_published_installer_is_identified_as_a_release_failure(self):
+        script = self.script()
+        (self.public / "cli.tar.gz").unlink()
+        result = subprocess.run(["sh", str(script)], env=self.env, capture_output=True, text=True, timeout=15)
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("HTTP 404", result.stderr)
+        self.assertIn("installation URL", result.stderr)
+        self.assertFalse((self.home / ".local").exists())
 
     def test_mac_arm_only_installer_rejects_other_platforms_without_installing(self):
         script = self.script(platforms=("darwin-arm64",))
@@ -165,7 +227,7 @@ done
         result = subprocess.run(["sh", str(self.script())], env=self.env,
                                 text=True, capture_output=True, timeout=15)
         self.assertNotEqual(0, result.returncode)
-        self.assertIn("CLI_INSTALL_LAUNCHER_CONFLICT", result.stderr)
+        self.assertNotIn("CLI_INSTALL_LAUNCHER_CONFLICT", result.stderr)
         self.assertIn(str(launcher), result.stderr)
         self.assertIn("switching environments", result.stderr)
         self.assertEqual("user-owned launcher\n", launcher.read_text())

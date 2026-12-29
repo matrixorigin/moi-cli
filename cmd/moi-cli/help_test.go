@@ -104,6 +104,8 @@ func TestSubcommandHelpIsOfflineAndUsesRealFlags(t *testing.T) {
 		{[]string{"connector", "upload", "--file-path", "/nonexistent/input.csv", "--help"}, "-file-path"},
 		{[]string{"sql", "describe", "--help"}, "-query-id"},
 		{[]string{"sql", "result", "--help"}, "-statement-id"},
+		{[]string{"runner", "get", "--help"}, "agent executor-health"},
+		{[]string{"runner", "list", "--help"}, "edge_agent_id"},
 		{[]string{"workspace", "--help"}, "Subcommands:"},
 	} {
 		out, err := run(tc.args...)

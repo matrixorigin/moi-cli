@@ -10,16 +10,11 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--model-id`: modelID
 - `--workspace-id`: Workspace ID (default: from config)
 
-## semantic-model backfill-legacy-sources
-
-- `--model-id`: modelID
-- `--workspace-id`: Workspace ID (default: from config)
-
 ## semantic-model check-source-existence
 
-- `--file-i-ds`: fileIDs (comma-separated)
+- `--file-ids`: fileIDs (comma-separated)
 - `--model-id`: modelID
-- `--table-i-ds`: tableIDs (comma-separated)
+- `--tables`: JSON array of {db_name, table_name} objects
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## semantic-model create
@@ -143,6 +138,8 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 - `--model-id`: modelID
 - `--workspace-id`: Workspace ID (default: from config)
+- `--search`: Search source names or table names
+
 
 ## semantic-model list-sources-page
 
@@ -150,6 +147,8 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--page`: page
 - `--page-size`: pageSize
 - `--workspace-id`: Workspace ID (default: from config)
+- `--search`: Search source names or table names
+
 
 ## semantic-model list-tags
 

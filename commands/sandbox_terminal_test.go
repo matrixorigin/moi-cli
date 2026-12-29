@@ -58,7 +58,7 @@ func TestSandboxConnectTerminalCommand(t *testing.T) {
 		if request.URL.Path != "/newmoi/agent-sandboxes/sandbox-1/terminal/ws" {
 			t.Fatalf("path=%s", request.URL.Path)
 		}
-		want := url.Values{"token": {"signed token"}, "cols": {"100"}, "rows": {"30"}}
+		want := url.Values{"workspace_id": {"workspace-1"}, "token": {"signed token"}, "cols": {"100"}, "rows": {"30"}}
 		if !reflect.DeepEqual(request.URL.Query(), want) {
 			t.Fatalf("query=%v", request.URL.Query())
 		}

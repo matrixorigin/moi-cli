@@ -33,6 +33,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 ## system service-account-workspaces
 
 - `--actor-assertion-file`: UC actor assertion file
+- `--cursor`: Next cursor from the previous workspace page
 - `--provisioner-token-file`: UC provisioner bearer token file
 
 ## system terminate-data-share-saga

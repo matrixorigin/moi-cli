@@ -261,6 +261,19 @@ print("200", end="")
         output = json.loads(subprocess.check_output([str(old_command), "--version"], env=env, text=True))
         self.assertEqual(output["env"]["MOI_AUTH_DIR"], str(old / "auth"))
 
+    def test_reinstalling_older_snapshot_points_to_that_snapshot(self):
+        installed, _ = self.install()
+        self.assertEqual(0, installed.returncode, installed.stderr)
+        new_id = snapshot.snapshot_id("a" * 40, "1234", "2")
+        newer, _ = self.install(identity=new_id)
+        self.assertEqual(0, newer.returncode, newer.stderr)
+        repeated, _ = self.install()
+        self.assertNotEqual(0, repeated.returncode)
+        original = self.root / "qa-client/snapshots" / self.env["SNAPSHOT_ID"] / "launchers/astra-qa"
+        self.assertIn(str(original), repeated.stderr)
+        self.assertTrue(original.is_file())
+        self.assertEqual((self.root / "qa-client/active").resolve().name, new_id)
+
     def test_corrupt_download_does_not_activate(self):
         _, uploads, _ = self.assembled()
         corrupt = self.root / "corrupt"

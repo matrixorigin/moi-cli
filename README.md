@@ -16,7 +16,7 @@ go build -trimpath -buildvcs=false -o moi-cli ./cmd/moi-cli
 ```
 
 To build a released version from source, check out the matching release tag in the public `matrixorigin/moi-cli` repository and follow the README at that tag.
-The release workflow generates the tagged source snapshot with its pinned build dependencies. When reporting a build failure, include the tag, build command, and error.
+The release workflow embeds the CLI version in the exported source. The build above reports that version even when built from the source archive without Git. When reporting a build failure, include the tag, build command, and error.
 
 Verify the installation:
 

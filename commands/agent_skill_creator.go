@@ -57,7 +57,7 @@ func runAgentServiceConfirmSkillCandidate(ctx *Context, args []string) error {
 	if *taskID == "" {
 		return fmt.Errorf("--task-id is required")
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}

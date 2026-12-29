@@ -96,6 +96,8 @@ func ExecuteCatalogCommand(ctx *Context, args []string) error {
 		return runCatalogServiceDeleteVolume(ctx, args[1:])
 	case "volume-full-path":
 		return runCatalogServiceVolumeFullPath(ctx, args[1:])
+	case "volume-full-paths":
+		return runCatalogServiceVolumeFullPaths(ctx, args[1:])
 	case "create-table":
 		return runCatalogServiceCreateTable(ctx, args[1:])
 	case "table-info":
@@ -200,7 +202,7 @@ Subcommands:
   volume-references                CatalogService.VolumeReferences
   database-references              CatalogService.DatabaseReferences
   catalog-references               CatalogService.CatalogReferences
-  preview-workspace-file           CatalogService.PreviewWorkspaceFile
+  preview-workspace-file           WorkspaceHandle.PreviewWorkspaceFile
   get                              (alias)
   prepare                          (alias)
   health                           CatalogService.Health
@@ -226,6 +228,7 @@ Subcommands:
   update-volume                    CatalogService.UpdateVolume
   delete-volume                    CatalogService.DeleteVolume
   volume-full-path                 CatalogService.VolumeFullPath
+  volume-full-paths                CatalogService.VolumeFullPaths
   create-table                     CatalogService.CreateTable
   table-info                       CatalogService.TableInfo
   multi-table-info                 CatalogService.MultiTableInfo
@@ -850,6 +853,32 @@ func runCatalogServiceVolumeFullPath(ctx *Context, args []string) error {
 	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
 }
 
+func runCatalogServiceVolumeFullPaths(ctx *Context, args []string) error {
+	fs := flag.NewFlagSet("catalog volume-full-paths", flag.ExitOnError)
+	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
+	volumeIDs := fs.String("volume-ids", "", "Comma-separated volume IDs")
+	fs.Usage = func() {
+		fmt.Fprintf(os.Stderr, "Usage: moi-cli catalog volume-full-paths [options]\n\nProduct SDK: CatalogService.VolumeFullPaths\n\nOptions:\n")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	wid, err := resolveWorkspaceID(ctx, *workspaceID)
+	if err != nil {
+		return err
+	}
+	ids, err := parseIntCSV("volume-ids", *volumeIDs)
+	if err != nil {
+		return err
+	}
+	result, err := ctx.Client.Catalog(wid).VolumeFullPaths(context.Background(), ids)
+	if err != nil {
+		return err
+	}
+	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
+}
+
 func runCatalogServiceCreateTable(ctx *Context, args []string) error {
 	fs := flag.NewFlagSet("catalog create-table", flag.ExitOnError)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
@@ -910,22 +939,30 @@ func runCatalogServiceCreateTable(ctx *Context, args []string) error {
 }
 
 func runCatalogServiceTableInfo(ctx *Context, args []string) error {
-	fs := flag.NewFlagSet("catalog table-info", flag.ExitOnError)
+	fs := flag.NewFlagSet("catalog table-info", flag.ContinueOnError)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
-	tableID := fs.Int("table-id", 0, "tableID")
 	lookup := addCatalogTableLookupFlags(fs)
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli catalog table-info [options]\n\nProduct SDK: CatalogService.TableInfo\n\nOptions:\n")
 		fs.PrintDefaults()
 	}
-	if err := fs.Parse(args); err != nil {
+	if err := parseRemovedTableFlags(fs, args, "--db-name and --table-name", "table-id", "database-id"); err != nil {
 		return err
 	}
 	wid, err := resolveWorkspaceID(ctx, *workspaceID)
 	if err != nil {
 		return err
 	}
-	result, err := ctx.Client.Catalog(wid).TableInfo(context.Background(), *tableID, lookup.options(fs)...)
+	read := ctx.Client.Catalog(wid).TableInfo
+	database := lookup.dbName
+	if lookup.databaseName != "" {
+		if database != "" {
+			return errors.New("--db-name and --database-name are mutually exclusive")
+		}
+		database = lookup.databaseName
+		read = ctx.Client.Catalog(wid).SystemTableInfo
+	}
+	result, err := read(context.Background(), database, lookup.name, lookup.options(fs)...)
 	if err != nil {
 		return err
 	}
@@ -933,25 +970,25 @@ func runCatalogServiceTableInfo(ctx *Context, args []string) error {
 }
 
 func runCatalogServiceMultiTableInfo(ctx *Context, args []string) error {
-	fs := flag.NewFlagSet("catalog multi-table-info", flag.ExitOnError)
+	fs := flag.NewFlagSet("catalog multi-table-info", flag.ContinueOnError)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
-	tableIDs := fs.String("table-ids", "", "tableIDs (comma-separated)")
+	tablesJSON := fs.String("tables", "[]", "JSON array of db_name and table_name objects")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli catalog multi-table-info [options]\n\nProduct SDK: CatalogService.MultiTableInfo\n\nOptions:\n")
 		fs.PrintDefaults()
 	}
-	if err := fs.Parse(args); err != nil {
+	if err := parseRemovedTableFlags(fs, args, "--tables", "table-ids"); err != nil {
 		return err
 	}
-	ids, err := parseIntCSV("table-ids", *tableIDs)
-	if err != nil {
-		return err
+	var tables []sdk.CatalogTableRef
+	if err := decodeStrictJSON([]byte(*tablesJSON), &tables); err != nil {
+		return fmt.Errorf("invalid --tables: %w", err)
 	}
 	wid, err := resolveWorkspaceID(ctx, *workspaceID)
 	if err != nil {
 		return err
 	}
-	result, err := ctx.Client.Catalog(wid).MultiTableInfo(context.Background(), ids...)
+	result, err := ctx.Client.Catalog(wid).MultiTableInfo(context.Background(), tables...)
 	if err != nil {
 		return err
 	}
@@ -959,15 +996,16 @@ func runCatalogServiceMultiTableInfo(ctx *Context, args []string) error {
 }
 
 func runCatalogServiceUpdateTableDescription(ctx *Context, args []string) error {
-	fs := flag.NewFlagSet("catalog update-table-description", flag.ExitOnError)
+	fs := flag.NewFlagSet("catalog update-table-description", flag.ContinueOnError)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
-	tableID := fs.Int("table-id", 0, "Catalog table ID")
+	database := fs.String("db-name", "", "Database name")
+	table := fs.String("table-name", "", "Table name")
 	description := fs.String("description", "", "New Catalog description (use an empty string to clear)")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli catalog update-table-description [options]\n\nProduct SDK: CatalogService.UpdateTableDescription\n\nOptions:\n")
 		fs.PrintDefaults()
 	}
-	if err := fs.Parse(args); err != nil {
+	if err := parseRemovedTableFlags(fs, args, "--db-name and --table-name", "table-id"); err != nil {
 		return err
 	}
 	supplied := false
@@ -979,25 +1017,26 @@ func runCatalogServiceUpdateTableDescription(ctx *Context, args []string) error 
 	if err != nil {
 		return err
 	}
-	return ctx.Client.Catalog(wid).UpdateTableDescription(context.Background(), *tableID, *description)
+	return ctx.Client.Catalog(wid).UpdateTableDescription(context.Background(), *database, *table, *description)
 }
 
 func runCatalogServiceDeleteTable(ctx *Context, args []string) error {
-	fs := flag.NewFlagSet("catalog delete-table", flag.ExitOnError)
+	fs := flag.NewFlagSet("catalog delete-table", flag.ContinueOnError)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
-	tableID := fs.Int("table-id", 0, "tableID")
+	database := fs.String("db-name", "", "Database name")
+	table := fs.String("table-name", "", "Table name")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli catalog delete-table [options]\n\nProduct SDK: CatalogService.DeleteTable\n\nOptions:\n")
 		fs.PrintDefaults()
 	}
-	if err := fs.Parse(args); err != nil {
+	if err := parseRemovedTableFlags(fs, args, "--db-name and --table-name", "table-id"); err != nil {
 		return err
 	}
 	wid, err := resolveWorkspaceID(ctx, *workspaceID)
 	if err != nil {
 		return err
 	}
-	if err := ctx.Client.Catalog(wid).DeleteTable(context.Background(), *tableID); err != nil {
+	if err := ctx.Client.Catalog(wid).DeleteTable(context.Background(), *database, *table); err != nil {
 		return err
 	}
 	fmt.Printf("catalog delete-table: ok\n")
@@ -1005,22 +1044,30 @@ func runCatalogServiceDeleteTable(ctx *Context, args []string) error {
 }
 
 func runCatalogServiceTableData(ctx *Context, args []string) error {
-	fs := flag.NewFlagSet("catalog table-data", flag.ExitOnError)
+	fs := flag.NewFlagSet("catalog table-data", flag.ContinueOnError)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
-	tableID := fs.Int("table-id", 0, "tableID")
 	parameters := addCatalogTableDataFlags(fs)
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli catalog table-data [options]\n\nProduct SDK: CatalogService.TableData\n\nOptions:\n")
 		fs.PrintDefaults()
 	}
-	if err := fs.Parse(args); err != nil {
+	if err := parseRemovedTableFlags(fs, args, "--db-name and --table-name", "table-id", "database-id"); err != nil {
 		return err
 	}
 	wid, err := resolveWorkspaceID(ctx, *workspaceID)
 	if err != nil {
 		return err
 	}
-	result, err := ctx.Client.Catalog(wid).TableData(context.Background(), *tableID, parameters.options(fs)...)
+	read := ctx.Client.Catalog(wid).TableData
+	database := parameters.dbName
+	if parameters.databaseName != "" {
+		if database != "" {
+			return errors.New("--db-name and --database-name are mutually exclusive")
+		}
+		database = parameters.databaseName
+		read = ctx.Client.Catalog(wid).SystemTableData
+	}
+	result, err := read(context.Background(), database, parameters.name, parameters.options(fs)...)
 	if err != nil {
 		return err
 	}
@@ -1028,22 +1075,30 @@ func runCatalogServiceTableData(ctx *Context, args []string) error {
 }
 
 func runCatalogServicePreviewTable(ctx *Context, args []string) error {
-	fs := flag.NewFlagSet("catalog preview-table", flag.ExitOnError)
+	fs := flag.NewFlagSet("catalog preview-table", flag.ContinueOnError)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
-	tableID := fs.Int("table-id", 0, "tableID")
 	parameters := addCatalogTableDataFlags(fs)
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli catalog preview-table [options]\n\nProduct SDK: CatalogService.PreviewTable\n\nOptions:\n")
 		fs.PrintDefaults()
 	}
-	if err := fs.Parse(args); err != nil {
+	if err := parseRemovedTableFlags(fs, args, "--db-name and --table-name", "table-id", "database-id"); err != nil {
 		return err
 	}
 	wid, err := resolveWorkspaceID(ctx, *workspaceID)
 	if err != nil {
 		return err
 	}
-	result, err := ctx.Client.Catalog(wid).PreviewTable(context.Background(), *tableID, parameters.options(fs)...)
+	read := ctx.Client.Catalog(wid).PreviewTable
+	database := parameters.dbName
+	if parameters.databaseName != "" {
+		if database != "" {
+			return errors.New("--db-name and --database-name are mutually exclusive")
+		}
+		database = parameters.databaseName
+		read = ctx.Client.Catalog(wid).PreviewSystemTable
+	}
+	result, err := read(context.Background(), database, parameters.name, parameters.options(fs)...)
 	if err != nil {
 		return err
 	}
@@ -1051,22 +1106,23 @@ func runCatalogServicePreviewTable(ctx *Context, args []string) error {
 }
 
 func runCatalogServiceDownloadTable(ctx *Context, args []string) error {
-	fs := flag.NewFlagSet("catalog download-table", flag.ExitOnError)
+	fs := flag.NewFlagSet("catalog download-table", flag.ContinueOnError)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
-	tableID := fs.Int("table-id", 0, "tableID")
+	dbName := fs.String("db-name", "", "Database name")
+	tableName := fs.String("table-name", "", "Table name")
 	outPath := fs.String("output", "", "Write stream to file (default stdout)")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli catalog download-table [options]\n\nProduct SDK: CatalogService.DownloadTable\n\nOptions:\n")
 		fs.PrintDefaults()
 	}
-	if err := fs.Parse(args); err != nil {
+	if err := parseRemovedTableFlag(fs, args, "table-id", "--db-name and --table-name"); err != nil {
 		return err
 	}
 	wid, err := resolveWorkspaceID(ctx, *workspaceID)
 	if err != nil {
 		return err
 	}
-	stream, err := ctx.Client.Catalog(wid).DownloadTable(context.Background(), *tableID)
+	stream, err := ctx.Client.Catalog(wid).DownloadTable(context.Background(), *dbName, *tableName)
 	if err != nil {
 		return err
 	}
@@ -1098,21 +1154,22 @@ func runCatalogServiceTableExists(ctx *Context, args []string) error {
 }
 
 func runCatalogServiceTableFullPath(ctx *Context, args []string) error {
-	fs := flag.NewFlagSet("catalog table-full-path", flag.ExitOnError)
+	fs := flag.NewFlagSet("catalog table-full-path", flag.ContinueOnError)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
-	tableID := fs.Int("table-id", 0, "tableID")
+	database := fs.String("db-name", "", "Database name")
+	table := fs.String("table-name", "", "Table name")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli catalog table-full-path [options]\n\nProduct SDK: CatalogService.TableFullPath\n\nOptions:\n")
 		fs.PrintDefaults()
 	}
-	if err := fs.Parse(args); err != nil {
+	if err := parseRemovedTableFlags(fs, args, "--db-name and --table-name", "table-id"); err != nil {
 		return err
 	}
 	wid, err := resolveWorkspaceID(ctx, *workspaceID)
 	if err != nil {
 		return err
 	}
-	result, err := ctx.Client.Catalog(wid).TableFullPath(context.Background(), *tableID)
+	result, err := ctx.Client.Catalog(wid).TableFullPath(context.Background(), *database, *table)
 	if err != nil {
 		return err
 	}
@@ -1120,21 +1177,22 @@ func runCatalogServiceTableFullPath(ctx *Context, args []string) error {
 }
 
 func runCatalogServiceTruncateTable(ctx *Context, args []string) error {
-	fs := flag.NewFlagSet("catalog truncate-table", flag.ExitOnError)
+	fs := flag.NewFlagSet("catalog truncate-table", flag.ContinueOnError)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
-	tableID := fs.Int("table-id", 0, "tableID")
+	database := fs.String("db-name", "", "Database name")
+	table := fs.String("table-name", "", "Table name")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli catalog truncate-table [options]\n\nProduct SDK: CatalogService.TruncateTable\n\nOptions:\n")
 		fs.PrintDefaults()
 	}
-	if err := fs.Parse(args); err != nil {
+	if err := parseRemovedTableFlags(fs, args, "--db-name and --table-name", "table-id"); err != nil {
 		return err
 	}
 	wid, err := resolveWorkspaceID(ctx, *workspaceID)
 	if err != nil {
 		return err
 	}
-	if err := ctx.Client.Catalog(wid).TruncateTable(context.Background(), *tableID); err != nil {
+	if err := ctx.Client.Catalog(wid).TruncateTable(context.Background(), *database, *table); err != nil {
 		return err
 	}
 	fmt.Printf("catalog truncate-table: ok\n")
@@ -1838,9 +1896,10 @@ func runCatalogServicePreviewWorkspaceFile(ctx *Context, args []string) error {
 	fs := flag.NewFlagSet("catalog preview-workspace-file", flag.ExitOnError)
 	workspaceID := fs.String("workspace-id", "", "workspace-id")
 	fileID := fs.String("file-id", "", "file-id")
+	width := fs.String("width", "", "Maximum preview width in pixels for JPEG and PNG (1–2048)")
 	output := fs.String("output", "", "output")
 	fs.Usage = func() {
-		fmt.Fprintf(os.Stderr, "Usage: moi-cli catalog preview-workspace-file [options]\n\nProduct SDK: CatalogService.PreviewWorkspaceFile\n\nOptions:\n")
+		fmt.Fprintf(os.Stderr, "Usage: moi-cli catalog preview-workspace-file [options]\n\nProduct SDK: WorkspaceHandle.PreviewWorkspaceFile\n\nOptions:\n")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -1850,7 +1909,17 @@ func runCatalogServicePreviewWorkspaceFile(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	result, err := ctx.Client.Catalog(wid).PreviewWorkspaceFile(context.Background(), *fileID)
+	var options []sdk.QueryOption
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "width" {
+			options = append(options, sdk.WithQueryParam("width", *width))
+		}
+	})
+	workspace, err := ctx.Client.Workspace(wid)
+	if err != nil {
+		return err
+	}
+	result, err := workspace.PreviewWorkspaceFile(context.Background(), *fileID, options...)
 	if err != nil {
 		return err
 	}
@@ -1947,21 +2016,22 @@ func runCatalogServiceFolderReferences(ctx *Context, args []string) error {
 }
 
 func runCatalogServiceTableReferences(ctx *Context, args []string) error {
-	fs := flag.NewFlagSet("catalog table-references", flag.ExitOnError)
+	fs := flag.NewFlagSet("catalog table-references", flag.ContinueOnError)
 	workspaceID := fs.String("workspace-id", "", "workspace-id")
-	id := fs.Int64("id", 0, "id")
+	database := fs.String("db-name", "", "Database name")
+	table := fs.String("table-name", "", "Table name")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli catalog table-references [options]\n\nProduct SDK: CatalogService.TableReferences\n\nOptions:\n")
 		fs.PrintDefaults()
 	}
-	if err := fs.Parse(args); err != nil {
+	if err := parseRemovedTableFlags(fs, args, "--db-name and --table-name", "id", "table-id"); err != nil {
 		return err
 	}
 	wid, err := resolveWorkspaceID(ctx, *workspaceID)
 	if err != nil {
 		return err
 	}
-	result, err := ctx.Client.Catalog(wid).TableReferences(context.Background(), *id)
+	result, err := ctx.Client.Catalog(wid).TableReferences(context.Background(), *database, *table)
 	if err != nil {
 		return err
 	}
@@ -2006,7 +2076,7 @@ func runCatalogServiceGarbageCollection(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -2037,13 +2107,16 @@ func runCatalogServiceWorkspaceTableColumns(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
 	var request sdk.WorkspaceTableColumnsRequest
-	if err := json.Unmarshal(rawBody, &request); err != nil {
+	if err := decodeStrictJSON(rawBody, &request); err != nil {
 		return fmt.Errorf("parse --json: %w", err)
+	}
+	if request.GetDbName() == "" || request.GetTableName() == "" {
+		return fmt.Errorf("--json requires db_name and table_name")
 	}
 	result, err := ctx.Client.Catalog(wid).WorkspaceTableColumns(context.Background(), &request)
 	if err != nil {

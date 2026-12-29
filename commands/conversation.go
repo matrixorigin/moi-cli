@@ -144,7 +144,7 @@ func runConversationServiceCreateUISession(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -176,7 +176,7 @@ func runConversationServiceUpdateUISession(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -295,7 +295,7 @@ func runConversationServiceListUISessions(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := optionalJSONBytes(*bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -326,7 +326,7 @@ func runConversationServiceListPinnedUISessions(ctx *Context, args []string) err
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := optionalJSONBytes(*bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -357,7 +357,7 @@ func runConversationServiceListUnpinnedUISessions(ctx *Context, args []string) e
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := optionalJSONBytes(*bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -388,7 +388,7 @@ func runConversationServiceListUIMessages(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -507,7 +507,7 @@ func runConversationServiceCreateSession(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -584,7 +584,7 @@ func runConversationServiceUpdateSession(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -638,7 +638,7 @@ func runConversationServiceCreateMessage(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -737,7 +737,7 @@ func runConversationServiceCreateTag(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -837,7 +837,7 @@ func runConversationServiceAddSessionTag(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -915,7 +915,7 @@ func runConversationServiceAddMessageTag(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}

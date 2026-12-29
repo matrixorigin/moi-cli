@@ -4,7 +4,7 @@ go 1.25.7
 
 require (
 	github.com/gorilla/websocket v1.5.3
-	github.com/matrixorigin/moi-go-sdk/v5 v5.4.0
+	github.com/matrixorigin/moi-go-sdk/v5 v5.5.0
 	go.opentelemetry.io/otel v1.44.0
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc v1.44.0
 	go.opentelemetry.io/otel/sdk v1.44.0

@@ -20,7 +20,7 @@
 
 ```text
 请用 $skill-installer，以 Git 方式（--method git）安装这个 Skill：
-https://github.com/matrixorigin/matrixflow/tree/5.4.0-dev/sdk/cli/skill/codex/moi-cli
+https://github.com/matrixorigin/matrixflow/tree/dev/sdk/cli/skill/codex/moi-cli
 ```
 
 默认安装目录为 `~/.codex/skills/moi-cli`。安装后打开一个新的 Codex 对话，使用 `$moi-cli` 调用。若同名目录已存在，先核对已装版本，更新时备份旧目录后再安装。

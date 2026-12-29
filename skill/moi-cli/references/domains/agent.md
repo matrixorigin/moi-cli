@@ -49,6 +49,30 @@ Agent knowledge-bases资源ID不自动等于 semantic-model ID，需从正式资
 绑定技能。独立 `/skills/{id}/execute` 当前会保存状态但不交付 assistant 回答，不能仅凭其
 `completed` 代替对话中的技能使用和结果验收。
 
+## 修订已有 Skill 正文
+
+仅修改当前工作区已有 Skill 的指令时，沿用原 ID 和绑定。只有名称时先在当前工作区按名称查询。按返回的 `limit` 递增 `offset`，结合 `total` 查完匹配项，核对完整名称和归属。目标不唯一时请用户确认。已有 ID 时直接读取详情。系统 Skill 只读。详情返回 404 时重新核对工作区和 ID，不自动新建。
+
+```sh
+moi-cli -o -no-interactive -workspace-id "$workspace_id" agent resource-get --resource skills --query-param catalog=workspace --query-param "query=$name" --query-param limit=5 --query-param offset=0
+moi-cli -o -no-interactive -workspace-id "$workspace_id" agent resource-get --resource skills --tail-path "/$skill_id"
+```
+
+从详情复制完整的 `instruction` 对象，只替换 `body`，保留已有 `variables_schema`。将详情中的正整数 `version` 作为 `expected_current_version`，同新指令和变更说明写入本地请求文件。读不到版本时停止，不省略条件或传入 `null`。以下示例适用于当前版本为 3 且没有变量的 Skill。
+
+```json
+{"expected_current_version":3,"instruction":{"body":"新版完整正文"},"change_summary":"更新处理步骤"}
+```
+
+```sh
+moi-cli -o -no-interactive -workspace-id "$workspace_id" agent resource-patch --resource skills --tail-path "/$skill_id" --json-file "$patch_file"
+moi-cli -o -no-interactive -workspace-id "$workspace_id" agent resource-get --resource skills --tail-path "/$skill_id"
+```
+
+PATCH 成功即追加版本并设为当前版本。用返回版本核对读回的 ID、版本、正文、变量和启用状态。切回历史版本后再编辑，版本号可能跳号。409 时重新读取并比较变更，不直接替换版本号重试。响应不确定时先读回，避免重复创建版本。
+
+这里只改指令，原附件保留。当前正文以详情的 `instruction.body` 为准，不能用原始 ZIP 中的 `SKILL.md` 验证。ZIP 导入用于新建，同名冲突不能用于覆盖。替换附件、切换历史版本、发布到技能市场是独立操作。需要验证实际效果时，在新任务中确认调用了更新后的 Skill。
+
 ## 带附件的托管Skill
 
 这是独立于 `.moiagent` 包内声明式技能的ZIP导入链。ZIP根放SKILL.md，规则等支持文件放references/；
@@ -61,7 +85,7 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" agent get-skill-file --
 ```
 
 当前import无typed schema不等于不能用；已有正式文件入口可直接导入，不能因schema命令缺失误判能力缺失。
-保存Value.skill.id/version及逐文件digest；下载附件后与源字节核对。按上面的binding_ops增量绑定，
+保存导入结果的 `skill.id`、`skill.version` 和逐文件 digest，下载附件后与源字节核对。按上面的binding_ops增量绑定，
 不替换原有技能。A2A只给技能名和合成输入，真正规则放附件，避免提示泄漏答案。
 
 运行时由skills/read给出当前task冻结Skill文件版本及正式download-skill-files指令；按这条指令在该task沙箱中物化文件，
@@ -84,8 +108,8 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" agent get-skill-file --
 最后按精确引用解绑、删除并回读 404。
 
 ```text
-moi-cli -o -no-interactive -workspace-id "$workspace_id" agent resource-get --resource skills --tail-path '' --query-param search=MOI --query-param page_size=5
-moi-cli -o -no-interactive -workspace-id "$workspace_id" agent resource-get --resource skills --tail-path '' --query-param category=design --query-param page_size=2 --query-param page=1
+moi-cli -o -no-interactive -workspace-id "$workspace_id" agent resource-get --resource skills --tail-path '' --query-param catalog=system --query-param query=MOI --query-param limit=5 --query-param offset=0
+moi-cli -o -no-interactive -workspace-id "$workspace_id" agent resource-get --resource skills --tail-path '' --query-param catalog=system --query-param category=design --query-param limit=2 --query-param offset=0
 moi-cli -o -no-interactive -workspace-id "$workspace_id" agent polish-skill-stream --json-file "$draft_request" --output "$draft_sse"
 moi-cli -o -no-interactive -workspace-id "$workspace_id" agent resource-post --resource skills --json-file "$polished_skill"
 ```

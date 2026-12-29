@@ -183,7 +183,7 @@ Skill 0.3.20 历史摘要及后续 QA 记录。生产记录包含 83 条通过�
 | Catalog表发现、批量结构、预览与下载一致性 | 小表限定通过 | 2026-11-01：数据库子对象与table-leaves表ID一致；目标表3列6行，table-info/data/preview和CSV逐行核对，总额1500；multi-table-info包含目标。默认窗口不外推大表完整读取；volume-full-path本次仅名，不当完整父路径 |
 | Catalog同文件两处挂载后移除单处引用 | 通过限定场景 | 两个Volume各1文件，file list精确file-ids返回同物理ID的两处placement；delete-file-ref只移除A后A0/B1，B原文件92字节/SHA256不变。Volume改名后ID/文件数不变；隔离文件placement、两个Volume和数据库已清理。未证明物理擦除或KB自动更新；空文件夹只验创建/删除回执，嵌套枚举未验 |
 | Workflow节点级继续与合同保护 | 只读及限定写入节点通过 | get-run-node与plan取得真实node execution/hash；continue_from_node生成独立rerun/branch/new execution，succeeded/completed，输出与原结果相同，trace仅check_gate/end；原执行与版本保留。错误hash返回409且执行集合不变；本轮另验普通写节点重放2行34、业务主键保护1行17、写后失败从写后继续1行33；overrides、任意副作用和输入修改未验 |
-| 知识来源分页和历史候选分类 | 观察通过，范围有差异 | 一个库两页各一来源/末页为空；另一库正式来源2个，分页3项含legacy_unbound旧文件候选，无source_id；check-source-existence只返回正式新版。未backfill/reconcile。不能拿分页total承诺当前可检索来源数 |
+| 知识来源分页和检索 | 观察通过 | source list 只返回 knowledge_base_sources 中的正式来源，分页 total 与当前可检索来源一致 |
 | Knowledge语义业务规则条目往返 | 管理迁移限定通过 | rag/business_rule新增→修改8为9→独立回读→export提取条目→另一库import→再export内容一致、ID不同；删原条目不影响目标。错误domain纠正后通过，不归因登录；四个隔离库及Catalog数据库回读404。不是整库备份/文档向量迁移；本轮另有rag/business_rule真实消费8→13箱、6→4车对照通过，正式文件引用不代表规则引用 |
 | Workspace file token分页 | 两页限定通过 | 原next_page_token用于下一页，两页各2条得到4处不同placement；已知file-ids筛选能发现同文件多处挂载。不是任意Volume枚举，不将placement总数当物理文件数 |
 

@@ -13,7 +13,7 @@ artifact 当作普通 Catalog Volume 文件。
 
 通用边界：
 
-- `upload-runtime-artifact` 与 `file upload` 写入调用者的私有 Catalog Volume。智能体使用 `attach_catalog_file` 将上传返回的 `file_id` 附到当前回答。
+- `upload-runtime-artifact` 与 `file upload` 写入调用者的私有 Catalog Volume。智能体通过内置工具 `attach_catalog_file` 将 `file_id` 挂到当前回答。
 - `download-workspace-file` 必须使用真实 workspace file ID，并确认本地输出路径不会覆盖用户文件。
 - `analyze-runtime-image` 需要明确的图片和分析目标，返回分析结果不等于图片已进入 Catalog 或 Knowledge。
 - `list-workspace-files` 只用于发现当前 workspace 可见的 file placement，不替代 Volume 文件列表。
@@ -32,13 +32,23 @@ parent 代替，本次该组合返回 400。名称、扩展名、file IDs、`fil
 已知物理 file ID 可用 `--file-ids` 精确筛选，再检查每项的 `volume_id` 和 placement `id`。
 同 file ID 在不同 Volume 可返回多条；`total` 此时是 placement 数，不保证是去重物理文件数。
 
-命令文档存在不等于业务范围已全验：未知目录的完整枚举、任意 Volume 筛选及任务内授权
-仍各有前置条件；只按已经核验的 placement 集合恢复，不能把未完整发现的对象当作不存在。
+恢复前核对目录、Volume 筛选和当前身份的访问权限，按已验证的 placement 集合操作。
 
-本地与沙箱按各自的 Product 身份上传。按[工具与文件交付](../recipes/agent-tools-and-deliver-files.md)
-核对上传返回的 `file_id`、成果的 `artifact_id` 和原 `task_id`，再下载核对内容、字节数和摘要。
+2026-10-31 已补一条只读闭环：`file list --page-size 20` 发现真实 workspace file 后，
+用返回的 `file_id=builtin_sampledata_05` 执行 `catalog download-workspace-file`，本地
+3648 字节 PDF 的 MD5 与列表返回的 `ac48ca3175189a60b31854350e096a10` 一致。该证据只
+覆盖“发现 → 下载 → 哈希核对”。旧版任务发布曾验证成果与 Catalog 文件关联一致，
+正式下载 2003 字节，MD5 和 SHA256 与当时的上传回执相同。
+
+本地和沙箱都以 Product 身份上传。按[工具与文件交付](../recipes/agent-tools-and-deliver-files.md)
+核对上传回执的 `file_id`、对话成果的 `artifact_id` 和 `task_id`，再下载核对内容、字节数和摘要。
 
 ## 桌面附件、任务成果与删除后的历史
+
+2026-11-02区分了两条正式路径：桌面`agent upload-workspace-file`创建可下载文件，
+本次同名两文件有不同file_id，但按名称/ID的`file list`均没有placement；这不等于任务成果发布。
+当前对话成果可在成果详情核对 `task_id`、`conversation_id`、`file_id` 和 `artifact_id`。
+`agent get-task` 使用正式发现的完整 Agent code。
 
 同任务不同sandbox目录、不同任务上传相同basename，本次产生不同文件/成果ID及正确来源，
 但workspace file_path仅basename，没有保留目录命名空间。名称和file_path都不作唯一键；

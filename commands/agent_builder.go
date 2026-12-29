@@ -16,6 +16,7 @@ import (
 func runAgentResourceMetadata(ctx *Context, args []string) error {
 	fs := flag.NewFlagSet("agent list-resource-meta", flag.ContinueOnError)
 	setSDKCommandUsage(fs)
+	session := fs.String("session-file", "", "Current conversation workspace context.json")
 	output := fs.String("output-file", "", "Write all selectable resource metadata to this JSON file")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -24,9 +25,9 @@ func runAgentResourceMetadata(ctx *Context, args []string) error {
 		return err
 	}
 	if *output == "" || fs.NArg() != 0 {
-		return fmt.Errorf("usage: moi-cli agent list-resource-meta --output-file <resources.json>")
+		return fmt.Errorf("usage: moi-cli agent list-resource-meta [--session-file context.json] --output-file <resources.json>")
 	}
-	data, err := agentBuilderRequest(ctx, "resources", nil)
+	data, err := agentBuilderRequest(ctx, "resources", nil, nil, *session)
 	if err != nil {
 		return err
 	}
@@ -73,14 +74,12 @@ func runAgentResourceMetadata(ctx *Context, args []string) error {
 
 func runAgentBuilder(ctx *Context, args []string) error {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(os.Stderr, "Usage: moi-cli agent builder <context|propose|workspace-mcp> [options]\n\ncontext saves trusted editing facts; propose submits a candidate; workspace-mcp prepares a selected published capability.")
+		fmt.Fprintln(os.Stderr, "Usage: moi-cli agent builder <context|workspace-mcp> [options]\n\ncontext saves trusted editing facts; workspace-mcp prepares a selected published capability.")
 		return nil
 	}
 	switch args[0] {
 	case "context":
 		return runAgentBuilderContext(ctx, args[1:])
-	case "propose":
-		return runAgentBuilderPropose(ctx, args[1:])
 	case "workspace-mcp":
 		return runAgentBuilderWorkspaceMCP(ctx, args[1:])
 	default:
@@ -95,6 +94,7 @@ func runAgentBuilderContext(ctx *Context, args []string) error {
 	agentID := fs.String("agent-id", "", "Existing Agent ID for revision")
 	version := fs.String("version", "", "Published Agent version for revision")
 	advice := fs.String("advice", "", "User's requested change")
+	session := fs.String("session-file", "", "Current conversation workspace context.json")
 	output := fs.String("output-file", "", "Write trusted editing context to this JSON file")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -103,13 +103,13 @@ func runAgentBuilderContext(ctx *Context, args []string) error {
 		return err
 	}
 	if *output == "" || fs.NArg() != 0 {
-		return fmt.Errorf("usage: moi-cli agent builder context --output-file <context.json>")
+		return fmt.Errorf("usage: moi-cli agent builder context [--session-file context.json] --output-file <builder.json>")
 	}
 	var authoring map[string]any
 	if *draftID != "" || *agentID != "" || *version != "" || *advice != "" {
 		authoring = map[string]any{"draft_id": *draftID, "agent_id": *agentID, "version": *version, "raw_advice": *advice}
 	}
-	data, err := agentBuilderRequest(ctx, "context", nil, authoring)
+	data, err := agentBuilderRequest(ctx, "context", nil, authoring, *session)
 	if err != nil {
 		return err
 	}
@@ -127,45 +127,6 @@ func runAgentBuilderContext(ctx *Context, args []string) error {
 	return printJSON(map[string]any{"complete": true, "output_file": target, "operations": data["operations"]})
 }
 
-func runAgentBuilderPropose(ctx *Context, args []string) error {
-	fs := flag.NewFlagSet("agent builder propose", flag.ContinueOnError)
-	setSDKCommandUsage(fs)
-	input := fs.String("json-file", "", "JSON object containing config or changes")
-	contextFile := fs.String("context-file", "", "Previously saved Product authoring context")
-	output := fs.String("output-file", "", "Optionally save the complete server result to a JSON file")
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return nil
-		}
-		return err
-	}
-	if fs.NArg() != 0 {
-		return fmt.Errorf("unexpected positional arguments")
-	}
-	authoring, err := readAgentBuilderContextFile(*contextFile)
-	if err != nil {
-		return err
-	}
-	return submitAgentBuilderFile(ctx, "propose", *input, *output, authoring)
-}
-
-func readAgentBuilderContextFile(path string) (map[string]any, error) {
-	if path == "" {
-		return nil, nil
-	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	var saved struct {
-		Authoring map[string]any `json:"authoring_context"`
-	}
-	if err := json.Unmarshal(raw, &saved); err != nil || len(saved.Authoring) == 0 {
-		return nil, invalidAgentBuilderResponse()
-	}
-	return saved.Authoring, nil
-}
-
 func runAgentBuilderWorkspaceMCP(ctx *Context, args []string) error {
 	fs := flag.NewFlagSet("agent builder workspace-mcp", flag.ContinueOnError)
 	setSDKCommandUsage(fs)
@@ -180,14 +141,10 @@ func runAgentBuilderWorkspaceMCP(ctx *Context, args []string) error {
 	if fs.NArg() != 0 {
 		return fmt.Errorf("unexpected positional arguments")
 	}
-	return submitAgentBuilderFile(ctx, "workspace_mcp", *input, *output)
-}
-
-func submitAgentBuilderFile(ctx *Context, operation, input, output string, authoring ...map[string]any) error {
-	if input == "" {
+	if *input == "" {
 		return fmt.Errorf("--json-file is required")
 	}
-	rawBody, err := os.ReadFile(input)
+	rawBody, err := os.ReadFile(*input)
 	if err != nil {
 		return err
 	}
@@ -195,36 +152,23 @@ func submitAgentBuilderFile(ctx *Context, operation, input, output string, autho
 		return fmt.Errorf("--json-file must contain valid JSON")
 	}
 	// Keep the source JSON intact. The owner validates keys, duplicates and values.
-	data, err := agentBuilderRequest(ctx, operation, json.RawMessage(rawBody), authoring...)
+	data, err := agentBuilderRequest(ctx, "workspace_mcp", json.RawMessage(rawBody), nil, "")
 	if err != nil {
 		return err
 	}
-	if output != "" {
+	if *output != "" {
 		raw, err := json.MarshalIndent(data, "", "  ")
 		if err != nil {
 			return err
 		}
-		if err := writeCommandResultFile(output, append(raw, '\n'), true); err != nil {
+		if err := writeCommandResultFile(*output, append(raw, '\n'), true); err != nil {
 			return err
 		}
 	}
-	if operation == "workspace_mcp" {
-		return printJSON(data)
-	}
-	// The card owns the full prompt and bindings. Keep terminal feedback compact.
-	receipt := make(map[string]any)
-	for _, key := range []string{"ok", "call_id", "task_id", "agent_id", "candidate_version", "load_version", "source_digest", "mode", "status", "message", "prompt_length", "diagnostics"} {
-		if value, ok := data[key]; ok {
-			receipt[key] = value
-		}
-	}
-	if output != "" {
-		receipt["output_file"] = output
-	}
-	return printJSON(receipt)
+	return printJSON(data)
 }
 
-func agentBuilderRequest(ctx *Context, operation string, input any, authoring ...map[string]any) (map[string]any, error) {
+func agentBuilderRequest(ctx *Context, operation string, input any, authoring map[string]any, sessionFile string) (map[string]any, error) {
 	workspace, err := resolveWorkspaceID(ctx, "")
 	if err != nil {
 		return nil, err
@@ -233,10 +177,30 @@ func agentBuilderRequest(ctx *Context, operation string, input any, authoring ..
 	if input != nil {
 		command["input"] = input
 	}
-	if len(authoring) > 0 && len(authoring[0]) > 0 {
-		command["authoring_context"] = authoring[0]
+	var opts []sdk.QueryOption
+	if len(authoring) > 0 {
+		command["authoring_context"] = authoring
 	}
-	result, err := ctx.Client.Agents(workspace).ResourcePost(context.Background(), "agent-builder", "/runtime", command)
+	if sessionFile != "" {
+		if len(authoring) > 0 {
+			return nil, fmt.Errorf("--session-file cannot be combined with independent draft or revision options")
+		}
+		raw, err := os.ReadFile(sessionFile)
+		if err != nil {
+			return nil, err
+		}
+		var session struct {
+			WorkspaceID string `json:"workspace_id"`
+			TaskID      string `json:"task_id"`
+			RouteOwner  string `json:"moi_route_owner"`
+		}
+		if err := json.Unmarshal(raw, &session); err != nil || session.WorkspaceID != workspace || session.TaskID == "" || session.RouteOwner == "" {
+			return nil, fmt.Errorf("--session-file must be the current workspace's context.json")
+		}
+		command["session_task_id"] = session.TaskID
+		opts = append(opts, sdk.WithQueryParam("moi_route_owner", session.RouteOwner))
+	}
+	result, err := ctx.Client.Agents(workspace).ResourcePost(context.Background(), "agent-builder", "/runtime", command, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -259,19 +223,10 @@ func agentBuilderRequest(ctx *Context, operation string, input any, authoring ..
 				return nil, invalidAgentBuilderResponse()
 			}
 		}
-	case "propose":
-		if data["render_type"] != "agent_candidate" || data["status"] != "valid" {
-			return nil, invalidAgentBuilderResponse()
-		}
-		for _, key := range []string{"agent_id", "candidate_version", "source_digest"} {
-			if value, ok := data[key].(string); !ok || value == "" {
-				return nil, invalidAgentBuilderResponse()
-			}
-		}
 	}
 	return data, nil
 }
 
 func invalidAgentBuilderResponse() error {
-	return &sdk.Error{Code: "CLI_AGENT_BUILDER_RESPONSE_INVALID", Message: "agent builder response is missing required context or candidate fields"}
+	return &sdk.Error{Code: "CLI_AGENT_BUILDER_RESPONSE_INVALID", Message: "agent builder response is missing required context fields"}
 }

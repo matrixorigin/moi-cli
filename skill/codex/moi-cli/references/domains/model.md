@@ -20,6 +20,9 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" model list-workspace-em
 必须明确模型、服务 slot、输入和 workspace。后端/endpoint 创建、更新、状态切换属于配置
 写入，不能用 probe 成功替代运行成功。
 
+`runtime-gateway resolve-model` 和 `runtime-gateway invoke-model` 使用当前 Product 身份访问目标工作区。
+通过全局工作区选项或命令的 `--workspace-id` 选定工作区，调用前用 `moi-cli schema` 核对请求 JSON。
+
 ## 模型类型筛选的证据边界
 
 当前正式筛选参数是 `model list --query-param type=...`，不是 `model_type=...`；后者在本次

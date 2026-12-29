@@ -126,7 +126,7 @@ func runAIStudioPutServiceSlot(ctx *Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*inline, *input)
+	rawBody, err := requireJSONBytes(fs.Name(), *inline, *input)
 	if err != nil {
 		return err
 	}
@@ -161,7 +161,7 @@ func runAIStudioCreateSandboxSpecification(ctx *Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	request, err := loadJSONFile[sdk.SandboxCatalogSpec](*input)
+	request, err := loadRequiredJSONFile[sdk.SandboxCatalogSpec](*input, fs.Name())
 	if err != nil {
 		return fmt.Errorf("read --json-file: %w", err)
 	}
@@ -180,7 +180,7 @@ func runAIStudioUpdateSandboxSpecification(ctx *Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	request, err := loadJSONFile[sdk.SandboxCatalogSpec](*input)
+	request, err := loadRequiredJSONFile[sdk.SandboxCatalogSpec](*input, fs.Name())
 	if err != nil {
 		return fmt.Errorf("read --json-file: %w", err)
 	}

@@ -102,25 +102,7 @@
               "type": "object"
             },
             "csv": {
-              "additionalProperties": true,
-              "properties": {
-                "delimiter": {
-                  "type": "string"
-                },
-                "isEscape": {
-                  "type": "boolean"
-                },
-                "null_values": {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                "separator": {
-                  "type": "string"
-                }
-              },
-              "type": "object"
+              "description": "Custom JSON value; consult command/domain documentation"
             },
             "database_id": {
               "type": "integer"
@@ -244,25 +226,7 @@
                     "type": "object"
                   },
                   "csv": {
-                    "additionalProperties": true,
-                    "properties": {
-                      "delimiter": {
-                        "type": "string"
-                      },
-                      "isEscape": {
-                        "type": "boolean"
-                      },
-                      "null_values": {
-                        "items": {
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "separator": {
-                        "type": "string"
-                      }
-                    },
-                    "type": "object"
+                    "description": "Custom JSON value; consult command/domain documentation"
                   },
                   "database_id": {
                     "type": "integer"

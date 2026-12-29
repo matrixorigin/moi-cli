@@ -31,7 +31,7 @@ const (
 
 // version is set by the release build with -ldflags=-X=main.version=VERSION.
 // Local builds retain their existing default version.
-var version = "0.1.0"
+var version = "5.5.0"
 
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "--moi-update-protocol" {
@@ -105,6 +105,23 @@ func main() {
 		}
 		timeout = *requestTimeout
 	}
+	// A service Bash file transfer is bound to this running command by its inherited
+	// transport. Never load a local login or forward API keys on this path.
+	if command == "file" && len(commandArgs) > 0 && (commandArgs[0] == "upload" || commandArgs[0] == "download") && os.Getenv("MOI_BASH_UPLOAD_FD") == "6" && *apiKey == "" && !explicitEndpoint && *authMode == "auto" {
+		if *workspaceID == "" {
+			*workspaceID = os.Getenv("MOI_WORKSPACE_ID")
+		}
+		ctx := commands.NewContext(nil, *workspaceID, *verbose, *outputJSON, *noInteractive)
+		transfer := commands.ExecuteBashFileUpload
+		if commandArgs[0] == "download" {
+			transfer = commands.ExecuteBashFileDownload
+		}
+		if err := transfer(ctx, commandArgs[1:], timeout); err != nil {
+			writeCommandError(os.Stderr, err, *outputJSON)
+			os.Exit(1)
+		}
+		return
+	}
 	// Offline commands must run before updater initialization. Restricted roots
 	// such as the sandbox image may not expose /proc/self/exe.
 	if command == "agent" && len(commandArgs) > 0 && slices.Contains([]string{"init", "build", "verify", "unpack"}, commandArgs[0]) {
@@ -130,7 +147,16 @@ func main() {
 		return
 	}
 	if command == "config" {
-		if err := commands.ExecuteConfigCommand(nil, commandArgs); err != nil {
+		var astraLogin func() (commands.AstraLogin, error)
+		native, err := nativeauth.Selected(*authMode)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+			os.Exit(1)
+		}
+		if native {
+			astraLogin = resolveAstraLogin
+		}
+		if err := commands.ExecuteConfigCommandWithAstraLogin(commandArgs, astraLogin); err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 			os.Exit(1)
 		}
@@ -201,7 +227,12 @@ func main() {
 		fmt.Fprintf(os.Stderr, "Error: endpoint is required (use -endpoint or set in ~/.moi-cli.json)\n")
 		os.Exit(1)
 	}
+	if err := commands.ValidateEndpoint(*endpoint); err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v (use -endpoint or moi-cli config set-endpoint <url>)\n", err)
+		os.Exit(1)
+	}
 	machineCredentialCommand := command == "runtime-gateway" ||
+		isPublicWebappCommand(command, commandArgs) ||
 		(command == "system" && len(commandArgs) > 0 && (commandArgs[0] == "service-account-workspaces" || commandArgs[0] == "service-account-assignable-roles")) ||
 		(command == "dashboard" && len(commandArgs) > 0 && (commandArgs[0] == "get-public-data-dashboard" || commandArgs[0] == "get-public-data-dashboard-chart-result"))
 	if *apiKey == "" && !machineCredentialCommand {
@@ -234,9 +265,16 @@ func main() {
 
 func writeCommandError(out io.Writer, err error, outputJSON bool) {
 	var productError *sdk.Error
-	if outputJSON && errors.As(err, &productError) {
-		_ = json.NewEncoder(out).Encode(productError)
-		return
+	if outputJSON {
+		if errors.As(err, &productError) {
+			_ = json.NewEncoder(out).Encode(productError)
+			return
+		}
+		var inputError *commands.LocalInputError
+		if errors.As(err, &inputError) && inputError.Code == commands.CodeJSONInputRequired {
+			_ = json.NewEncoder(out).Encode(&sdk.Error{Code: inputError.Code, Message: inputError.Message()})
+			return
+		}
 	}
 	fmt.Fprintf(out, "Error: %v\n", err)
 	if errors.As(err, &productError) && len(productError.Details) != 0 {
@@ -261,8 +299,8 @@ func workspaceRoleOptions(cfg *commands.Config) ([]sdk.Option, error) {
 
 func executeSandboxPATCommand(connection commands.SandboxConnection, endpoint string, explicitEndpoint bool, apiKey, authMode, workspaceID string, verbose, outputJSON bool, command string, args []string, timeout time.Duration) error {
 	origin, err := url.ParseRequestURI(connection.Endpoint)
-	if err != nil || (origin.Scheme != "https" && origin.Scheme != "http") || origin.Host == "" || origin.User != nil ||
-		origin.RawQuery != "" || origin.Fragment != "" || connection.APIKey == "" || strings.ContainsAny(connection.APIKey, " \r\n\t") ||
+	if err != nil || commands.ValidateEndpoint(connection.Endpoint) != nil || origin.User != nil ||
+		connection.APIKey == "" || strings.ContainsAny(connection.APIKey, " \r\n\t") ||
 		connection.WorkspaceID == "" || (apiKey != "" && apiKey != connection.APIKey) || (authMode != "auto" && authMode != "pat") ||
 		(explicitEndpoint && endpoint != connection.Endpoint) {
 		return &sdk.Error{Code: "CLI_SANDBOX_PAT_INVALID", Message: "Use the injected MOI_API_KEY, MOI_ENDPOINT, and MOI_WORKSPACE_ID to run this sandbox command."}
@@ -295,6 +333,28 @@ func executeSandboxPATCommand(connection commands.SandboxConnection, endpoint st
 	return nil
 }
 
+// resolveAstraLogin reports the binding executeNativeCommand would use, without
+// exposing the access token.
+func resolveAstraLogin() (commands.AstraLogin, error) {
+	helper, err := nativeauth.NewHelper()
+	if err != nil {
+		return commands.AstraLogin{}, err
+	}
+	credential, err := helper.Credential(context.Background(), "")
+	if err != nil {
+		return commands.AstraLogin{}, err
+	}
+	login := commands.AstraLogin{Endpoint: credential.Endpoint}
+	if credential.WorkspaceID != nil {
+		login.WorkspaceID = *credential.WorkspaceID
+	}
+	return login, nil
+}
+
+func isPublicWebappCommand(command string, args []string) bool {
+	return command == "webapp" && len(args) > 0 && args[0] == "current"
+}
+
 func executeNativeCommand(cfg *commands.Config, endpoint string, explicitEndpoint bool, apiKey, workspaceID string, verbose, outputJSON, noInteractive bool, command string, args []string, timeout time.Duration) error {
 	if apiKey != "" {
 		return fmt.Errorf("cannot mix Astra login with -api-key; use -auth pat explicitly for legacy credentials")
@@ -319,10 +379,16 @@ func executeNativeCommand(cfg *commands.Config, endpoint string, explicitEndpoin
 	if workspaceID == "" && credential.WorkspaceID != nil {
 		workspaceID = *credential.WorkspaceID
 	}
-	opts = append(opts, sdk.WithTimeout(0), sdk.WithToken(credential.AccessToken), sdk.WithHTTPClient(&http.Client{
-		Transport:     &nativeauth.Transport{Helper: helper, Binding: credential, RequestTimeout: timeout},
-		CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse },
-	}))
+	if isPublicWebappCommand(command, args) {
+		// Keep the signed-in endpoint and workspace. The native transport would
+		// reattach a bearer token after the SDK removes product credentials.
+		opts = append(opts, sdk.WithTimeout(timeout), sdk.WithUnauthenticated())
+	} else {
+		opts = append(opts, sdk.WithTimeout(0), sdk.WithToken(credential.AccessToken), sdk.WithHTTPClient(&http.Client{
+			Transport:     &nativeauth.Transport{Helper: helper, Binding: credential, RequestTimeout: timeout},
+			CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse },
+		}))
+	}
 	client, err := sdk.New(credential.Endpoint, opts...)
 	if err != nil {
 		return err
@@ -588,7 +654,7 @@ Commands:
   workflow           Workflows, system WorkItems, custom operators and API/MCP publication
   sql                SQLService
   agent              Agents, Skills, channels, connections and plugins
-  webapp             Anonymous public Agent Webapp protocol
+  webapp             Read a public Agent Webapp page
   account            AccountService
   semantic-model     KnowledgeService
   iam                IAMService

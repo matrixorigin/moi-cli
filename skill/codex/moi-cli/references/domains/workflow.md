@@ -92,6 +92,12 @@ Agent 候选和服务端验收；不要把普通 MOWL 文件伪造成 acceptance
 会话部署的前置条件。候选更新和跨 App 限制见
 [正式候选更新 Recipe](../recipes/create-and-run-workflow.md#在同一个-app-上更新正式候选)。
 
+用 `workflow test-candidate --project-dir "$project"` 运行项目测试，保存服务端返回的测试回执 ID。
+需复核上次执行时带上 `--verification-only --test-result-id "$test_result_id"`。
+`--case` 可运行单个用例诊断。正式提交用
+`workflow submit-candidate --project-dir "$project" --test-result-id "$test_result_id"`
+传入对应的整套测试回执。
+
 暂停、恢复、重试、取消、删除、发布版本、动态服务、模板和自定义算子是独立操作。不能把
 运行失败自动转换成 retry，也不能把 `moi_task_id` 当成 `execution_id`。
 

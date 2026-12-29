@@ -79,7 +79,7 @@ func TestAgentBrowserConnectCommand(t *testing.T) {
 	}
 	select {
 	case request := <-handshake:
-		if request.URL.EscapedPath() != "/newmoi/workspaces/workspace%20%2F1/agent-runtime-tasks/task%2F1%20%3F/browser/stream" || request.URL.RawQuery != "" {
+		if request.URL.EscapedPath() != "/newmoi/workspaces/workspace%20%2F1/agent-runtime-tasks/task%2F1%20%3F/browser/stream" || request.URL.Query().Get("workspace_id") != "workspace /1" {
 			t.Fatalf("URL=%s", request.URL.String())
 		}
 		protocols := agentBrowserCLIRequestedProtocols(request)

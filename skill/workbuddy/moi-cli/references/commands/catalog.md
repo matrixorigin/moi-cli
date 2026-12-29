@@ -128,7 +128,8 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 ## catalog delete-table
 
-- `--table-id`: tableID
+- `--db-name`: Database name
+- `--table-name`: Table name
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## catalog delete-volume
@@ -145,8 +146,9 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 ## catalog download-table
 
+- `--db-name`: Database name
 - `--output`: Write stream to file (default stdout)
-- `--table-id`: tableID
+- `--table-name`: Table name
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## catalog file-artifact
@@ -199,7 +201,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 ## catalog multi-table-info
 
-- `--table-ids`: tableIDs (comma-separated)
+- `--tables`: JSON array of db_name and table_name objects
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## catalog prepare
@@ -217,7 +219,13 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 ## catalog preview-table
 
-- `--table-id`: tableID
+- `--database-name`: System database name
+- `--db-name`: Database name
+- `--include-total`: Include total row count
+- `--page`: Page number
+- `--page-size`: Page size
+- `--preview-lines`: Preview row limit
+- `--table-name`: Table name
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## catalog preview-workspace-file
@@ -238,7 +246,13 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 ## catalog table-data
 
-- `--table-id`: tableID
+- `--database-name`: System database name
+- `--db-name`: Database name
+- `--include-total`: Include total row count
+- `--page`: Page number
+- `--page-size`: Page size
+- `--preview-lines`: Preview row limit
+- `--table-name`: Table name
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## catalog table-exists
@@ -249,12 +263,16 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 ## catalog table-full-path
 
-- `--table-id`: tableID
+- `--db-name`: Database name
+- `--table-name`: Table name
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## catalog table-info
 
-- `--table-id`: tableID
+- `--database-name`: System database name
+- `--db-name`: Database name
+- `--include-stats`: Include table statistics
+- `--table-name`: Table name
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## catalog table-overview
@@ -264,7 +282,8 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 ## catalog table-references
 
-- `--id`: id
+- `--db-name`: Database name
+- `--table-name`: Table name
 - `--workspace-id`: workspace-id
 
 ## catalog tree
@@ -279,7 +298,8 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 ## catalog truncate-table
 
-- `--table-id`: tableID
+- `--db-name`: Database name
+- `--table-name`: Table name
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## catalog update

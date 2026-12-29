@@ -9,11 +9,11 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" data-share source-table
 ```
 
 发布必须先确认来源数据库、表范围和目标 workspace ID；不能从列表顺序选择目标。
-`source-tables` 返回 MatrixOne 表 rel_id；发布用的 `--table-ids` 不是 Catalog table_id。
+`source-tables` 返回来源库的精确表名，发布时通过 `--table-names` 传入获准的表名。
 
 同一源数据库只能有一份发布。创建第二份会返回 `409 / ErrDuplicatePublish`，不能只换发布名
 重试，也不能擅自拆库、复制数据或撤销旧分享。若用户明确授权用合成数据隔离验收，才可在
-新库复制获准的数据，并重新发现新表 rel_id；这不扩大成分享其他表或整库的授权。
+新库复制获准的数据，并重新确认新库中的表名；这不扩大成分享其他表或整库的授权。
 
 ## 发布与订阅
 

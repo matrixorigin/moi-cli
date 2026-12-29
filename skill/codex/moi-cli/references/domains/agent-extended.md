@@ -3,10 +3,9 @@
 MOI内插件的发现、正式引用、安装前置和实际工具结果按[插件Recipe](../recipes/manage-plugin-capabilities.md)执行。
 插件MCP调用与OAuth、渠道事件分别验收，不整组判通或判不通。
 
-本机 `moi-cli agent --help` 暴露 team、team session、team message 和 ingress 命令，但当前
-生成的 `references/commands/agent.md` 尚未列出完整参数。执行前对目标命令运行
-`moi-cli agent COMMAND --help`；已核实的Team业务JSON与终态合同见[Team Recipe](../recipes/configure-agent-team-ingress.md)，
-可在用户授权范围内多步完成，不因缺生成schema停在单步；未知字段仍不得猜测。
+先用 `moi-cli agent --help` 发现 Team 和 Ingress 命令，再用
+`moi-cli agent COMMAND --help` 核对各命令的参数。Team 的业务 JSON 和终态见
+[Team Recipe](../recipes/configure-agent-team-ingress.md)。
 
 ## Team
 
@@ -35,6 +34,6 @@ Team、成员、会话和消息ID逐步从返回结果取得。创建、更新�
 
 ## 分别判断支持范围
 
-- Team的已核实命令按Recipe执行；生成schema/reference缺口、自动历史接续、Ingress真实事件分别记录，不能整组一概停工或一概判通过。
+- Team 的已核实命令按 Recipe 执行。自动历史接续和 Ingress 真实事件分别验收。
 - 不把 UI 的团队/自动化控件直接当成 CLI 成功。
-- CLI source仍应将完整参数和终态合同纳入skill export；对尚无可审计输入/终态的Ingress分支保持partial，不凭UI控件猜字段。
+- Ingress 的字段以实际命令帮助和可用 schema 为准。

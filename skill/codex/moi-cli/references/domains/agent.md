@@ -9,17 +9,23 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" agent executor-health
 moi-cli -o -no-interactive -workspace-id "$workspace_id" agent get-task --agent-id "$agent_id" --task-id "$task_id"
 ```
 
-对话、A2A、资源、插件、技能、反馈和 workspace file 是不同对象。使用 `agent` reference
-确认每个命令的输入，不把 UI 名称当作 agent ID。`send`、`a2a`、`workspace-mcp` 和插件
+用 `moi-cli agent COMMAND --help` 确认命令的输入，从已选资源或查询结果取得 Agent ID。
+`send`、`a2a`、`workspace-mcp` 和插件
 连接可能产生异步任务或外部副作用，必须保存返回 ID 并查询状态。
 
 包操作 `init/build/verify/unpack/load-agent-package` 是本地或受控资源操作；验证通过不等于
-已安装、已绑定或可运行。team/ingress 等命令若未出现在 references 中，标记为 CLI 文档缺口。
+已安装、已绑定或可运行。Team 和 Ingress 的命令见[协作与渠道](agent-extended.md)。
 本地包、包内自定义技能、加载后的自动绑定和真实使用闭环见
 [构建、加载并使用 Agent 包](../recipes/build-load-and-use-agent-package.md)。
 
 工具与正式文件闭环见[交付Recipe](../recipes/agent-tools-and-deliver-files.md)，Team见[协作Recipe](../recipes/configure-agent-team-ingress.md)。
 模型计算、实际工具执行、文件产物、知识引用、包加载是独立验收条件。
+
+## 创建和修订候选
+
+用 `agent builder context --output-file "$context_file"` 保存 Product 返回的编辑上下文。
+修订时用 `--agent-id` 和 `--version` 选择现有 Agent 和已发布版本，可用 `--advice` 传入修改要求。
+继续独立草稿时传入原 `--draft-id`。在 MOI 对话内，改用 `--session-file context.json` 读取当前会话的编辑上下文和资源清单。在沙箱中按 `submission.input_schema` 写入候选 JSON 文件，再由原生 `agent_builder` 工具提交路径，生成确认卡片。独立部署使用上面的 Agent 包构建和加载流程。
 
 ## 会话归档
 

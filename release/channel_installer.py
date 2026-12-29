@@ -50,14 +50,15 @@ skill_dir="${ASTRA_LOCAL_STATE_ROOT:-$HOME/.astra}/skills"
 shell_profile=''
 modify_path=yes
 client_api_url=@CLIENT_URL@
+installer_argc=$#
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    --dir|--skill-dir) [ "$#" -ge 2 ] || fail 'missing argument'
+    --dir|--skill-dir) [ "$#" -ge 2 ] || fail "$1 needs an absolute path. Run this installer with --help for its options."
       case "$1" in --dir) prefix=$2;; --skill-dir) skill_dir=$2;; esac; shift 2;;
-    --shell-profile) [ "$#" -ge 2 ] || fail 'missing argument'; shell_profile=$2; shift 2;;
+    --shell-profile) [ "$#" -ge 2 ] || fail "$1 needs an absolute path. Run this installer with --help for its options."; shell_profile=$2; shift 2;;
     --no-modify-path) modify_path=no; shift;;
     --help|-h) printf '%s\n' 'Usage: install.sh [--dir ABSOLUTE_DIRECTORY] [--skill-dir ABSOLUTE_DIRECTORY] [--shell-profile ABSOLUTE_FILE] [--no-modify-path]'; exit 0;;
-    *) fail 'unknown option';;
+    *) fail 'Unknown installation option. Run the installer with --help to see its options.';;
   esac
 done
 for required in curl tar mktemp uname awk wc sed grep cmp readlink chmod cp ln mkdir rm rmdir mv cat dirname; do
@@ -69,33 +70,77 @@ case "$(uname -s)" in Darwin) os=darwin;; Linux) os=linux;; *) fail 'unsupported
 case "$(uname -m)" in arm64|aarch64) arch=arm64;; x86_64|amd64) arch=amd64;; *) fail 'unsupported architecture';; esac
 case "$os-$arch" in
 @CASES@
-  *) fail 'no release for this platform';;
+  *) fail "There is no release for this platform ($os-$arch). Use an installer published for that system and architecture.";;
 esac
 stage=$(mktemp -d "${TMPDIR:-/tmp}/moi-bootstrap.XXXXXX")
-trap 'rm -f "$stage/component.tar.gz" "$stage/moi-cli"; rmdir "$stage"' EXIT
+trap 'rm -f "$stage/component.tar.gz" "$stage/moi-cli" "$stage/install.err"; rmdir "$stage"' EXIT
 trap 'exit 1' HUP INT TERM
 curl_progress=-s
 if [ -t 2 ] && [ "${TERM:-}" != dumb ] && [ "${MOI_AGENT_CALL:-}" != 1 ] && [ -z "${CI:-}" ]; then
   printf '%s\n' 'Downloading installer (moi-cli)...' >&2
   curl_progress=--progress-bar
 fi
-status=$(curl @CURL@ -fS "$curl_progress" --max-filesize "$expected_size" --max-time 300 -w '%{http_code}' -o "$stage/component.tar.gz" "$binary_url") || fail 'download failed'
-[ "$status" = 200 ] || fail 'direct download required; redirects refused'
-[ "$(wc -c < "$stage/component.tar.gz" | awk '{print $1}')" = "$expected_size" ] || fail 'download size mismatch'
+status=$(curl @CURL@ -fS "$curl_progress" --max-filesize "$expected_size" --max-time 300 -w '%{http_code}' -o "$stage/component.tar.gz" "$binary_url") || {
+  [ "$status" != 404 ] || fail 'The installer file is missing from this release (HTTP 404). Send the installation URL to the release maintainer.'
+  fail 'Could not download the installer. Check your connection and retry the same installation command.'
+}
+[ "$status" = 200 ] || fail "The release URL returned HTTP $status instead of the installer. Report the installation URL to the release maintainer."
+[ "$(wc -c < "$stage/component.tar.gz" | awk '{print $1}')" = "$expected_size" ] || fail 'The installer download is incomplete. Retry the same installation command.'
 if command -v sha256sum >/dev/null 2>&1; then actual=$(sha256sum "$stage/component.tar.gz" | awk '{print $1}')
 else actual=$(shasum -a 256 "$stage/component.tar.gz" | awk '{print $1}'); fi
-[ "$actual" = "$expected" ] || fail 'checksum mismatch'
-[ "$(tar -tzf "$stage/component.tar.gz")" = moi-cli ] || fail 'unexpected archive members'
+[ "$actual" = "$expected" ] || fail 'The installer checksum did not match the release. Retry the official installer. If it fails again, report this release to support.'
+[ "$(tar -tzf "$stage/component.tar.gz")" = moi-cli ] || fail 'The published installer archive has unexpected contents. Report this release to support before installing it.'
 tar -xOf "$stage/component.tar.gz" moi-cli > "$stage/moi-cli"
 chmod 0755 "$stage/moi-cli"
-[ "$("$stage/moi-cli" --moi-update-protocol)" = moi-client-update-v1 ] || fail 'unsupported updater'
-"$stage/moi-cli" update install --dir "$prefix" --skill-dir "$skill_dir" --channel @CHANNEL@ \
+[ "$("$stage/moi-cli" --moi-update-protocol)" = moi-client-update-v1 ] || fail 'This release contains an incompatible installer. Contact the release maintainer with the installation URL.'
+set -- update install --dir "$prefix" --skill-dir "$skill_dir" --channel @CHANNEL@ \
   --compatibility @COMPATIBILITY@ --astra-url "$client_api_url"
+if [ -f "$prefix/installation.json" ]; then
+  # Only an existing installation can disagree with its saved state. Fresh
+  # installs retain the updater's interactive download and activation display.
+  if [ "$curl_progress" = --progress-bar ]; then printf '%s\n' 'Checking the existing installation and installing the selected release...' >&2; fi
+  if "$stage/moi-cli" "$@" 2>"$stage/install.err"; then
+    cat "$stage/install.err" >&2
+  else
+    status=$?
+    IFS= read -r first_line < "$stage/install.err" || :
+    case "$first_line" in
+      CLI_UPDATE_POINTER_STATE_MISMATCH|CLI_UPDATE_POINTER_STATE_MISMATCH:*)
+        {
+          printf '%s\n' 'The installed Astra client files do not match the saved installation record.' \
+            '1. Quit local Astra, astra-edge and moi-cli processes. Keep your sign-in and workspace data.' \
+            '2. Back up only the client installation. Run in a POSIX shell:'
+          printf '   backup=$(mktemp -d %s) && mv %s "$backup/client" && echo "Backup: $backup/client"\n' \
+            "$(quote_shell "$prefix.backup.XXXXXX")" "$(quote_shell "$prefix")"
+          printf '%s\n' '3. Repeat the original installation command for this environment, with the same --dir and --skill-dir options if used.'
+@PROD_RECOVERY@          printf '4. Verify the repaired installation: %s update\n' "$(quote_shell "$prefix/bin/astra")"
+          sed '1d' "$stage/install.err"
+        } >&2;;
+      *)
+        if [ -s "$stage/install.err" ]; then
+          cat "$stage/install.err" >&2
+        else
+          printf 'The release installer exited with status %s. Report the installation URL and this status to the release maintainer.\n' "$status" >&2
+        fi;;
+    esac
+    exit "$status"
+  fi
+  rm -f "$stage/install.err"
+else
+  "$stage/moi-cli" "$@"
+fi
 client_setup
 '''
+    prod_recovery = ""
+    if channel == "https://astra-suite.oss-cn-hangzhou.aliyuncs.com/channels/stable.json":
+        prod_recovery = r"""          if [ "$installer_argc" -eq 0 ]; then
+            printf '%s\n' '   curl -fsSL https://get.matrixorigin.cn/astra | sh'
+          fi
+"""
     return (template.replace("@CASES@", "\n".join(cases))
             .replace("@SETUP_FUNCTIONS@", Path(__file__).with_name("client_setup.sh").read_text())
             .replace("@CLIENT_URL@", shlex.quote(client_url))
+            .replace("@PROD_RECOVERY@", prod_recovery)
             .replace("@CHANNEL@", shlex.quote(channel))
             .replace("@COMPATIBILITY@", shlex.quote(compatibility))
             .replace("@CURL@", "--proto '=https' --tlsv1.2")).encode()

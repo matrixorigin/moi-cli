@@ -75,15 +75,15 @@ func (parameters catalogInfoParameters) options(fs *flag.FlagSet) []sdk.CatalogI
 
 type catalogTableLookupParameters struct {
 	name         string
-	databaseID   int
+	dbName       string
 	databaseName string
 	includeStats bool
 }
 
 func addCatalogTableLookupFlags(fs *flag.FlagSet) *catalogTableLookupParameters {
 	parameters := &catalogTableLookupParameters{}
-	fs.StringVar(&parameters.name, "name", "", "Table name")
-	fs.IntVar(&parameters.databaseID, "database-id", 0, "Database ID")
+	fs.StringVar(&parameters.name, "table-name", "", "Table name")
+	fs.StringVar(&parameters.dbName, "db-name", "", "Database name")
 	fs.StringVar(&parameters.databaseName, "database-name", "", "System database name")
 	fs.BoolVar(&parameters.includeStats, "include-stats", true, "Include table statistics")
 	return parameters
@@ -93,12 +93,6 @@ func (parameters catalogTableLookupParameters) options(fs *flag.FlagSet) []sdk.T
 	var options []sdk.TableLookupOption
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "name":
-			options = append(options, sdk.WithTableLookupName(parameters.name))
-		case "database-id":
-			options = append(options, sdk.WithTableLookupDatabaseID(parameters.databaseID))
-		case "database-name":
-			options = append(options, sdk.WithTableLookupDatabaseName(parameters.databaseName))
 		case "include-stats":
 			options = append(options, sdk.WithTableLookupIncludeStats(parameters.includeStats))
 		}
@@ -110,7 +104,7 @@ type catalogTableDataParameters struct {
 	page         int
 	pageSize     int
 	name         string
-	databaseID   int
+	dbName       string
 	databaseName string
 	previewLines int
 	includeTotal bool
@@ -120,8 +114,8 @@ func addCatalogTableDataFlags(fs *flag.FlagSet) *catalogTableDataParameters {
 	parameters := &catalogTableDataParameters{}
 	fs.IntVar(&parameters.page, "page", 0, "Page number")
 	fs.IntVar(&parameters.pageSize, "page-size", 0, "Page size")
-	fs.StringVar(&parameters.name, "name", "", "Table name")
-	fs.IntVar(&parameters.databaseID, "database-id", 0, "Database ID")
+	fs.StringVar(&parameters.name, "table-name", "", "Table name")
+	fs.StringVar(&parameters.dbName, "db-name", "", "Database name")
 	fs.StringVar(&parameters.databaseName, "database-name", "", "System database name")
 	fs.IntVar(&parameters.previewLines, "preview-lines", 0, "Preview row limit")
 	fs.BoolVar(&parameters.includeTotal, "include-total", true, "Include total row count")
@@ -136,12 +130,6 @@ func (parameters catalogTableDataParameters) options(fs *flag.FlagSet) []sdk.Tab
 			options = append(options, sdk.WithTableDataPage(parameters.page))
 		case "page-size":
 			options = append(options, sdk.WithTableDataPageSize(parameters.pageSize))
-		case "name":
-			options = append(options, sdk.WithTableDataName(parameters.name))
-		case "database-id":
-			options = append(options, sdk.WithTableDataDatabaseID(parameters.databaseID))
-		case "database-name":
-			options = append(options, sdk.WithTableDataDatabaseName(parameters.databaseName))
 		case "preview-lines":
 			options = append(options, sdk.WithTablePreviewLines(parameters.previewLines))
 		case "include-total":
@@ -162,6 +150,34 @@ func loadJSONBytes(inline, file string) ([]byte, error) {
 		return []byte(inline), nil
 	}
 	return nil, nil
+}
+
+const jsonWhitespace = " \t\n\r"
+
+func requireJSONBytes(command, inline, file string) ([]byte, error) {
+	return requireJSONBytesFor(command, inline, file, jsonBody)
+}
+
+func requireJSONBytesFor(command, inline, file string, kind jsonInputKind) ([]byte, error) {
+	raw, err := loadJSONBytes(inline, file)
+	if err != nil {
+		return nil, err
+	}
+	if len(bytes.Trim(raw, jsonWhitespace)) == 0 {
+		return nil, &LocalInputError{Code: CodeJSONInputRequired, command: command, jsonKind: kind}
+	}
+	return raw, nil
+}
+
+func optionalJSONBytes(inline, file string) ([]byte, error) {
+	raw, err := loadJSONBytes(inline, file)
+	if err != nil {
+		return nil, err
+	}
+	if len(bytes.Trim(raw, jsonWhitespace)) == 0 {
+		return []byte("{}"), nil
+	}
+	return raw, nil
 }
 
 func unmarshalJSONUseNumber(data []byte, target any) error {
@@ -186,8 +202,15 @@ func unmarshalProductJSON(data []byte, target proto.Message) error {
 }
 
 func loadJSONFile[T any](path string) (T, error) {
+	return decodeJSONFile[T](loadJSONBytes("", path))
+}
+
+func loadRequiredJSONFile[T any](path, command string) (T, error) {
+	return decodeJSONFile[T](requireJSONBytesFor(command, "", path, jsonFile))
+}
+
+func decodeJSONFile[T any](data []byte, err error) (T, error) {
 	var value T
-	data, err := loadJSONBytes("", path)
 	if err != nil {
 		return value, err
 	}
@@ -359,4 +382,29 @@ func runWorkspaceRequest(ctx *Context, fs *flag.FlagSet, args []string, workspac
 		return err
 	}
 	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
+}
+
+// flag reports an unknown option as a parser error. Keep the removed option out
+// of FlagSet so it is never advertised or recognized as a supported option.
+func parseNamedTableFlags(flags *flag.FlagSet, args []string, replacement string) error {
+	return parseRemovedTableFlag(flags, args, "table-ids", replacement)
+}
+
+func parseRemovedTableFlag(flags *flag.FlagSet, args []string, removed, replacement string) error {
+	return parseRemovedTableFlags(flags, args, replacement, removed)
+}
+
+func parseRemovedTableFlags(flags *flag.FlagSet, args []string, replacement string, removed ...string) error {
+	output := flags.Output()
+	var diagnostics bytes.Buffer
+	flags.SetOutput(&diagnostics)
+	err := flags.Parse(args)
+	flags.SetOutput(output)
+	for _, name := range removed {
+		if err != nil && err.Error() == "flag provided but not defined: -"+name {
+			return fmt.Errorf("--%s is no longer supported. Use %s", name, replacement)
+		}
+	}
+	_, _ = diagnostics.WriteTo(output)
+	return err
 }

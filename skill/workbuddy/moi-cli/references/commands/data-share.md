@@ -11,7 +11,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 - `--name`: name
 - `--source-database-id`: source database ID
-- `--table-ids`: MatrixOne table rel_ids (comma-separated; required for selected)
+- `--table-names`: MatrixOne table names (comma-separated; required for selected)
 - `--table-scope-mode`: table scope mode: all or selected
 - `--target-workspace-ids`: target workspace IDs (comma-separated)
 - `--workspace-id`: Workspace ID (default: from config)
@@ -57,6 +57,8 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 ## data-share update-publish
 
 - `--publish-id`: publishID
+- `--table-names`: Replacement MatrixOne table names (comma-separated; use with selected scope)
+- `--table-scope-mode`: Replacement scope: all or selected (provide when changing tables)
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## data-share workspace-names-result

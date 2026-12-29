@@ -39,7 +39,7 @@ func runDashboardServiceConnectWebSocket(ctx *Context, args []string) (resultErr
 	switch *action {
 	case "ping", "preview":
 	case "create-chart", "update-chart":
-		rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+		rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 		if err != nil {
 			return err
 		}

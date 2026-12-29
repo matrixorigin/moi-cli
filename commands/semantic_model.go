@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"flag"
@@ -12,6 +13,28 @@ import (
 	sdk "github.com/matrixorigin/moi-go-sdk/v5"
 	"google.golang.org/protobuf/encoding/protojson"
 )
+
+func decodeStrictJSON(data []byte, target any) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(target); err != nil {
+		return err
+	}
+	if err := decoder.Decode(new(any)); err != io.EOF {
+		return fmt.Errorf("expected one JSON value")
+	}
+	return nil
+}
+
+func loadStrictJSONFile[T any](path string) (T, error) {
+	var value T
+	data, err := loadJSONBytes("", path)
+	if err != nil {
+		return value, err
+	}
+	err = decodeStrictJSON(data, &value)
+	return value, err
+}
 
 // Both import commands accept the same SDK input. Keep their help and offline
 // schema guidance together; business validation remains owned by the server.
@@ -28,8 +51,8 @@ func semanticModelSourceGuidance() map[string]any {
 				"notes":    "Use an existing Catalog file. Supply VolumeID for its authoritative volume, especially for shared files; omission uses the server's file lookup.",
 			},
 			"catalog_table": map[string]any{
-				"required": []string{"SourceType", "TableID"},
-				"notes":    "TableID must be a positive existing Catalog table ID, not a table name.",
+				"required": []string{"SourceType", "DBName", "TableName"},
+				"notes":    "Specify the exact database and table names.",
 			},
 		},
 		"upload_kinds": map[string]string{
@@ -39,7 +62,7 @@ func semanticModelSourceGuidance() map[string]any {
 		"examples": map[string][]sdk.SemanticModelSourceInput{
 			"local_file":    {{SourceType: "local_file", FileID: "uploaded-file-id", FileName: "manual.md"}},
 			"catalog_file":  {{SourceType: "catalog_file", FileID: "catalog-file-id", VolumeID: 29}},
-			"catalog_table": {{SourceType: "catalog_table", TableID: 42}},
+			"catalog_table": {{SourceType: "catalog_table", DBName: "sales", TableName: "orders"}},
 		},
 		"verification": "Inspect the returned sources and jobs, then use semantic-model list-sources and list-source-jobs to check ingestion. An accepted request does not mean indexing has completed.",
 	}
@@ -141,8 +164,6 @@ func ExecuteSemanticModelCommand(ctx *Context, args []string) error {
 		return runKnowledgeServiceCheckSourceExistence(ctx, args[1:])
 	case "append-sources":
 		return runKnowledgeServiceAppendSources(ctx, args[1:])
-	case "backfill-legacy-sources":
-		return runKnowledgeServiceBackfillLegacySources(ctx, args[1:])
 	case "delete-source":
 		return runKnowledgeServiceDeleteSource(ctx, args[1:])
 	case "get-source-document":
@@ -219,7 +240,6 @@ Subcommands:
   list-sources-page                KnowledgeService.ListSourcesPage
   check-source-existence           KnowledgeService.CheckSourceExistence
   append-sources                   KnowledgeService.AppendSources
-  backfill-legacy-sources          KnowledgeService.BackfillLegacySources
   delete-source                    KnowledgeService.DeleteSource
   get-source-document              KnowledgeService.GetSourceDocument
   update-source-governance         KnowledgeService.UpdateSourceGovernance
@@ -462,6 +482,8 @@ func runKnowledgeServiceCreateWithSources(ctx *Context, args []string) error {
 	description := fs.String("description", "", "Knowledge base description")
 	filesFile := fs.String("files-file", "", "JSON file containing semantic file configuration")
 	imageIndexEnabled := fs.Bool("image-index-enabled", false, "Enable image vector index")
+	textDimension := fs.Int("embedding-dimension", 0, "Text embedding dimension")
+	imageDimension := fs.Int("image-embedding-dimension", 0, "Image embedding dimension")
 	targetCatalogID := fs.Int64("target-catalog-id", 0, "Target Catalog ID (omit to let MOI choose)")
 	sourceSelectionsFile := fs.String("source-selections-file", "", "JSON file containing Catalog source selections")
 	bodyJSON := fs.String("json", "", "JSON array of source objects; use --help or schema for source types and required fields")
@@ -484,7 +506,7 @@ func runKnowledgeServiceCreateWithSources(ctx *Context, args []string) error {
 	}
 	var sources []sdk.SemanticModelSourceInput
 	if len(rawBody) > 0 {
-		if err := json.Unmarshal(rawBody, &sources); err != nil {
+		if err := decodeStrictJSON(rawBody, &sources); err != nil {
 			return fmt.Errorf("parse --json: %w", err)
 		}
 	}
@@ -497,6 +519,10 @@ func runKnowledgeServiceCreateWithSources(ctx *Context, args []string) error {
 			opts = append(opts, sdk.WithSemanticModelWithSourcesDescription(*description))
 		case "image-index-enabled":
 			opts = append(opts, sdk.WithSemanticModelWithSourcesImageIndexEnabled(*imageIndexEnabled))
+		case "embedding-dimension":
+			opts = append(opts, sdk.WithSemanticModelWithSourcesEmbeddingDimension(*textDimension))
+		case "image-embedding-dimension":
+			opts = append(opts, sdk.WithSemanticModelWithSourcesImageEmbeddingDimension(*imageDimension))
 		}
 	})
 	if *filesFile != "" {
@@ -507,7 +533,7 @@ func runKnowledgeServiceCreateWithSources(ctx *Context, args []string) error {
 		opts = append(opts, sdk.WithSemanticModelWithSourcesFiles(files))
 	}
 	if *sourceSelectionsFile != "" {
-		selections, err := loadJSONFile[[]sdk.SemanticModelSourceSelectionInput](*sourceSelectionsFile)
+		selections, err := loadStrictJSONFile[[]sdk.SemanticModelSourceSelectionInput](*sourceSelectionsFile)
 		if err != nil {
 			return fmt.Errorf("parse --source-selections-file: %w", err)
 		}
@@ -526,6 +552,8 @@ func runKnowledgeServiceCreateEmpty(ctx *Context, args []string) error {
 	name := fs.String("name", "", "knowledge base name and immutable Catalog database name")
 	description := fs.String("description", "", "knowledge base description")
 	imageIndexEnabled := fs.Bool("image-index-enabled", false, "Enable image vector index")
+	textDimension := fs.Int("embedding-dimension", 0, "Text embedding dimension")
+	imageDimension := fs.Int("image-embedding-dimension", 0, "Image embedding dimension")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli semantic-model create-empty [options]\n\nProduct SDK: KnowledgeService.CreateEmpty\n\nOptions:\n")
 		fs.PrintDefaults()
@@ -538,6 +566,14 @@ func runKnowledgeServiceCreateEmpty(ctx *Context, args []string) error {
 		return err
 	}
 	opts := semanticModelEmptyCLIOptions(fs, *description, *imageIndexEnabled)
+	fs.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "embedding-dimension":
+			opts = append(opts, sdk.WithSemanticModelEmptyEmbeddingDimension(*textDimension))
+		case "image-embedding-dimension":
+			opts = append(opts, sdk.WithSemanticModelEmptyImageEmbeddingDimension(*imageDimension))
+		}
+	})
 	result, err := ctx.Client.Knowledge(wid).CreateEmpty(context.Background(), *name, opts...)
 	if err != nil {
 		return err
@@ -628,7 +664,7 @@ func runKnowledgeServicePreviewSourceSelectionCounts(ctx *Context, args []string
 	}
 	var selections []sdk.SemanticModelSourceSelectionInput
 	if len(rawBody) > 0 {
-		if err := json.Unmarshal(rawBody, &selections); err != nil {
+		if err := decodeStrictJSON(rawBody, &selections); err != nil {
 			return fmt.Errorf("parse --json: %w", err)
 		}
 	}
@@ -662,7 +698,7 @@ func runKnowledgeServicePreviewModelSourceSelectionCounts(ctx *Context, args []s
 	}
 	var selections []sdk.SemanticModelSourceSelectionInput
 	if len(rawBody) > 0 {
-		if err := json.Unmarshal(rawBody, &selections); err != nil {
+		if err := decodeStrictJSON(rawBody, &selections); err != nil {
 			return fmt.Errorf("parse --json: %w", err)
 		}
 	}
@@ -677,6 +713,11 @@ func runKnowledgeServiceListSources(ctx *Context, args []string) error {
 	fs := flag.NewFlagSet("semantic-model list-sources", flag.ExitOnError)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
 	modelID := fs.String("model-id", "", "modelID")
+	search := fs.String("search", "", "Search source names or table names")
+	sourceType := fs.String("source-type", "", "Filter by source type: file or table")
+	status := fs.String("status", "", "Filter by ingest status: completed, processing, or failed")
+	enabled := fs.String("enabled", "", "Filter by effective enabled state: true or false")
+	sortBy := fs.String("sort", "", "Sort by updated_desc or updated_asc")
 	includeDisplayStatus := fs.Bool("include-display-status", false, "Include source display status")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli semantic-model list-sources [options]\n\nProduct SDK: KnowledgeService.ListSources\n\nOptions:\n")
@@ -689,7 +730,7 @@ func runKnowledgeServiceListSources(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	result, err := ctx.Client.Knowledge(wid).ListSources(context.Background(), *modelID, semanticModelSourceListCLIOptions(fs, *includeDisplayStatus)...)
+	result, err := ctx.Client.Knowledge(wid).ListSources(context.Background(), *modelID, semanticModelSourceListCLIOptions(*search, *sourceType, *status, *enabled, *sortBy, fs, *includeDisplayStatus)...)
 	if err != nil {
 		return err
 	}
@@ -726,6 +767,11 @@ func runKnowledgeServiceListSourcesPage(ctx *Context, args []string) error {
 	modelID := fs.String("model-id", "", "modelID")
 	page := fs.Int("page", 0, "page")
 	pageSize := fs.Int("page-size", 0, "pageSize")
+	search := fs.String("search", "", "Search source names or table names")
+	sourceType := fs.String("source-type", "", "Filter by source type: file or table")
+	status := fs.String("status", "", "Filter by ingest status: completed, processing, or failed")
+	enabled := fs.String("enabled", "", "Filter by effective enabled state: true or false")
+	sortBy := fs.String("sort", "", "Sort by updated_desc or updated_asc")
 	includeDisplayStatus := fs.Bool("include-display-status", false, "Include source display status")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli semantic-model list-sources-page [options]\n\nProduct SDK: KnowledgeService.ListSourcesPage\n\nOptions:\n")
@@ -738,15 +784,22 @@ func runKnowledgeServiceListSourcesPage(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	result, err := ctx.Client.Knowledge(wid).ListSourcesPage(context.Background(), *modelID, *page, *pageSize, semanticModelSourceListCLIOptions(fs, *includeDisplayStatus)...)
+	result, err := ctx.Client.Knowledge(wid).ListSourcesPage(context.Background(), *modelID, *page, *pageSize, semanticModelSourceListCLIOptions(*search, *sourceType, *status, *enabled, *sortBy, fs, *includeDisplayStatus)...)
 	if err != nil {
 		return err
 	}
 	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
 }
 
-func semanticModelSourceListCLIOptions(fs *flag.FlagSet, includeDisplayStatus bool) []sdk.QueryOption {
+func semanticModelSourceListCLIOptions(search, sourceType, status, enabled, sortBy string, fs *flag.FlagSet, includeDisplayStatus bool) []sdk.QueryOption {
 	var options []sdk.QueryOption
+	for key, value := range map[string]string{
+		"search": search, "source_type": sourceType, "status": status, "enabled": enabled, "sort": sortBy,
+	} {
+		if value != "" {
+			options = append(options, sdk.WithQueryParam(key, value))
+		}
+	}
 	fs.Visit(func(f *flag.Flag) {
 		if f.Name == "include-display-status" {
 			options = append(options, sdk.WithQueryParam("include_display_status", strconv.FormatBool(includeDisplayStatus)))
@@ -756,27 +809,32 @@ func semanticModelSourceListCLIOptions(fs *flag.FlagSet, includeDisplayStatus bo
 }
 
 func runKnowledgeServiceCheckSourceExistence(ctx *Context, args []string) error {
-	fs := flag.NewFlagSet("semantic-model check-source-existence", flag.ExitOnError)
+	fs := flag.NewFlagSet("semantic-model check-source-existence", flag.ContinueOnError)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
 	modelID := fs.String("model-id", "", "modelID")
 	fileIDs := fs.String("file-ids", "", "fileIDs (comma-separated)")
-	tableIDs := fs.String("table-ids", "", "tableIDs (comma-separated)")
+	tables := fs.String("tables", "[]", "JSON array of {db_name, table_name} objects")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli semantic-model check-source-existence [options]\n\nProduct SDK: KnowledgeService.CheckSourceExistence\n\nOptions:\n")
 		fs.PrintDefaults()
 	}
-	if err := fs.Parse(args); err != nil {
+	if err := parseNamedTableFlags(fs, args, "--tables"); err != nil {
 		return err
 	}
 	wid, err := resolveWorkspaceID(ctx, *workspaceID)
 	if err != nil {
 		return err
 	}
-	parsedTableIDs, err := parseInt64CSV(*tableIDs)
-	if err != nil {
-		return fmt.Errorf("--table-ids: %w", err)
+	var names []*sdk.KnowledgeTableName
+	if err := decodeStrictJSON([]byte(*tables), &names); err != nil {
+		return fmt.Errorf("--tables: %w", err)
 	}
-	result, err := ctx.Client.Knowledge(wid).CheckSourceExistence(context.Background(), *modelID, splitCSVFlag(fs, "file-ids", *fileIDs), parsedTableIDs)
+	for _, name := range names {
+		if name.GetDbName() == "" || name.GetTableName() == "" {
+			return fmt.Errorf("--tables: db_name and table_name are required")
+		}
+	}
+	result, err := ctx.Client.Knowledge(wid).CheckSourceExistence(context.Background(), *modelID, splitCSVFlag(fs, "file-ids", *fileIDs), names)
 	if err != nil {
 		return err
 	}
@@ -808,41 +866,19 @@ func runKnowledgeServiceAppendSources(ctx *Context, args []string) error {
 	}
 	var sources []sdk.SemanticModelSourceInput
 	if len(rawBody) > 0 {
-		if err := json.Unmarshal(rawBody, &sources); err != nil {
+		if err := decodeStrictJSON(rawBody, &sources); err != nil {
 			return fmt.Errorf("parse --json: %w", err)
 		}
 	}
 	var opts []sdk.SemanticModelAppendSourcesOption
 	if *sourceSelectionsFile != "" {
-		selections, err := loadJSONFile[[]sdk.SemanticModelSourceSelectionInput](*sourceSelectionsFile)
+		selections, err := loadStrictJSONFile[[]sdk.SemanticModelSourceSelectionInput](*sourceSelectionsFile)
 		if err != nil {
 			return fmt.Errorf("parse --source-selections-file: %w", err)
 		}
 		opts = append(opts, sdk.WithSemanticModelAppendSourceSelections(selections...))
 	}
 	result, err := ctx.Client.Knowledge(wid).AppendSources(context.Background(), *modelID, sources, opts...)
-	if err != nil {
-		return err
-	}
-	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
-}
-
-func runKnowledgeServiceBackfillLegacySources(ctx *Context, args []string) error {
-	fs := flag.NewFlagSet("semantic-model backfill-legacy-sources", flag.ExitOnError)
-	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
-	modelID := fs.String("model-id", "", "modelID")
-	fs.Usage = func() {
-		fmt.Fprintf(os.Stderr, "Usage: moi-cli semantic-model backfill-legacy-sources [options]\n\nProduct SDK: KnowledgeService.BackfillLegacySources\n\nOptions:\n")
-		fs.PrintDefaults()
-	}
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-	wid, err := resolveWorkspaceID(ctx, *workspaceID)
-	if err != nil {
-		return err
-	}
-	result, err := ctx.Client.Knowledge(wid).BackfillLegacySources(context.Background(), *modelID)
 	if err != nil {
 		return err
 	}
@@ -1176,7 +1212,7 @@ func runKnowledgeServiceSubmitEmbeddingUpdate(ctx *Context, args []string) error
 	if err != nil {
 		return err
 	}
-	raw, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	raw, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -1496,7 +1532,7 @@ func runKnowledgeServiceImportModel(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -1527,7 +1563,7 @@ func runKnowledgeServiceImportModels(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}

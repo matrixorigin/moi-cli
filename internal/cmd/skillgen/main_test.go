@@ -52,6 +52,20 @@ func TestGeneratedReferencesAreCurrent(t *testing.T) {
 	}
 }
 
+func TestIAMPermissionResourceReferences(t *testing.T) {
+	doc, err := os.ReadFile(filepath.Join("..", "..", "..", "skill", "moi-cli", "references", "commands", "iam.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"iam list-permission-resources", "iam batch-describe-permission-resources"} {
+		_, section, found := strings.Cut(string(doc), "## "+name+"\n")
+		section, _, _ = strings.Cut(section, "\n## ")
+		if !found || !strings.Contains(section, "--resource-id") {
+			t.Errorf("missing --resource-id in %s reference", name)
+		}
+	}
+}
+
 func TestQuoteReferenceMatchesSupportedKnowledgeOperations(t *testing.T) {
 	commands, err := collect(filepath.Join("..", "..", ".."))
 	if err != nil {

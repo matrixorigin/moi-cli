@@ -53,9 +53,13 @@ func selector(call *ast.CallExpr, receiver, name string) bool {
 	return ok && i.Name == receiver
 }
 
+func jsonFileDecoder(name string) bool {
+	return name == "loadJSONFile" || name == "loadStrictJSONFile" || name == "loadRequiredJSONFile"
+}
+
 func customJSONDecoder(call *ast.CallExpr) bool {
 	decoder, ok := call.Fun.(*ast.Ident)
-	return ok && (decoder.Name == "unmarshalProductJSON" || decoder.Name == "unmarshalJSONUseNumber")
+	return ok && (decoder.Name == "unmarshalProductJSON" || decoder.Name == "unmarshalJSONUseNumber" || decoder.Name == "decodeStrictJSON")
 }
 
 func flagOption(call *ast.CallExpr) (option, bool) {
@@ -124,7 +128,7 @@ func helperJSONFileInputs(fn *ast.FuncDecl) map[int]string {
 			return true
 		}
 		decoder, ok := typed.X.(*ast.Ident)
-		if !ok || decoder.Name != "loadJSONFile" {
+		if !ok || !jsonFileDecoder(decoder.Name) {
 			return true
 		}
 		argument, ok := call.Args[0].(*ast.Ident)
@@ -212,7 +216,7 @@ func scanFunction(fn *ast.FuncDecl, helperInputs map[string]map[int]string) (com
 				}
 			}
 			if typed, ok := n.Fun.(*ast.IndexExpr); ok {
-				if fn, ok := typed.X.(*ast.Ident); ok && fn.Name == "loadJSONFile" {
+				if fn, ok := typed.X.(*ast.Ident); ok && jsonFileDecoder(fn.Name) {
 					if pointer, ok := n.Args[0].(*ast.StarExpr); ok {
 						if variable, ok := pointer.X.(*ast.Ident); ok && flagVars[variable.Name] != "" {
 							var b bytes.Buffer
@@ -490,7 +494,7 @@ func collect(root string) ([]command, error) {
 			helperInputs[fn.Name.Name] = inputs
 		}
 	}
-	sharedCommands := map[string]command{"addKnowledgeQuoteFlag": {}, "addUploadFlags": {}, "runSQLStatement": {}, "runWorkspaceChatCompletion": {}, "runWorkflowDynamicServiceCommand": {}, "addWorkflowExecutionInputFlags": {}, "addComputeSpecFlags": {}, "addComputeResourceUpdateFlags": {}, "addSQLQueryFlags": {}, "addSQLHistoryRangeFlags": {}, "addSQLHistoryFilterFlags": {}, "addWorkflowTemplateFlags": {}, "loadWorkflowMOWLGraph": {}, "addResourceTagPageFlags": {}, "addProviderBackendCreateFlags": {}, "addProviderBackendUpdateFlags": {}, "addProviderBackendProbeFlags": {}, "addProviderRouterFlags": {}}
+	sharedCommands := map[string]command{"iamResourceIDsFlag": {}, "addKnowledgeQuoteFlag": {}, "addUploadFlags": {}, "addCatalogTableLookupFlags": {}, "addCatalogTableDataFlags": {}, "runSQLStatement": {}, "runWorkspaceChatCompletion": {}, "runWorkflowDynamicServiceCommand": {}, "addWorkflowExecutionInputFlags": {}, "addComputeSpecFlags": {}, "addComputeResourceUpdateFlags": {}, "addSQLQueryFlags": {}, "addSQLHistoryRangeFlags": {}, "addSQLHistoryFilterFlags": {}, "addWorkflowTemplateFlags": {}, "loadWorkflowMOWLGraph": {}, "addResourceTagPageFlags": {}, "addProviderBackendCreateFlags": {}, "addProviderBackendUpdateFlags": {}, "addProviderBackendProbeFlags": {}, "addProviderRouterFlags": {}}
 	for _, fn := range funcs {
 		if _, shared := sharedCommands[fn.Name.Name]; shared {
 			c, err := scanFunction(fn, helperInputs)

@@ -2,19 +2,15 @@
 
 ## 列出工作区的知识库
 
-当前工作区已确认时，直接执行：
+先按[Workspace 与 ID](../contracts/native-task-entry.md#workspace-与-id)确定目标工作区；不得直接执行 `semantic-model list` 探测默认配置。然后用该工作区的真实 ID 查询，读取返回的 `items`（`WORKSPACE_ID` 换成真实 ID）：
 
 ```sh
-moi-cli -o -no-interactive semantic-model list
+moi-cli -o -no-interactive -workspace-id WORKSPACE_ID semantic-model list
+# 仅当上一页的 next_page_token 非空时继续；token 原样使用。
+moi-cli -o -no-interactive -workspace-id WORKSPACE_ID semantic-model list --query-param "page_token=$next_page_token"
 ```
 
-读取返回的 `items`。若需完整清单且 `next_page_token` 非空，把它原样作为下一页的 `page_token`，继续查询同一工作区，直到没有下一页：
-
-```sh
-moi-cli -o -no-interactive semantic-model list --query-param "page_token=$next_page_token"
-```
-
-只有用户明确要求查询多个工作区且身份获准时，才对这些工作区分别指定 `-workspace-id ID`。各工作区的第一页可一起发起，同一工作区的后续页依次使用上一页的 token。
+用户明确要求查询多个工作区时，各工作区的第一页可一起发起，同一工作区的后续页必须依次使用上一页的 token；不能把不同工作区的 `items` 或分页 token 混用。
 
 ## 创建入口与配置归属
 
@@ -57,10 +53,10 @@ drawing 类型、图片 embedding 绑定或真实图片准备/问答验收。
 ## 新建知识库
 
 ```text
-moi-cli -o -no-interactive -workspace-id "$workspace_id" semantic-model upload-local-file --file-path "$file_path"
+moi-cli -o -no-interactive -workspace-id WORKSPACE_ID semantic-model upload-local-file --file-path "$file_path"
 moi-cli schema semantic-model create-with-sources
 moi-cli schema semantic-model create-with-sources --validate-file "$sources_file"
-moi-cli -o -no-interactive -workspace-id "$workspace_id" semantic-model create-with-sources --name "$name" --json-file "$sources_file"
+moi-cli -o -no-interactive -workspace-id WORKSPACE_ID semantic-model create-with-sources --name "$name" --json-file "$sources_file"
 ```
 
 上传返回 `file_id`，可能不返回 `original_name`；缺失时沿用本次明确上传的文件名。source JSON 使用 CLI 的 `SourceType: local_file`、
@@ -71,8 +67,8 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" semantic-model create-w
 保存返回的 `model.id`、source ID 和 job ID，再查询：
 
 ```text
-moi-cli -o -no-interactive -workspace-id "$workspace_id" semantic-model list-source-jobs --model-id "$model_id"
-moi-cli -o -no-interactive -workspace-id "$workspace_id" semantic-model list-sources --model-id "$model_id"
+moi-cli -o -no-interactive -workspace-id WORKSPACE_ID semantic-model list-source-jobs --model-id "$model_id"
+moi-cli -o -no-interactive -workspace-id WORKSPACE_ID semantic-model list-sources --model-id "$model_id"
 ```
 
 accepted 或 job 创建不等于解析、索引和可检索。已有知识库使用 `upload-model-local-file`、
@@ -116,13 +112,9 @@ source 数量、旧知识库记录或 `vector_reuse` 建立血缘。
 索引不能证明当前新提交处理了文件。
 
 列表返回数量与 total 分开记录。需要完整分页观察时使用
-`list-sources-page --model-id ... --page ... --page-size ...`，但不能假定它与 `list-sources`
-统计同一集合：本轮一个库的正式来源为2个，分页返回3项，第三项是
-`governance_status=legacy_unbound`、`legacy_origin=lineage_register` 的历史候选，没有正式 source_id。
-保存 `legacy_backfill_required` 和治理状态，分别报告已管理来源与未绑定候选，不能把候选视为可检索资料。
-`check-source-existence --file-i-ds` 可核对指定 file ID 是否已是正式来源；本次只返回新版，未返回旧候选。
+`list-sources-page --model-id ... --page ... --page-size ...`。
+`check-source-existence --file-i-ds` 可核对指定 file ID 是否已是正式来源。
 按页合并时保留身份与分类；完整性同时检查 total、页大小和末页，不能靠缺少 items 单独推断总数为零。
-不要因发现历史候选就自动 backfill/reconcile，否则可能把用户已移除的旧资料再次纳入。
 当前生产验收中 `list-source-jobs` 对已完成图片知识库返回过 `{}`，而同一 `model_id` 的
 `list-sources` 已返回 `ingest_status=succeeded`，Catalog file lineage 也能返回本次 producer
 case 和完整节点终态。此时 `{}` 只能标记“source-job 观察入口未给出记录”，不能声称没有准备任务，

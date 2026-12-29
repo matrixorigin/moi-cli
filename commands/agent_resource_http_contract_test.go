@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -202,6 +203,41 @@ func TestAgentVersionResourceSharedHTTPContracts(t *testing.T) {
 
 func TestAgentSkillResourceSharedHTTPContracts(t *testing.T) {
 	runAgentResourceSharedHTTPContracts(t, "agent_skill_http_contract.json")
+}
+
+// The shared cases exercise resource-any. The documented Skill revision
+// command uses resource-patch with a file containing the existing schema.
+func TestAgentSkillResourcePatchPreservesSchemaNumbers(t *testing.T) {
+	const patch = `{"expected_current_version":3,"instruction":{"body":"Revised","variables_schema":{"type":"object","properties":{"id":{"type":"integer","default":9007199254740993}}}}}`
+	path := filepath.Join(t.TempDir(), "patch.json")
+	if err := os.WriteFile(path, []byte(patch), 0600); err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPatch || r.URL.Path != "/workspaces/workspace-1/skills/skill-1" {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+		body, err := io.ReadAll(r.Body)
+		if err != nil || !reflect.DeepEqual(agentResourceJSON(body), agentResourceJSON([]byte(patch))) {
+			t.Errorf("Skill PATCH changed the draft: %s (%v)", body, err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":0,"data":{"id":"skill-1","version":4}}`))
+	}))
+	defer server.Close()
+	client, err := sdk.New(server.URL, sdk.WithAPIKey("synthetic-key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	output := captureStdout(t, func() {
+		err = ExecuteAgentCommand(NewContext(client, "workspace-1", false, true, true), []string{
+			"resource-patch", "--resource", "skills", "--tail-path", "/skill-1", "--json-file", path,
+		})
+	})
+	if err != nil || !reflect.DeepEqual(agentResourceJSON([]byte(output)), agentResourceJSON([]byte(`{"id":"skill-1","version":4}`))) {
+		t.Fatalf("Skill revision result = %s, err = %v", output, err)
+	}
 }
 
 func TestAgentToolResourceSharedHTTPContracts(t *testing.T) {

@@ -77,7 +77,6 @@ class NativeSkillTests(unittest.TestCase):
                 "HOME": str(root), "PATH": os.defpath,
                 "MOI_ENDPOINT": f"http://127.0.0.1:{server.server_port}/newmoi",
                 "MOI_WORKSPACE_ID": "test-workspace", "MOI_API_KEY": "synthetic",
-                "MOI_RUNTIME_AUTHORIZATION": "Bearer synthetic",
             }
             def query(example, page_token=""):
                 executable, *args = shlex.split(example)

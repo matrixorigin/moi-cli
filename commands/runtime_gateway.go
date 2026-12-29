@@ -82,7 +82,7 @@ func runRuntimeGatewayServiceMCP(ctx *Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -115,7 +115,7 @@ func runRuntimeGatewayServiceResolveModel(ctx *Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -143,7 +143,7 @@ func runRuntimeGatewayServiceAuthorizeExecutor(ctx *Context, args []string) erro
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -166,7 +166,7 @@ func runRuntimeGatewayServiceApplyComputeBindingEvent(ctx *Context, args []strin
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -191,7 +191,7 @@ func runRuntimeGatewayServiceInvokeModel(ctx *Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}

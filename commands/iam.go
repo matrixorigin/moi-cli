@@ -618,12 +618,22 @@ func runIAMServiceObjectPermissionView(ctx *Context, args []string) error {
 	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
 }
 
+func iamResourceIDsFlag(fs *flag.FlagSet) *[]string {
+	resourceIDs := []string{}
+	fs.Func("resource-id", "IAM resource ID (repeatable)", func(value string) error {
+		resourceIDs = append(resourceIDs, value)
+		return nil
+	})
+	return &resourceIDs
+}
+
 func runIAMServiceListPermissionResources(ctx *Context, args []string) error {
 	fs := flag.NewFlagSet("iam list-permission-resources", flag.ExitOnError)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
 	resourceType := fs.String("resource-type", "", "IAM resource type")
 	actionID := fs.String("action-id", "", "IAM action ID")
 	purpose := fs.String("purpose", "", "Resource picker purpose")
+	resourceIDs := iamResourceIDsFlag(fs)
 	parentID := fs.String("parent-id", "", "Parent resource ID")
 	cursor := fs.String("cursor", "", "Pagination cursor")
 	search := fs.String("q", "", "Search text")
@@ -643,6 +653,8 @@ func runIAMServiceListPermissionResources(ctx *Context, args []string) error {
 	var opts []sdk.QueryOption
 	fs.Visit(func(current *flag.Flag) {
 		switch current.Name {
+		case "resource-id":
+			opts = append(opts, sdk.WithQueryValues("resource_id", *resourceIDs...))
 		case "parent-id":
 			opts = append(opts, sdk.WithQueryParam("parent_id", *parentID))
 		case "cursor":
@@ -667,11 +679,7 @@ func runIAMServiceBatchDescribePermissionResources(ctx *Context, args []string) 
 	resourceType := fs.String("resource-type", "", "IAM resource type")
 	actionID := fs.String("action-id", "", "IAM action ID")
 	purpose := fs.String("purpose", "", "Resource picker purpose")
-	resourceIDs := []string{}
-	fs.Func("resource-id", "IAM resource ID (repeatable)", func(value string) error {
-		resourceIDs = append(resourceIDs, value)
-		return nil
-	})
+	resourceIDs := iamResourceIDsFlag(fs)
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli iam batch-describe-permission-resources [options]\n\nProduct SDK: IAMService.BatchDescribePermissionResources\n\nOptions:\n")
 		fs.PrintDefaults()
@@ -685,7 +693,7 @@ func runIAMServiceBatchDescribePermissionResources(ctx *Context, args []string) 
 	}
 
 	result, err := ctx.Client.IAM(wid).BatchDescribePermissionResources(
-		context.Background(), *resourceType, *actionID, *purpose, resourceIDs)
+		context.Background(), *resourceType, *actionID, *purpose, *resourceIDs)
 	if err != nil {
 		return err
 	}

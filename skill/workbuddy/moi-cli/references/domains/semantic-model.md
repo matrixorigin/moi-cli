@@ -102,8 +102,6 @@ source 数量、旧知识库记录或 `vector_reuse` 建立血缘。
 列表返回数量与 total 分开记录。需要完整分页观察时使用
 `list-sources-page --model-id ... --page ... --page-size ...`，但不能假定它与 `list-sources`
 统计同一集合：本轮一个库的正式来源为2个，分页返回3项，第三项是
-`governance_status=legacy_unbound`、`legacy_origin=lineage_register` 的历史候选，没有正式 source_id。
-保存 `legacy_backfill_required` 和治理状态，分别报告已管理来源与未绑定候选，不能把候选视为可检索资料。
 `check-source-existence --file-i-ds` 可核对指定 file ID 是否已是正式来源；本次只返回新版，未返回旧候选。
 按页合并时保留身份与分类；完整性同时检查 total、页大小和末页，不能靠缺少 items 单独推断总数为零。
 不要因发现历史候选就自动 backfill/reconcile，否则可能把用户已移除的旧资料再次纳入。

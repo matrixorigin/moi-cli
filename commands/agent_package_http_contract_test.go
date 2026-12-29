@@ -212,3 +212,38 @@ func assertAgentPackageError(t *testing.T, err error, scenario agentPackageContr
 		t.Fatalf("details=%#v want=%#v", failure.Details, agentResourceJSON(envelope.Details))
 	}
 }
+
+func TestExportAgentPackageNamesMissingFlag(t *testing.T) {
+	client, err := sdk.New("https://moi.example.test/newmoi", sdk.WithAPIKey("synthetic-key"),
+		sdk.WithHTTPClient(&http.Client{Transport: rejectAgentPackageRequest{t: t}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	output := filepath.Join(t.TempDir(), "package.moiagent")
+	for _, test := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"missing version", []string{"export-agent-package", "--agent-id", "agent-1", "--output", output}, "--version is required"},
+		{"blank version", []string{"export-agent-package", "--agent-id", "agent-1", "--version", " ", "--output", output}, "--version is required"},
+		{"missing agent", []string{"export-agent-package", "--version", "1.0.0", "--output", output}, "--agent-id is required"},
+		{"blank agent", []string{"export-agent-package", "--agent-id", "  ", "--version", "1.0.0", "--output", output}, "--agent-id is required"},
+		{"both missing names agent first", []string{"export-agent-package", "--output", output}, "--agent-id is required"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			err := ExecuteAgentCommand(NewContext(client, "workspace-1", false, true, true), test.args)
+			if err == nil || err.Error() != test.want {
+				t.Fatalf("error = %v, want %q", err, test.want)
+			}
+		})
+	}
+}
+
+type rejectAgentPackageRequest struct{ t *testing.T }
+
+func (transport rejectAgentPackageRequest) RoundTrip(request *http.Request) (*http.Response, error) {
+	transport.t.Errorf("unexpected request %s %s", request.Method, request.URL.Path)
+	return nil, errors.New("invalid export reached the HTTP transport")
+}

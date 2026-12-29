@@ -7,7 +7,7 @@
 在任务目录执行；变量引用本次发现的真实对象，不覆盖用户原文件：
 
 ```text
-moi-cli -o -no-interactive -workspace-id "$workspace_id" catalog download-table --table-id "$table_id" --output "$table_csv"
+moi-cli -o -no-interactive -workspace-id "$workspace_id" catalog download-table --db-name "$db_name" --table-name "$table_name" --output "$table_csv"
 moi-cli -o -no-interactive -workspace-id "$workspace_id" sql download-query-result --statement-id "$statement_id" --output "$query_csv"
 moi-cli -o -no-interactive -workspace-id "$workspace_id" dashboard download-chart-result --dashboard-id "$dashboard_id" --chart-id "$chart_id" --output "$chart_csv"
 ```

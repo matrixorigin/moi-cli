@@ -8,6 +8,8 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
+
+	"github.com/matrixorigin/matrixflow/sdk/cli/internal/terminal"
 )
 
 // Explicit installer/update commands alone attach this display. Background
@@ -18,7 +20,7 @@ type progressDisplay struct {
 }
 
 func progressEnabled() bool {
-	return terminal(os.Stderr.Fd()) && os.Getenv("TERM") != "dumb" && os.Getenv("MOI_AGENT_CALL") != "1" && os.Getenv("CI") == ""
+	return terminal.HintsEnabled()
 }
 
 func (p *progressDisplay) clear() {

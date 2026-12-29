@@ -86,41 +86,33 @@ func TestAgentBuilderContextAcceptsExactProductNumbers(t *testing.T) {
 }
 
 func TestAgentBuilderMalformedResponsePreservesExistingFile(t *testing.T) {
-	for _, command := range []string{"context", "propose"} {
-		t.Run(command, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				w.Header().Set("Content-Type", "application/json")
-				_, _ = w.Write([]byte(`{"code":0,"data":{}}`))
-			}))
-			defer server.Close()
-			client, err := sdk.New(server.URL, sdk.WithAPIKey("test-key"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer client.Close()
-			directory := t.TempDir()
-			target := filepath.Join(directory, "result.json")
-			original := []byte(`{"previous":"complete result"}`)
-			if err := os.WriteFile(target, original, 0600); err != nil {
-				t.Fatal(err)
-			}
-			args := []string{"builder", command, "--output-file", target}
-			if command == "propose" {
-				input := filepath.Join(directory, "proposal.json")
-				if err := os.WriteFile(input, []byte(`{"config":{}}`), 0600); err != nil {
-					t.Fatal(err)
-				}
-				args = append(args, "--json-file", input)
-			}
-			err = ExecuteAgentCommand(NewContext(client, "workspace-1", false, true, true), args)
-			if !sdk.IsCode(err, "CLI_AGENT_BUILDER_RESPONSE_INVALID") {
-				t.Fatalf("malformed response must be an explicit failure: %v", err)
-			}
-			got, err := os.ReadFile(target)
-			if err != nil || string(got) != string(original) {
-				t.Fatalf("malformed response replaced existing file: %s %v", got, err)
-			}
-		})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":0,"data":{}}`))
+	}))
+	defer server.Close()
+	client, err := sdk.New(server.URL, sdk.WithAPIKey("test-key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	directory := t.TempDir()
+	target := filepath.Join(directory, "result.json")
+	original := []byte(`{"previous":"complete result"}`)
+	if err := os.WriteFile(target, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"builder", "context", "--output-file", target}
+	err = ExecuteAgentCommand(NewContext(client, "workspace-1", false, true, true), args)
+	if !sdk.IsCode(err, "CLI_AGENT_BUILDER_RESPONSE_INVALID") {
+		t.Fatalf("malformed response must be an explicit failure: %v", err)
+	}
+	got, err := os.ReadFile(target)
+	if err != nil || string(got) != string(original) {
+		t.Fatalf("malformed response replaced existing file: %s %v", got, err)
+	}
+	if err := ExecuteAgentCommand(NewContext(client, "workspace-1", false, true, true), []string{"builder", "propose", "--json-file", target}); err == nil || sdk.IsCode(err, "CLI_AGENT_BUILDER_RESPONSE_INVALID") {
+		t.Fatalf("a proposal must not be sent by the CLI: %v", err)
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -184,6 +185,55 @@ func TestRunnerSandboxCLIMatchSharedHTTPContract(t *testing.T) {
 			}
 			if !reflect.DeepEqual(decode(output), decode(encoded)) {
 				t.Errorf("CLI result=%s, want=%s", output, encoded)
+			}
+		})
+	}
+}
+
+func TestRunnerStatusRedirectedOutput(t *testing.T) {
+	binary, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const runner = `{"id":"demo","edge_agent_id":"runner-demo","phase":"pending"}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data := runner
+		switch r.URL.Path {
+		case "/newmoi/agent-runners":
+			data = "[" + runner + "]"
+		case "/newmoi/agent-runners/demo":
+		default:
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"code":"OK","data":`+data+`}`)
+	}))
+	defer server.Close()
+
+	// Both streams are captured together, as in a script using 2>&1.
+	for _, args := range [][]string{{"list"}, {"get", "--runner-id", "demo"}} {
+		t.Run(args[0], func(t *testing.T) {
+			flags := []string{"test-cli-entry", "-auth", "pat", "-api-key", "synthetic-key", "-workspace-id", "ws-a", "-endpoint", server.URL + "/newmoi", "runner"}
+			cmd := exec.CommandContext(t.Context(), binary, append(flags, args...)...)
+			cmd.Env = []string{"HOME=" + t.TempDir(), "TERM=xterm"}
+			output, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got any
+			if err := json.Unmarshal(output, &got); err != nil {
+				t.Fatalf("expected only the runner result on redirected output: %v", err)
+			}
+			var want any
+			if err := json.Unmarshal([]byte(runner), &want); err != nil {
+				t.Fatal(err)
+			}
+			if args[0] == "list" {
+				want = []any{want}
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("unexpected runner result: %v", got)
 			}
 		})
 	}

@@ -16,7 +16,7 @@ go build -trimpath -buildvcs=false -o moi-cli ./cmd/moi-cli
 ```
 
 要从源码构建已发布的版本，请在公开仓 `matrixorigin/moi-cli` 检出对应的发布 tag，并按该 tag 的 README 构建。
-发布 Action 会生成该 tag 的源码快照及其锁定的构建依赖。反馈构建问题时，请注明 tag、构建命令和错误。
+发布流程会将 CLI 版本号写入导出的源码。即使从不含 Git 信息的源码压缩包构建，上述命令也会显示对应的发布版本。反馈构建问题时，请注明 tag、构建命令和错误。
 
 验证安装：
 

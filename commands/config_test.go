@@ -260,3 +260,94 @@ func captureStdout(t *testing.T, run func()) string {
 	}
 	return string(data)
 }
+
+func TestConfigShowReportsAstraLoginBinding(t *testing.T) {
+	t.Setenv("MOI_CLI_CONFIG_FILE", filepath.Join(t.TempDir(), "config.json"))
+	if err := SaveConfig(&Config{
+		Endpoint: "https://saved.example.test/newmoi", APIKey: "saved-pat", WorkspaceID: "ws-saved",
+		WorkspaceCurrentRoleIDs: rawCurrentRoleMappings(t, map[string]any{"ws-login": "17"}),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	output := captureStdout(t, func() {
+		err := ExecuteConfigCommandWithAstraLogin([]string{"show"}, func() (AstraLogin, error) {
+			return AstraLogin{Endpoint: "https://login.example.test/newmoi", WorkspaceID: "ws-login"}, nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	})
+	for _, expected := range []string{
+		"Active connection (Astra login):",
+		"endpoint:     https://login.example.test/newmoi",
+		"workspace_id: ws-login (default when --workspace-id is omitted)",
+		"(endpoint, api_key and workspace_id apply only with -auth pat; workspace roles apply to every auth mode)",
+		"workspace_id: ws-saved",
+		"api_key:      ********",
+		"ws-login: 17",
+	} {
+		if !strings.Contains(output, expected) {
+			t.Fatalf("config show missing %q:\n%s", expected, output)
+		}
+	}
+	if strings.Contains(output, "saved-pat") {
+		t.Fatalf("config show leaked PAT:\n%s", output)
+	}
+}
+
+func TestConfigShowReportsAstraLoginWithoutDefaultWorkspace(t *testing.T) {
+	t.Setenv("MOI_CLI_CONFIG_FILE", filepath.Join(t.TempDir(), "config.json"))
+	output := captureStdout(t, func() {
+		err := ExecuteConfigCommandWithAstraLogin([]string{"show"}, func() (AstraLogin, error) {
+			return AstraLogin{Endpoint: "https://login.example.test/newmoi"}, nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	})
+	for _, expected := range []string{
+		"endpoint:     https://login.example.test/newmoi",
+		"workspace_id: (none, pass --workspace-id with an ID from: moi-cli workspace list)",
+		"No config file (~/.moi-cli.json): no saved PAT settings or workspace roles.",
+	} {
+		if !strings.Contains(output, expected) {
+			t.Fatalf("config show missing %q:\n%s", expected, output)
+		}
+	}
+}
+
+func TestConfigShowReturnsAstraLoginFailure(t *testing.T) {
+	t.Setenv("MOI_CLI_CONFIG_FILE", filepath.Join(t.TempDir(), "config.json"))
+	loginErr := errors.New("MOI credential unavailable; run astra auth status or astra login")
+	var err error
+	output := captureStdout(t, func() {
+		err = ExecuteConfigCommandWithAstraLogin([]string{"show"}, func() (AstraLogin, error) {
+			return AstraLogin{}, loginErr
+		})
+	})
+	if !errors.Is(err, loginErr) {
+		t.Fatalf("config show error = %v, want %v", err, loginErr)
+	}
+	if !strings.Contains(output, "Active connection (Astra login): unavailable: "+loginErr.Error()) {
+		t.Fatalf("config show did not report the login failure:\n%s", output)
+	}
+}
+
+func TestConfigShowPrefersInjectedRuntimeOverAstraLogin(t *testing.T) {
+	t.Setenv("MOI_CLI_CONFIG_FILE", filepath.Join(t.TempDir(), "config.json"))
+	t.Setenv("MOI_ENDPOINT", "https://runtime.example.test/newmoi")
+	t.Setenv("MOI_API_KEY", "runtime-pat")
+	t.Setenv("MOI_WORKSPACE_ID", "ws-runtime")
+	output := captureStdout(t, func() {
+		err := ExecuteConfigCommandWithAstraLogin([]string{"show"}, func() (AstraLogin, error) {
+			t.Fatal("sandbox config show must not resolve Astra login")
+			return AstraLogin{}, nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	})
+	if !strings.Contains(output, "Runtime configuration (environment)") || strings.Contains(output, "Astra login") {
+		t.Fatalf("sandbox config show output:\n%s", output)
+	}
+}

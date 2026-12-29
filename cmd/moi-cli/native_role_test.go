@@ -383,6 +383,49 @@ func TestNativeCommandUsesConfiguredWorkspaceRoles(t *testing.T) {
 	}
 }
 
+func TestWebappCurrentUsesPublicTransport(t *testing.T) {
+	binary, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const link = "Abcdefghijklmnopqrst_-"
+	for _, mode := range []string{"auto", "pat"} {
+		t.Run(mode, func(t *testing.T) {
+			requests := make(chan http.Header, 1)
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != http.MethodGet || r.URL.Path != "/newmoi/workspaces/ws-a/publications/current" {
+					t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+				}
+				requests <- r.Header.Clone()
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"code":"OK","msg":"OK","data":{"access_mode":"public"}}`))
+			}))
+			defer server.Close()
+			root := t.TempDir()
+			endpoint := server.URL + "/newmoi"
+			cmd := exec.CommandContext(t.Context(), binary, "test-cli-entry", "-auth", mode,
+				"-endpoint", endpoint, "webapp", "current", "--workspace-id", "ws-a", "--link-id", link)
+			cmd.Env = []string{"HOME=" + root, "MOI_CLI_CONFIG_FILE=" + filepath.Join(root, "config.json"),
+				"MOI_ASTRA_BINARY=" + binary, "MOI_ROLE_TEST_ENDPOINT=" + endpoint}
+			if output, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("webapp current: %v: %s", err, output)
+			}
+			select {
+			case headers := <-requests:
+				if headers.Get("X-Workspace-ID") != "ws-a" || headers.Get("X-MOI-Publication") != link {
+					t.Fatal("public request did not select the requested workspace and publication")
+				}
+				if headers.Get("X-MOI-Role-ID") != "" || headers.Get("Authorization") != "" ||
+					headers.Get("X-API-Key") != "" || headers.Get("Cookie") != "" {
+					t.Fatal("public request mixed publication link and login credentials")
+				}
+			default:
+				t.Fatal("no publication request")
+			}
+		})
+	}
+}
+
 func TestNativeCommandRejectsInvalidRolesBeforeHelper(t *testing.T) {
 	t.Setenv("MOI_ASTRA_BINARY", filepath.Join(t.TempDir(), "missing-astra"))
 	for _, raw := range []string{

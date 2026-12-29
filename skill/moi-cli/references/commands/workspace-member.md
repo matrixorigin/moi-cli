@@ -46,7 +46,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 ## workspace-member invite
 
-- `--auto-accept`: autoAccept
+- `--auto-accept`: Use --auto-accept or --auto-accept=false to override the server default (GitHub always seats existing users)
 - `--default-role-id`: defaultRoleID
 - `--description`: Member description
 - `--email`: Invitee email address
@@ -54,6 +54,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--mobile-number`: Invitee mainland China mobile number
 - `--name`: name
 - `--role-ids`: Comma-separated assigned role IDs
+- `--sso-account`: Exact enterprise SSO account (use only one contact)
 - `--tag`: User tag id=value (repeatable)
 - `--workspace-id`: Workspace ID (default: from config)
 

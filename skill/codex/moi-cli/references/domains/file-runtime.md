@@ -16,4 +16,4 @@ moi-cli file analyze-image --file ./prepared.jpg --question "What is shown?"
 下载前从 `file list` 或上传回执取得真实 file ID。下载后检查本地文件、类型和大小。
 `analyze-image` 分析准备好的 JPEG 和用户问题。
 
-用 `file COMMAND --help` 核对当前可执行文件的具体参数。
+各命令的参数以 `moi-cli file COMMAND --help` 为准。

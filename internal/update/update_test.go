@@ -15,6 +15,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/matrixorigin/matrixflow/sdk/cli/internal/terminal"
 )
 
 type fixture struct {
@@ -806,7 +808,7 @@ func TestDevNullIsNotTerminal(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	if terminal(f.Fd()) {
+	if terminal.IsTerminal(f.Fd()) {
 		t.Fatal("character device is not a terminal")
 	}
 }

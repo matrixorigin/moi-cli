@@ -142,12 +142,12 @@ func runDashboardServiceCreate(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes("dashboard create", *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
 	var request sdk.DataDashboardMutationRequest
-	if err := json.Unmarshal(rawBody, &request); err != nil {
+	if err := decodeStrictJSON(rawBody, &request); err != nil {
 		return fmt.Errorf("parse --json: %w", err)
 	}
 	result, err := ctx.Client.Dashboard(wid).Create(context.Background(), &request)
@@ -173,7 +173,7 @@ func runDashboardServiceList(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := optionalJSONBytes(*bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -227,12 +227,12 @@ func runDashboardServiceUpdate(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes("dashboard update", *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
 	var request sdk.DataDashboardMutationRequest
-	if err := json.Unmarshal(rawBody, &request); err != nil {
+	if err := decodeStrictJSON(rawBody, &request); err != nil {
 		return fmt.Errorf("parse --json: %w", err)
 	}
 	result, err := ctx.Client.Dashboard(wid).Update(context.Background(), *dashboardID, &request)
@@ -303,7 +303,7 @@ func runDashboardServicePublishDataDashboard(ctx *Context, args []string) error 
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes("dashboard publish-data-dashboard", *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -372,7 +372,7 @@ func runDashboardServiceCreateChart(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes("dashboard create-chart", *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -405,7 +405,7 @@ func runDashboardServiceUpdateChart(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes("dashboard update-chart", *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -460,7 +460,7 @@ func runDashboardServiceUpdateChartOrder(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes("dashboard update-chart-order", *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -644,7 +644,7 @@ func runDashboardServiceDrillThrough(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := optionalJSONBytes(*bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -678,7 +678,7 @@ func runDashboardServiceDownloadDrillThrough(ctx *Context, args []string) error 
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := optionalJSONBytes(*bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}

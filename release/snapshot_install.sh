@@ -46,7 +46,12 @@ for directory in snapshots bin; do
 done
 identity=@IDENTITY@
 destination="$prefix/snapshots/$identity"
-[ ! -e "$destination" ] && [ ! -L "$destination" ] || fail 'snapshot is already installed; use its existing commands or a new --dir'
+if [ -e "$destination" ] || [ -L "$destination" ]; then
+  if [ ! -L "$destination" ] && [ -x "$destination/launchers/astra-qa" ]; then
+    fail "This QA snapshot is already installed. Run $(quote_shell "$destination/launchers/astra-qa") --version to check it."
+  fi
+  fail 'The QA snapshot directory is occupied. Repeat this installer with a new --dir and --no-modify-path to keep the existing files.'
+fi
 mkdir "$prefix/.install-lock" 2>/dev/null || fail 'QA installation is busy; inspect an abandoned lock before retrying'
 stage=''; next=''
 cleanup() {
@@ -61,13 +66,16 @@ mkdir "$stage/bin" "$stage/launchers" "$stage/state" "$stage/moi-home"
 
 component() {
   name=$1; url=$2; expected=$3; size=$4; members=$5
-  status=$(curl --proto '=https' --tlsv1.2 -fsS --max-time 300 --max-filesize "$size" -w '%{http_code}' -o "$stage/archive" "$url") || fail 'snapshot download failed'
-  [ "$status" = 200 ] || fail 'snapshot download requires direct 200; redirects refused'
-  [ "$(wc -c < "$stage/archive" | awk '{print $1}')" = "$size" ] || fail 'snapshot download size mismatch'
+  status=$(curl --proto '=https' --tlsv1.2 -fsS --max-time 300 --max-filesize "$size" -w '%{http_code}' -o "$stage/archive" "$url") || {
+    [ "$status" != 404 ] || fail "QA snapshot $identity is missing the $name download (HTTP 404). Report the snapshot ID and component to the release maintainer."
+    fail "Could not download $name for this QA snapshot. Check your connection and retry the same installation command."
+  }
+  [ "$status" = 200 ] || fail "The QA download for $name returned HTTP $status. Report snapshot $identity to the release maintainer."
+  [ "$(wc -c < "$stage/archive" | awk '{print $1}')" = "$size" ] || fail "Download size mismatch for $name. Retry the same QA snapshot installer."
   if command -v sha256sum >/dev/null 2>&1; then actual=$(sha256sum "$stage/archive" | awk '{print $1}')
   else actual=$(shasum -a 256 "$stage/archive" | awk '{print $1}'); fi
-  [ "$actual" = "$expected" ] || fail 'snapshot checksum mismatch'
-  [ "$(tar -tzf "$stage/archive" | LC_ALL=C sort)" = "$members" ] || fail 'unexpected snapshot archive members'
+  [ "$actual" = "$expected" ] || fail "Checksum mismatch for $name. Retry this QA snapshot installer. If it happens again, report snapshot $identity and the component name."
+  [ "$(tar -tzf "$stage/archive" | LC_ALL=C sort)" = "$members" ] || fail "The $name archive in QA snapshot $identity has unexpected contents. Report the snapshot ID and component to the release maintainer."
   # Never extract an archive-controlled path or symbolic link into the filesystem.
   tar -xOf "$stage/archive" "$name" > "$stage/bin/$name"
   chmod 0755 "$stage/bin/$name"
@@ -76,7 +84,7 @@ component() {
 }
 case "$os-$arch" in
 @CASES@
-  *) fail 'snapshot was not built for this platform';;
+  *) fail "This QA snapshot has no binary for $os-$arch. Choose a QA release or snapshot built for this system and architecture.";;
 esac
 # Offline export uses only private staging state. Login remains Astra-owned.
 HOME="$stage/moi-home" MOI_CLI_CONFIG_FILE="$stage/moi-home/.moi-cli.json" \
@@ -144,7 +152,7 @@ ln -s "snapshots/$identity" "$next"
 if [ "$os" = darwin ]; then mv -fh "$next" "$prefix/active"
 else mv -fT "$next" "$prefix/active"; fi
 next=''
-printf 'Installed QA snapshot %s. Run: %s/bin/astra-qa login\n' "$identity" "$prefix"
+printf 'Installed QA snapshot %s. Run: %s login\n' "$identity" "$(quote_shell "$prefix/bin/astra-qa")"
 if [ "$modify_path" = yes ]; then
   printf 'If astra-qa is not on PATH, run: export PATH=%s:"$PATH"\n' "$(quote_shell "$command_dir")"
 fi

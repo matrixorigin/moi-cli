@@ -18,12 +18,13 @@ import (
 )
 
 type workspaceCLIContract struct {
-	Name      string            `json:"name"`
-	Operation string            `json:"operation"`
-	Method    string            `json:"method"`
-	Path      string            `json:"path"`
-	Query     map[string]string `json:"query"`
-	Input     struct {
+	Name            string            `json:"name"`
+	WorkspaceHeader string            `json:"workspace_header"`
+	Operation       string            `json:"operation"`
+	Method          string            `json:"method"`
+	Path            string            `json:"path"`
+	Query           map[string]string `json:"query"`
+	Input           struct {
 		Name        string `json:"name"`
 		WorkspaceID string `json:"workspace_id"`
 	} `json:"input"`
@@ -60,7 +61,7 @@ func TestWorkspaceCLISharedHTTPContracts(t *testing.T) {
 				for key, value := range scenario.Query {
 					expectedQuery.Set(key, value)
 				}
-				if r.Method != scenario.Method || r.URL.EscapedPath() != scenario.Path || !reflect.DeepEqual(r.URL.Query(), expectedQuery) || r.Header.Get("X-API-Key") != "user-key" || r.Header.Get("X-Workspace-ID") != "" {
+				if r.Method != scenario.Method || r.URL.EscapedPath() != scenario.Path || !reflect.DeepEqual(r.URL.Query(), expectedQuery) || r.Header.Get("X-API-Key") != "user-key" || r.Header.Get("X-Workspace-ID") != scenario.WorkspaceHeader {
 					t.Errorf("request=%s %s query=%v headers=%v", r.Method, r.URL.RequestURI(), r.URL.Query(), r.Header)
 				}
 				raw, _ := io.ReadAll(r.Body)

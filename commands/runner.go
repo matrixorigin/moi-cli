@@ -5,7 +5,24 @@ import (
 	"flag"
 	"fmt"
 	"os"
+
+	"github.com/matrixorigin/matrixflow/sdk/cli/internal/terminal"
 )
+
+const runnerStatusHelp = `phase is the stored registration state. For live status, run moi-cli agent executor-health
+in the same workspace. Require astra_reachable=true before checking connected=true and
+ready=true for the matching edge_agent_id. False fields may be omitted.
+An online runner is not automatically selected. Chat text and runner refresh cannot switch
+an existing headless session. For a new session use moi-cli agent a2a with a new messageId, no
+contextId and params.metadata.preferred_edge_agent_id set to the runner's edge_agent_id.`
+
+func runnerStatusResult(ctx *Context, err error) error {
+	interactive := err == nil && ctx != nil && !ctx.OutputJSON && !ctx.NoInteractive && !ctx.PreflightOnly
+	if err == flag.ErrHelp || (interactive && terminal.HintsEnabled() && terminal.IsTerminal(os.Stdout.Fd())) {
+		fmt.Fprintln(os.Stderr, runnerStatusHelp)
+	}
+	return err
+}
 
 func ExecuteRunnerCommand(ctx *Context, args []string) error {
 	if len(args) == 0 {
@@ -16,9 +33,9 @@ func ExecuteRunnerCommand(ctx *Context, args []string) error {
 	case "create":
 		return runRunnerCreate(ctx, args[1:])
 	case "list":
-		return runRunnerList(ctx, args[1:])
+		return runnerStatusResult(ctx, runRunnerList(ctx, args[1:]))
 	case "get":
-		return runRunnerGet(ctx, args[1:])
+		return runnerStatusResult(ctx, runRunnerGet(ctx, args[1:]))
 	case "refresh":
 		return runRunnerRefresh(ctx, args[1:])
 	case "delete":
@@ -34,6 +51,7 @@ create, list, get, refresh, delete
 
 Create and refresh return a one-time connect_cmd. Get and list do not issue credentials.
 Use --workspace-id for the workspace and --runner-id for an existing runner.`)
+	fmt.Fprintln(os.Stderr, runnerStatusHelp)
 }
 
 func runRunnerCreate(ctx *Context, args []string) error {

@@ -18,7 +18,7 @@ Send this message to Codex.
 
 ```text
 Use $skill-installer with --method git to install this Skill:
-https://github.com/matrixorigin/matrixflow/tree/5.4.0-dev/sdk/cli/skill/codex/moi-cli
+https://github.com/matrixorigin/matrixflow/tree/dev/sdk/cli/skill/codex/moi-cli
 ```
 
 Open a new conversation after installation. The installer normally puts the Skill in `~/.codex/skills/moi-cli`. If the installer reports that the destination exists, check the installed version and back it up outside the skills directory before updating.

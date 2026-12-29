@@ -16,7 +16,7 @@ metadata:
 
 平台任务不得读取本机登录或配置文件，不输出凭证，不修改 HOME，不执行 `astra login`，也不覆盖平台注入的 endpoint、PAT 或 workspace。需要切换当前工作区的 Role 时，按[运行时合同](references/runtime.md)使用 `config set-role`。文档中的 `MOI_DEV_CLI_BIN`、`~/.local/bin/moi-cli-dev` 和本机 preflight 仅适用于独立 Codex，不用于 prepared MOI 运行态。
 
-在用户电脑上从任意目录启动 Astra 时，使用已安装的 `moi-cli` 和该 CLI 已配置的身份与工作区。无需克隆源码、扫描当前目录或寻找、创建 `context.json`。仅在工作区缺失或目标不明确时，列出可见工作区并请用户选择。
+在用户电脑上从任意目录启动 Astra 时，使用已安装的 `moi-cli` 和该 CLI 已配置的身份；**不得据此假定默认工作区已经存在，也不得用资源列表命令的报错探测默认配置。** 无需克隆源码、扫描当前目录或寻找、创建 `context.json`。用户未明确指定工作区且当前会话没有已确认默认工作区时，任何领域都必须先执行 `moi-cli -o -no-interactive workspace list`，再按[Workspace 与 ID](references/contracts/native-task-entry.md#workspace-与-id)选择工作区；之后用命令级 `-workspace-id` 绑定，不用 `config set-workspace` 改写默认工作区。需要确认 Astra 登录实际使用的 endpoint 和默认工作区时运行 `moi-cli config show`；不要读取 `~/.local/share/moi`、`~/.astra` 等本机状态文件推断。
 
 ## 统一执行合同
 
@@ -27,7 +27,7 @@ metadata:
 每次显式传入相同环境变量，不能假定上一次 shell 的 `export` 会保留。
 独立模式的版本基线和动态服务字段差异见[兼容合同](references/contracts/dev-compatibility.md)。
 
-目标、工作区和配套命令均已明确的同步只读查询，直接运行命令。查询结果足以回答用户问题时即可结束。列出知识库的用法与分页见[知识库领域说明](references/domains/semantic-model.md#列出工作区的知识库)。
+目标、工作区和配套命令均已明确的同步只读查询，直接运行命令。列表命令在结果为空时可能只输出 `{}` 或省略集合字段，这表示该工作区没有匹配对象，不是命令失败；不要为此反复改参数或查阅帮助。查询结果足以回答用户问题时即可结束。列出知识库的用法与分页见[知识库领域说明](references/domains/semantic-model.md#列出工作区的知识库)。
 
 对多步任务、写入、异步操作或尚未确认的能力，先按[能力边界合同](references/contracts/capability-boundary.md#执行前范围判断)判断用户目标是否在当前能力和已验证场景内；超出覆盖范围时，先明确提示操作者具体缺口，再按其授权决定是否进行隔离探索。菜单或命令存在不等于场景已覆盖。
 

@@ -208,26 +208,26 @@ func runDataShareServiceCheckPublishName(ctx *Context, args []string) error {
 }
 
 func runDataShareServiceCreatePublish(ctx *Context, args []string) error {
-	fs := flag.NewFlagSet("data-share create-publish", flag.ExitOnError)
+	fs := flag.NewFlagSet("data-share create-publish", flag.ContinueOnError)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
 	name := fs.String("name", "", "name")
 	sourceDatabaseID := fs.String("source-database-id", "", "source database ID")
 	tableScopeMode := fs.String("table-scope-mode", "selected", "table scope mode: all or selected")
-	tableIDs := fs.String("table-ids", "", "MatrixOne table rel_ids (comma-separated; required for selected)")
+	tableNames := fs.String("table-names", "", "MatrixOne table names (comma-separated; required for selected)")
 	targetWorkspaceIDs := fs.String("target-workspace-ids", "", "target workspace IDs (comma-separated)")
 	remark := fs.String("remark", "", "Publication remark (omitted: no remark; explicit empty sends an empty remark)")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli data-share create-publish [options]\n\nProduct SDK: DataShareService.CreatePublish\n\nOptions:\n")
 		fs.PrintDefaults()
 	}
-	if err := fs.Parse(args); err != nil {
+	if err := parseNamedTableFlags(fs, args, "--table-names"); err != nil {
 		return err
 	}
 	wid, err := resolveWorkspaceID(ctx, *workspaceID)
 	if err != nil {
 		return err
 	}
-	tableScope := &sdk.DataShareScope{Mode: *tableScopeMode, ObjectIds: splitCSV(*tableIDs)}
+	tableScope := &sdk.DataShareScope{Mode: *tableScopeMode, TableNames: splitCSV(*tableNames)}
 	var options []sdk.DataSharePublishOption
 	fs.Visit(func(option *flag.Flag) {
 		if option.Name == "remark" {
@@ -242,18 +242,18 @@ func runDataShareServiceCreatePublish(ctx *Context, args []string) error {
 }
 
 func runDataShareServiceUpdatePublish(ctx *Context, args []string) error {
-	fs := flag.NewFlagSet("data-share update-publish", flag.ExitOnError)
+	fs := flag.NewFlagSet("data-share update-publish", flag.ContinueOnError)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
 	publishID := fs.String("publish-id", "", "publishID")
 	tableScopeMode := fs.String("table-scope-mode", "", "Replacement scope: all or selected (provide when changing tables)")
-	tableIDs := fs.String("table-ids", "", "Replacement MatrixOne table rel_ids (comma-separated; use with selected scope)")
+	tableNames := fs.String("table-names", "", "Replacement MatrixOne table names (comma-separated; use with selected scope)")
 	targetWorkspaceIDs := fs.String("target-workspace-ids", "", "Replacement target workspace IDs (comma-separated)")
 	remark := fs.String("remark", "", "Replacement remark (empty clears it)")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: moi-cli data-share update-publish [options]\n\nProduct SDK: DataShareService.UpdatePublish\n\nOptions:\n")
 		fs.PrintDefaults()
 	}
-	if err := fs.Parse(args); err != nil {
+	if err := parseNamedTableFlags(fs, args, "--table-names"); err != nil {
 		return err
 	}
 	wid, err := resolveWorkspaceID(ctx, *workspaceID)
@@ -264,7 +264,7 @@ func runDataShareServiceUpdatePublish(ctx *Context, args []string) error {
 	scopeChanged := false
 	fs.Visit(func(option *flag.Flag) {
 		switch option.Name {
-		case "table-scope-mode", "table-ids":
+		case "table-scope-mode", "table-names":
 			scopeChanged = true
 		case "target-workspace-ids":
 			options = append(options, sdk.WithDataShareUpdateTargetWorkspaceIDs(splitCSV(*targetWorkspaceIDs)...))
@@ -273,7 +273,7 @@ func runDataShareServiceUpdatePublish(ctx *Context, args []string) error {
 		}
 	})
 	if scopeChanged {
-		options = append(options, sdk.WithDataShareUpdateTableScope(&sdk.DataShareScope{Mode: *tableScopeMode, ObjectIds: splitCSV(*tableIDs)}))
+		options = append(options, sdk.WithDataShareUpdateTableScope(&sdk.DataShareScope{Mode: *tableScopeMode, TableNames: splitCSV(*tableNames)}))
 	}
 	result, err := ctx.Client.DataShare(wid).UpdatePublish(context.Background(), *publishID, options...)
 	if err != nil {

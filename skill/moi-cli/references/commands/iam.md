@@ -87,6 +87,7 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--parent-id`: Parent resource ID
 - `--purpose`: Resource picker purpose
 - `--q`: Search text
+- `--resource-id`: IAM resource ID (repeatable)
 - `--resource-type`: IAM resource type
 - `--workspace-id`: Workspace ID (default: from config)
 

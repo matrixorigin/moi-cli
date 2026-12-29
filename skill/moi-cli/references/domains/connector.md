@@ -3,11 +3,13 @@
 ## 发现连接器和任务
 
 ```text
-moi-cli -o -no-interactive -workspace-id "$workspace_id" connector list
+moi-cli -o -no-interactive -workspace-id "$workspace_id" connector list --query-param view=summary
 moi-cli -o -no-interactive -workspace-id "$workspace_id" connector get --connector-id "$connector_id"
 moi-cli -o -no-interactive -workspace-id "$workspace_id" connector tasks --page 1 --page-size 20
 moi-cli -o -no-interactive -workspace-id "$workspace_id" connector get-task --task-id "$task_id"
 ```
+
+`view=summary` 返回关联导入任务数量。省略该参数或指定 `view=full` 时返回全部关联 ID。
 
 连接器类型、source/usage type 和目标必须来自用户选择或实际列表。创建连接器前可用
 `connector validate`；不要把密码、AccessKey 或连接串写入对话、文件或日志。
@@ -38,6 +40,47 @@ dev 当前 `task-files` 另有 repeatable `--query-param name=value`，分页/�
 API，不能自行猜成 task-id；该输入存在也不改变上述 LoadTaskFile 与 Catalog file ID 的边界。
 重试按文件选择涉及的表，不保证裁剪同表全部输入；多表分组、已落地数据和恢复方法见
 [导入Recipe](../recipes/import-file-to-table.md)。不因超时重复创建任务。
+
+## 工作流用 dlt 从 REST 连接器抽取到 Catalog
+
+用户要按表中 ID 循环访问 API 时，用 `connector list` 找到已有的 REST 导入连接器 ID，
+通过 `connector preview-rest` 核对真实字段和分页协议。预览只取首屏。不要读取、复制或在工作流中填写认证信息。
+通过 `workflow deploy --workflow-file` 发布原生 MOWL。用 `moi:data.sql.process` 分批查询去重 ID，
+核对查询没有截断。将一批字符串 ID 传给 `moi:connector.rest_extract` 的 `batch.ids`，路径中使用一个 `{id}` 路径段。
+算子负责路径段编码、每个 ID 分页以及合写 Parquet。按上游限流配置 `batch.concurrency`（1–32），并选择能在节点超时内完成的批次大小。
+固定路径可直接调用该算子，用 `context_columns` 保留所需的上下文列。
+
+以下是批量节点输入示例。替换实际连接器 ID、目标卷 ID、路径、映射和游标参数。整数卷 ID 来自 Catalog。
+
+```json
+{
+  "connector_id": "<connector_id>",
+  "target_volume_id": 123,
+  "request": {
+    "method": "GET",
+    "path": "/threads/{id}/messages",
+    "records_path": "$.results",
+    "pagination": {"type":"cursor","param":"after","next_path":"$.paging.next.after"}
+  },
+  "mapping": [
+    {"source":"$.id","target":"message_id","type":"TEXT","nullable":false},
+    {"source":"$.text","target":"body","type":"TEXT","nullable":true}
+  ],
+  "batch": {"ids":["42","43"],"id_column":"thread_id","concurrency":2}
+}
+```
+
+每次调用由 dlt 自动翻页，写入 Parquet，输出 `file_ids`、`row_count`、`page_count`。
+映射路径必须各匹配一次。nullable 只允许显式 null。`batch.id_column` 保留各行对应的输入 ID，
+该列名与映射目标和 `context_columns` 不得重复。上下文列按列名排序追加在映射之后；同名源字段的值发生冲突时抽取失败。
+空结果返回空文件列表，跳过该次写入。将当批 `file_ids` 传给 `moi:connector.s3-mo` v1，
+`base_path` 填所选 Catalog 卷路径，`mo_database`、`table_name` 指向已有表。
+用 `overwrite: false` 追加各批结果。
+对联合主键目标，Parquet 列重排可能包含 MO 隐藏列。先写入本次运行独占、仅含对应业务列的暂存表，
+并行分支全部成功后，用 `moi:data.sql.process` 执行 `INSERT INTO ... SELECT ... ON DUPLICATE KEY UPDATE`
+按已核实的业务主键合并。不要清空共享表。用 SQL 核对输入 ID 覆盖、空会话、消息唯一性和行数。
+任一失败保留当前 ID 和节点错误。
+该流程不创建导入任务，没有整次运行的事务与断点恢复。结果文件保留在所选卷。
 
 ## 用 Flink 自由导入 JDBC 表
 

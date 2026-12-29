@@ -187,7 +187,7 @@ func runSystemServiceResumeDataShareDDL(ctx *Context, args []string) error {
 		return err
 	}
 
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -214,7 +214,7 @@ func runSystemServiceTerminateDataShareSaga(ctx *Context, args []string) error {
 		return err
 	}
 
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -231,6 +231,7 @@ func runSystemServiceTerminateDataShareSaga(ctx *Context, args []string) error {
 
 func runSystemServiceServiceAccountWorkspaces(ctx *Context, args []string) error {
 	fs := flag.NewFlagSet("system service-account-workspaces", flag.ExitOnError)
+	cursor := fs.String("cursor", "", "Next cursor from the previous workspace page")
 	setSDKCommandUsage(fs)
 	provisionerFile := fs.String("provisioner-token-file", "", "UC provisioner bearer token file")
 	actorFile := fs.String("actor-assertion-file", "", "UC actor assertion file")
@@ -242,7 +243,7 @@ func runSystemServiceServiceAccountWorkspaces(ctx *Context, args []string) error
 		return err
 	}
 	defer client.Close()
-	result, err := client.System().ServiceAccountWorkspaces(context.Background())
+	result, err := client.System().ServiceAccountWorkspaces(context.Background(), *cursor)
 	if err != nil {
 		return err
 	}

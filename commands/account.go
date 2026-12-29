@@ -159,7 +159,7 @@ func runAccountServiceCompleteBrowserLogin(ctx *Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -220,7 +220,7 @@ func runAccountServiceLogoutBrowserSession(ctx *Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -262,7 +262,7 @@ func runAccountServiceUpdatePreferences(ctx *Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}

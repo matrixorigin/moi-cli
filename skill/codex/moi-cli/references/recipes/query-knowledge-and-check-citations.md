@@ -60,7 +60,7 @@ CLI 的 JSON 结构校验只验证外层形状，`params` 仍须符合真实 A2A
 `search_rag_chunks`、`select_final_sources` 只证明当前运行时 RAG 路径被调用，不足以推断底层
 fulltext/vector 分支、并发替换原子性或向量物理清理已经通过。
 
-## 任务内检索、证据与 cite
+## 检索、证据与引用
 
 本地 CLI 使用用户的 Product 登录态，智能体沙箱使用发起用户的 UC runtime PAT。每次新检索指定
 `--knowledge-base-id`。读取和引用时用保存的结果定位证据，MOI 会检查当前工作区及知识库权限。

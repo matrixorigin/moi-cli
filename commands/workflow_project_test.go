@@ -83,14 +83,14 @@ func TestWorkflowCandidateRejectsAmbiguousOrNonRegularProject(t *testing.T) {
 		}
 	}
 	for _, input := range [][3]string{{`{}`, "", project}, {"", "body.json", project}, {"", "", filepath.Join(project, "missing")}} {
-		if _, err := workflowCandidateBody(input[0], input[1], input[2]); err == nil {
+		if _, err := workflowCandidateBody("workflow test-candidate", input[0], input[1], input[2]); err == nil {
 			t.Fatalf("invalid project accepted: %v", input)
 		}
 	}
 	if err := os.Symlink("/etc/hosts", filepath.Join(project, "workflow", "linked.json")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := workflowCandidateBody("", "", project); err == nil {
+	if _, err := workflowCandidateBody("workflow test-candidate", "", "", project); err == nil {
 		t.Fatal("symlink project file accepted")
 	}
 }
@@ -103,7 +103,7 @@ func TestWorkflowCandidateProjectCanOmitUnusedDirectories(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(project, "workflow", "workflow.json"), []byte(`{"name":"empty-project"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := workflowCandidateBody("", "", project)
+	raw, err := workflowCandidateBody("workflow test-candidate", "", "", project)
 	if err != nil {
 		t.Fatal(err)
 	}

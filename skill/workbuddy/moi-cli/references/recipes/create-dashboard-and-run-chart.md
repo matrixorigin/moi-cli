@@ -7,7 +7,7 @@
 5. 按请求下载结果或做 drill-through；不把 chart accepted 当作结果完成。
 6. 删除、更新和刷新先核对会话已有授权；对象和范围已获准时继续执行，仅缺授权才确认，不在普通结果核验中自动清理。
 
-看板创建 JSON 使用 `sources:[{"table_id":实际ID}]`；图表配置使用 `name`、`chart_type`、`sql_text`、
+看板创建 JSON 使用 `sources:[{"database_name":"sales","table_name":"orders"}]`；图表配置使用 `name`、`chart_type`、`sql_text`、
 `chart_config`、`refresh_interval`、`alert_enabled`。当前 `chart_config` 是 JSON **字符串**，
 柱状图例如 `"{\"x\":\"region\",\"y\":\"total_amount\"}"`，不是直接嵌套对象。
 `xField/yField`曾能保存且SQL能执行，但不符合本次钻取配置合同，不能用保存成功证明交互配置正确。

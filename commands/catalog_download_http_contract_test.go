@@ -3,7 +3,6 @@ package commands
 import (
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"testing"
 
 	sdk "github.com/matrixorigin/moi-go-sdk/v5"
@@ -29,8 +29,10 @@ func TestCatalogDownloadSharedHTTPContracts(t *testing.T) {
 		Input     struct {
 			VolumeID   string `json:"volume_id"`
 			FileID     string `json:"file_id"`
-			TableID    int    `json:"table_id"`
+			DBName     string `json:"db_name"`
+			TableName  string `json:"table_name"`
 			Capability string `json:"capability"`
+			Width      *int   `json:"width"`
 			AsZip      *bool  `json:"as_zip"`
 		} `json:"input"`
 		Request       json.RawMessage     `json:"request"`
@@ -84,7 +86,7 @@ func TestCatalogDownloadSharedHTTPContracts(t *testing.T) {
 			}
 			args := []string{operation}
 			if operation == "download-table" {
-				args = append(args, "--table-id", fmt.Sprint(scenario.Input.TableID))
+				args = append(args, "--db-name", scenario.Input.DBName, "--table-name", scenario.Input.TableName)
 			} else if operation == "download-workspace-file" || operation == "preview-workspace-file" {
 				args = append(args, "--file-id", scenario.Input.FileID)
 			} else if operation == "catalog-file-content" {
@@ -96,15 +98,29 @@ func TestCatalogDownloadSharedHTTPContracts(t *testing.T) {
 				options = append(options, sdk.WithFileAsZip(*scenario.Input.AsZip))
 				args = append(args, "--as-zip="+boolString(*scenario.Input.AsZip))
 			}
+			var previewOptions []sdk.QueryOption
+			if scenario.Input.Width != nil {
+				width := strconv.Itoa(*scenario.Input.Width)
+				previewOptions = append(previewOptions, sdk.WithQueryParam("width", width))
+				args = append(args, "--width", width)
+			}
 			var stream *sdk.StreamResponse
 			if operation == "preview-file" {
 				stream, err = client.Catalog("workspace-1").PreviewFile(t.Context(), scenario.Input.VolumeID, scenario.Input.FileID)
 			} else if operation == "download-table" {
-				stream, err = client.Catalog("workspace-1").DownloadTable(t.Context(), scenario.Input.TableID)
+				stream, err = client.Catalog("workspace-1").DownloadTable(t.Context(), scenario.Input.DBName, scenario.Input.TableName)
 			} else if operation == "download-workspace-file" {
 				stream, err = client.Catalog("workspace-1").DownloadWorkspaceFile(t.Context(), scenario.Input.FileID)
 			} else if operation == "preview-workspace-file" {
-				stream, err = client.Catalog("workspace-1").PreviewWorkspaceFile(t.Context(), scenario.Input.FileID)
+				if len(previewOptions) == 0 {
+					stream, err = client.Catalog("workspace-1").PreviewWorkspaceFile(t.Context(), scenario.Input.FileID)
+				} else {
+					workspace, workspaceErr := client.Workspace("workspace-1")
+					if workspaceErr != nil {
+						t.Fatal(workspaceErr)
+					}
+					stream, err = workspace.PreviewWorkspaceFile(t.Context(), scenario.Input.FileID, previewOptions...)
+				}
 			} else if operation == "catalog-file-content" {
 				stream, err = client.Catalog("workspace-1").CatalogFileContent(t.Context(), scenario.Input.FileID, scenario.Input.Capability)
 			} else {

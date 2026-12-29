@@ -25,6 +25,7 @@ type catalogFolderCLIContract struct {
 	Path      string `json:"path"`
 	Input     struct {
 		CatalogID         int                    `json:"catalog_id"`
+		VolumeIDs         []int                  `json:"volume_ids"`
 		VolumeID          int                    `json:"volume_id"`
 		VolumeKey         string                 `json:"volume_key"`
 		ParentID          *string                `json:"parent_id"`
@@ -36,7 +37,7 @@ type catalogFolderCLIContract struct {
 		DatabaseID        int                    `json:"database_id"`
 		FolderID          int                    `json:"folder_id"`
 		TableID           int                    `json:"table_id"`
-		TableIDs          []int                  `json:"table_ids"`
+		Tables            []sdk.CatalogTableRef  `json:"tables"`
 		ResourceType      string                 `json:"resource_type"`
 		ResourceIDs       []string               `json:"resource_ids"`
 		ReferenceID       int64                  `json:"id"`
@@ -46,6 +47,8 @@ type catalogFolderCLIContract struct {
 		RawFileIDs        []string               `json:"raw_file_ids"`
 		FileIDs           []string               `json:"file_ids"`
 		Name              *string                `json:"name"`
+		DBName            string                 `json:"db_name"`
+		TableName         string                 `json:"table_name"`
 		DatabaseName      *string                `json:"database_name"`
 		Description       *string                `json:"description"`
 		Comment           *string                `json:"comment"`
@@ -277,27 +280,21 @@ func runCatalogFolderSharedHTTPContracts(t *testing.T, fixture string) {
 				goResult, goErr = service.CreateTable(t.Context(), scenario.Input.DatabaseID, *scenario.Input.Name, columns, options...)
 			case "table-info":
 				var options []sdk.TableLookupOption
-				args = append(args, "--table-id", fmt.Sprint(scenario.Input.TableID))
-				if scenario.Input.Name != nil {
-					options = append(options, sdk.WithTableLookupName(*scenario.Input.Name))
-					args = append(args, "--name", *scenario.Input.Name)
-				}
-				if scenario.Input.DatabaseID != 0 {
-					options = append(options, sdk.WithTableLookupDatabaseID(scenario.Input.DatabaseID))
-					args = append(args, "--database-id", fmt.Sprint(scenario.Input.DatabaseID))
-				}
-				if scenario.Input.DatabaseName != nil {
-					options = append(options, sdk.WithTableLookupDatabaseName(*scenario.Input.DatabaseName))
-					args = append(args, "--database-name", *scenario.Input.DatabaseName)
-				}
+				database, table, lookupArgs := catalogReadCaseSelector(scenario.Input.DBName, scenario.Input.TableName, scenario.Input.DatabaseName, scenario.Input.Name)
+				args = append(args, lookupArgs...)
 				if scenario.Input.IncludeStats != nil {
 					options = append(options, sdk.WithTableLookupIncludeStats(*scenario.Input.IncludeStats))
 					args = append(args, fmt.Sprintf("--include-stats=%t", *scenario.Input.IncludeStats))
 				}
-				goResult, goErr = service.TableInfo(t.Context(), scenario.Input.TableID, options...)
+				read := service.TableInfo
+				if scenario.Input.DatabaseName != nil {
+					read = service.SystemTableInfo
+				}
+				goResult, goErr = read(t.Context(), database, table, options...)
 			case "table-data", "preview-table":
 				var options []sdk.TableDataOption
-				args = append(args, "--table-id", fmt.Sprint(scenario.Input.TableID))
+				database, table, lookupArgs := catalogReadCaseSelector(scenario.Input.DBName, scenario.Input.TableName, scenario.Input.DatabaseName, scenario.Input.Name)
+				args = append(args, lookupArgs...)
 				if scenario.Input.Page != nil {
 					options = append(options, sdk.WithTableDataPage(*scenario.Input.Page))
 					args = append(args, "--page", fmt.Sprint(*scenario.Input.Page))
@@ -305,18 +302,6 @@ func runCatalogFolderSharedHTTPContracts(t *testing.T, fixture string) {
 				if scenario.Input.PageSize != nil {
 					options = append(options, sdk.WithTableDataPageSize(*scenario.Input.PageSize))
 					args = append(args, "--page-size", fmt.Sprint(*scenario.Input.PageSize))
-				}
-				if scenario.Input.Name != nil {
-					options = append(options, sdk.WithTableDataName(*scenario.Input.Name))
-					args = append(args, "--name", *scenario.Input.Name)
-				}
-				if scenario.Input.DatabaseID != 0 {
-					options = append(options, sdk.WithTableDataDatabaseID(scenario.Input.DatabaseID))
-					args = append(args, "--database-id", fmt.Sprint(scenario.Input.DatabaseID))
-				}
-				if scenario.Input.DatabaseName != nil {
-					options = append(options, sdk.WithTableDataDatabaseName(*scenario.Input.DatabaseName))
-					args = append(args, "--database-name", *scenario.Input.DatabaseName)
 				}
 				if scenario.Input.PreviewLines != nil {
 					options = append(options, sdk.WithTablePreviewLines(*scenario.Input.PreviewLines))
@@ -326,11 +311,14 @@ func runCatalogFolderSharedHTTPContracts(t *testing.T, fixture string) {
 					options = append(options, sdk.WithTableDataIncludeTotal(*scenario.Input.IncludeTotal))
 					args = append(args, fmt.Sprintf("--include-total=%t", *scenario.Input.IncludeTotal))
 				}
-				if scenario.Operation == "table-data" {
-					goResult, goErr = service.TableData(t.Context(), scenario.Input.TableID, options...)
-				} else {
-					goResult, goErr = service.PreviewTable(t.Context(), scenario.Input.TableID, options...)
+				read, systemRead := service.TableData, service.SystemTableData
+				if scenario.Operation == "preview-table" {
+					read, systemRead = service.PreviewTable, service.PreviewSystemTable
 				}
+				if scenario.Input.DatabaseName != nil {
+					read = systemRead
+				}
+				goResult, goErr = read(t.Context(), database, table, options...)
 			case "files":
 				options := []sdk.FileListOption{
 					sdk.WithFileListFilter("file_ext", scenario.Input.Extensions...),
@@ -384,24 +372,27 @@ func runCatalogFolderSharedHTTPContracts(t *testing.T, fixture string) {
 				args = append(args, "--volume-id", fmt.Sprint(scenario.Input.VolumeID), "--file-ids", strings.Join(scenario.Input.FileIDs, ","))
 				goResult, goErr = service.TriggerFileWorkflow(t.Context(), scenario.Input.VolumeID, scenario.Input.FileIDs...)
 			case "multi-table-info":
-				ids := make([]string, 0, len(scenario.Input.TableIDs))
-				for _, id := range scenario.Input.TableIDs {
-					ids = append(ids, fmt.Sprint(id))
+				tables, err := json.Marshal(scenario.Input.Tables)
+				if err != nil {
+					t.Fatal(err)
 				}
-				args = append(args, "--table-ids", strings.Join(ids, ","))
-				goResult, goErr = service.MultiTableInfo(t.Context(), scenario.Input.TableIDs...)
+				args = append(args, "--tables", string(tables))
+				goResult, goErr = service.MultiTableInfo(t.Context(), scenario.Input.Tables...)
 			case "delete-table":
-				args = append(args, "--table-id", fmt.Sprint(scenario.Input.TableID))
-				goErr = service.DeleteTable(t.Context(), scenario.Input.TableID)
+				database, table, lookupArgs := catalogReadCaseSelector(scenario.Input.DBName, scenario.Input.TableName, nil, nil)
+				args = append(args, lookupArgs...)
+				goErr = service.DeleteTable(t.Context(), database, table)
 			case "table-exists":
 				args = append(args, "--database-id", fmt.Sprint(scenario.Input.DatabaseID), "--name", *scenario.Input.Name)
 				goResult, goErr = service.TableExists(t.Context(), scenario.Input.DatabaseID, *scenario.Input.Name)
 			case "table-full-path":
-				args = append(args, "--table-id", fmt.Sprint(scenario.Input.TableID))
-				goResult, goErr = service.TableFullPath(t.Context(), scenario.Input.TableID)
+				database, table, lookupArgs := catalogReadCaseSelector(scenario.Input.DBName, scenario.Input.TableName, nil, nil)
+				args = append(args, lookupArgs...)
+				goResult, goErr = service.TableFullPath(t.Context(), database, table)
 			case "truncate-table":
-				args = append(args, "--table-id", fmt.Sprint(scenario.Input.TableID))
-				goErr = service.TruncateTable(t.Context(), scenario.Input.TableID)
+				database, table, lookupArgs := catalogReadCaseSelector(scenario.Input.DBName, scenario.Input.TableName, nil, nil)
+				args = append(args, lookupArgs...)
+				goErr = service.TruncateTable(t.Context(), database, table)
 			case "table-overview":
 				args = append(args, "--database-id", fmt.Sprint(scenario.Input.DatabaseID))
 				goResult, goErr = service.TableOverview(t.Context(), scenario.Input.DatabaseID)
@@ -455,10 +446,17 @@ func runCatalogFolderSharedHTTPContracts(t *testing.T, fixture string) {
 			case "delete-volume":
 				args = append(args, "--volume-id", fmt.Sprint(scenario.Input.VolumeID))
 				goErr = service.DeleteVolume(t.Context(), scenario.Input.VolumeID)
+			case "volume-full-paths":
+				args = append(args, "--volume-ids", contractIntCSV(scenario.Input.VolumeIDs))
+				goResult, goErr = service.VolumeFullPaths(t.Context(), scenario.Input.VolumeIDs)
 			case "volume-full-path":
 				args = append(args, "--volume-id", fmt.Sprint(scenario.Input.VolumeID))
 				goResult, goErr = service.VolumeFullPath(t.Context(), scenario.Input.VolumeID)
-			case "catalog-references", "database-references", "volume-references", "folder-references", "table-references":
+			case "table-references":
+				database, table, lookupArgs := catalogReadCaseSelector(scenario.Input.DBName, scenario.Input.TableName, nil, nil)
+				args = append(args, lookupArgs...)
+				goResult, goErr = service.TableReferences(t.Context(), database, table)
+			case "catalog-references", "database-references", "volume-references", "folder-references":
 				args = append(args, "--id", fmt.Sprint(scenario.Input.ReferenceID))
 				switch scenario.Operation {
 				case "catalog-references":
@@ -469,8 +467,6 @@ func runCatalogFolderSharedHTTPContracts(t *testing.T, fixture string) {
 					goResult, goErr = service.VolumeReferences(t.Context(), scenario.Input.ReferenceID)
 				case "folder-references":
 					goResult, goErr = service.FolderReferences(t.Context(), scenario.Input.ReferenceID)
-				case "table-references":
-					goResult, goErr = service.TableReferences(t.Context(), scenario.Input.ReferenceID)
 				}
 			case "list-workspace-files":
 				options := []sdk.QueryOption{sdk.WithPageSize(*scenario.Input.PageSize), sdk.WithPageToken(*scenario.Input.PageToken), sdk.WithQueryParam("filter_file_name_fuzzy", *scenario.Input.Name)}
@@ -597,6 +593,8 @@ func catalogFolderCLIResult(operation string) proto.Message {
 		return &sdk.DatabaseChildrenResult{}
 	case "volume-info":
 		return &sdk.VolumeInfoResult{}
+	case "volume-full-paths":
+		return &sdk.VolumePathsResult{}
 	case "volume-full-path":
 		return &sdk.PathResult{}
 	case "catalog-references", "database-references", "volume-references", "folder-references", "table-references":
@@ -608,4 +606,11 @@ func catalogFolderCLIResult(operation string) proto.Message {
 	default:
 		return &sdk.IDResult{}
 	}
+}
+
+func catalogReadCaseSelector(database, table string, systemDatabase, systemTable *string) (string, string, []string) {
+	if systemDatabase != nil {
+		return *systemDatabase, *systemTable, []string{"--database-name", *systemDatabase, "--table-name", *systemTable}
+	}
+	return database, table, []string{"--db-name", database, "--table-name", table}
 }

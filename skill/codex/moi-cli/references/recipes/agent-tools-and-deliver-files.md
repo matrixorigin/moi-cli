@@ -10,7 +10,8 @@
 ## 文件从运行时到用户
 
 Agent 执行 `moi-cli -o file upload --file PATH`，再把返回的 `file_id` 交给内置工具
-`attach_catalog_file`。上传返回文件 ID、大小和 MD5。挂载返回成果 ID。核对成果里的文件 ID 与上传回执一致。
+`attach_catalog_file`。上传返回文件 ID、大小和 MD5。挂载返回成果 ID。核对成果的文件 ID
+与上传返回值一致。
 
 用户侧可用：
 
@@ -19,7 +20,8 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" catalog list-workspace-
 moi-cli -o -no-interactive -workspace-id "$workspace_id" catalog download-workspace-file --file-id "$file_id" --output "$output_path"
 ```
 
-按真实 `file_id` 查 placement，并在成果记录上核对 `task_id`。下载后核对字节数、摘要和正文。
+用名称筛选，再按真实 `file_id` 选 placement。在成果记录上核对 `task_id`。下载后核对
+字节数、服务端提供的摘要、正文及原始数据。
 
 需要多轮时显式保存已确认事实和资源 ID。当前 Team 自动历史继承有失败记录，见[Team](configure-agent-team-ingress.md)；续轮不能默认完整记住前文，也不能把显式带入前文的成功当成自动记忆通过。
 

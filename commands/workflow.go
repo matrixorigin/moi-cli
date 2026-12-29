@@ -3,6 +3,7 @@ package commands
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
@@ -1639,8 +1640,17 @@ func runWorkflowServiceInvokeWorkitemAPIService(ctx *Context, args []string) err
 			return fmt.Errorf("parse --json: %w", err)
 		}
 	}
+	spec.PreferReceipt = true
 	result, err := ctx.Client.Workflows(wid).InvokeWorkitemAPIService(context.Background(), *nodeID, spec)
 	if err != nil {
+		var failure *sdk.Error
+		if errors.As(err, &failure) && failure.Code == sdk.CodeErrTimeout {
+			if id, ok := failure.Details["execution_id"].(string); ok {
+				diagnostic := *failure
+				diagnostic.Message += fmt.Sprintf(". Check this execution in the same workspace with an authorized account: moi-cli workflow get-run-result-by-id -execution-id %q", id)
+				return &diagnostic
+			}
+		}
 		return err
 	}
 	return printJSONOrTable(ctx, result, func() error { return printJSON(result) })
@@ -2996,7 +3006,7 @@ func runWorkflowServiceSubmitCandidate(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := workflowCandidateBody(*bodyJSON, *bodyFile, *projectDir)
+	rawBody, err := workflowCandidateBody(fs.Name(), *bodyJSON, *bodyFile, *projectDir)
 	if err != nil {
 		return err
 	}
@@ -3040,7 +3050,7 @@ func runWorkflowServiceTestCandidate(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := workflowCandidateBody(*bodyJSON, *bodyFile, *projectDir)
+	rawBody, err := workflowCandidateBody(fs.Name(), *bodyJSON, *bodyFile, *projectDir)
 	if err != nil {
 		return err
 	}
@@ -3060,9 +3070,9 @@ func runWorkflowServiceTestCandidate(ctx *Context, args []string) error {
 
 // Send authored files, never a sandbox path for the server to interpret.
 // References and editable compiler/test output are not trusted evidence.
-func workflowCandidateBody(bodyJSON, bodyFile, projectDir string) ([]byte, error) {
+func workflowCandidateBody(command, bodyJSON, bodyFile, projectDir string) ([]byte, error) {
 	if projectDir == "" {
-		return loadJSONBytes(bodyJSON, bodyFile)
+		return requireJSONBytesFor(command, bodyJSON, bodyFile, jsonOrProjectDir)
 	}
 	if bodyJSON != "" || bodyFile != "" {
 		return nil, fmt.Errorf("--project-dir cannot be combined with --json or --json-file")
@@ -3130,7 +3140,7 @@ func runWorkflowServiceEnsureTestScratch(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -3161,7 +3171,7 @@ func runWorkflowServiceObserveTestScratch(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -3346,7 +3356,7 @@ func runWorkflowServiceCreateVersion(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}

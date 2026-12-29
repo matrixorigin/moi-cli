@@ -8,7 +8,7 @@
 [{"SourceType":"catalog_file","FileID":"实际原始文件ID","VolumeID":123}]
 ```
 
-`123` 替换为文件真实 Volume。不能凭文件名选择处理后 Markdown 代替原始文件。表来源数组为 `[{"SourceType":"catalog_table","TableID":实际数字ID}]`，先用真实表结构与内容确认来源。数组使用 CLI Go 字段名，不照抄 HTTP 字段。
+`123` 替换为文件真实 Volume。不能凭文件名选择处理后 Markdown 代替原始文件。表来源数组为 `[{"SourceType":"catalog_table","DBName":"sales","TableName":"orders"}]`，先用真实表结构与内容确认来源。数组使用 CLI Go 字段名，不照抄 HTTP 字段。
 
 保存 model/source/job 返回。按原 source 检查 jobs、sources；用户已明确要求准备本库时，按[准备 Recipe](create-and-prepare-knowledge-base.md)推进需要的 reconcile，不能把空 jobs 当成功。source succeeded、enabled/effective 可用只证明准备状态；复用文件还需分段可读及新会话引用，表来源需真实 schema/只读 SQL 工具结果和 `sql_table` 正式来源，必要时独立 CLI SQL 对照。
 

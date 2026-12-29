@@ -3,15 +3,15 @@
 quote_shell() { printf "'"; printf '%s' "$1" | sed "s/'/'\\\\''/g"; printf "'"; }
 
 launcher_conflict() {
-  fail "CLI_INSTALL_LAUNCHER_CONFLICT: The existing MOI client command at $1 differs from this installer and was not overwritten. If you are switching environments, remove the old MOI client installation before retrying. To keep it, use --dir and --skill-dir with --no-modify-path."
+  fail "The existing MOI client command at $1 differs from this installer and was not overwritten. If you are switching environments, repeat the installer with a new --dir and --skill-dir (ending in /skills), plus --no-modify-path. Use the full command path printed after installation."
 }
 
 user_command_conflict() {
-  fail "CLI_INSTALL_COMMAND_CONFLICT: A command already exists at $1 and was not overwritten. To keep it, rerun with --no-modify-path and use the full command paths printed after installation. Otherwise, inspect the existing command before removing it."
+  fail "A command already exists at $1 and was not overwritten. To keep it, rerun with --no-modify-path and use the full command paths printed after installation."
 }
 
 profile_conflict() {
-  fail "CLI_INSTALL_PROFILE_CONFLICT: The MOI PATH block in $1 differs from this installation and was not overwritten. Rerun with --no-modify-path to leave this file unchanged, or choose a different regular file with --shell-profile."
+  fail "The MOI PATH block in $1 differs from this installation and was not overwritten. Rerun with --no-modify-path to leave this file unchanged, or choose a different regular file with --shell-profile."
 }
 
 client_command_dir() {

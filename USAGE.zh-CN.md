@@ -59,7 +59,7 @@ moi-cli semantic-model append-sources --model-id 1 \
   --json '[{"SourceType":"local_file","FileID":"uploaded-file-id","FileName":"manual.md"}]'
 ```
 
-`local_file` 必须有 `FileID`、`FileName`；普通文档可省略 `UploadKind`，按 `unstructured` 处理。`structured` 导入必须提供 JSON 字符串形式的 `TableConfig`。`catalog_file` 引用已有 Catalog 文件，共享文件应同时提供所在 `VolumeID`；`catalog_table` 使用正整数 `TableID`。请求返回后继续用 `list-sources`、`list-source-jobs` 确认解析与索引结果。
+`local_file` 必须有 `FileID`、`FileName`；普通文档可省略 `UploadKind`，按 `unstructured` 处理。`structured` 导入必须提供 JSON 字符串形式的 `TableConfig`。`catalog_file` 引用已有 Catalog 文件，共享文件应同时提供所在 `VolumeID`；`catalog_table` 用 `DBName` 和 `TableName` 指定表，例如 `[{"SourceType":"catalog_table","DBName":"sales","TableName":"orders"}]`。结构化文件导入已有表时，在 `TableConfig` 内提供 `db_name` 和 `table_name`。请求返回后继续用 `list-sources`、`list-source-jobs` 确认解析与索引结果。
 
 已保存工作流可直接修改调度配置，无需重新提交候选定义。五字段顺序是分钟、小时、日、月、星期；六字段在最前面增加秒。省略时区时使用 `Asia/Shanghai`，可通过 `CRON_TZ=` 显式指定：
 
@@ -207,6 +207,13 @@ moi-cli -auth pat -o -no-interactive catalog list
 `config show` 只读取本地配置，成功不代表服务端连接或认证已通过。后续命令才会访问服务端；SQL 示例还依赖目标环境的 SQL 服务和权限。
 
 全局参数放在命令组前，例如 `moi-cli -o catalog list`。endpoint、PAT 和 workspace 支持全局参数及配置文件；当前入口没有通用的 `MOI_*` 环境变量配置读取逻辑。另一个实现细节是：显式传入默认 endpoint `http://127.0.0.1:8050/newmoi` 时，仍可能被配置文件的 endpoint 覆盖；要切回该本地地址，可以使用 `config set-endpoint` 保存。
+
+### 5.5 核实远程沙箱的连接和会话绑定
+
+1. 在同一工作区运行 `moi-cli runner list` 或 `moi-cli runner get --runner-id <注册 ID>`，记录 `edge_agent_id`。这里的 `phase` 来自注册记录，已连接的 Runner 仍可能显示 `pending`。
+2. 运行 `moi-cli agent executor-health`。CLI 的 JSON 输出会省略值为 `false` 的布尔字段。仅当 `astra_reachable` 为 `true` 时，才能判断 Runner 是否在线。按 `edge_agent_id` 匹配 `executors` 中的记录，确认 `connected` 和 `ready` 均为 `true`。这一步只检查连接，不会绑定会话。
+3. 已经开始执行的无界面会话不能通过聊天文本或 `runner refresh` 切换执行器。需要指定远程沙箱时，用 `moi-cli agent a2a --json-file <请求文件>` 发起新会话。在首轮 `message/send` 请求的 `params.metadata` 中加入 `"preferred_edge_agent_id": "<上面的 edge_agent_id>"`，使用新的 `params.message.messageId`，省略 `params.message.contextId`，保留其他必填参数。仅移除 `contextId` 并复用旧的消息 ID 可能命中同一会话。
+4. 处理真实任务前，可在目标 Runner 的工作目录创建一个带随机内容的临时标记文件，让新会话执行只读命令读取并核对内容，随后移除文件。不要把标记内容写进提问。仅凭健康检查成功无法确认任务实际在哪台机器执行。
 
 ## 6. 常见排查
 

@@ -19,7 +19,7 @@ ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
 # Each observation binds a canonical object type and the real CLI identity flag.
 PROBES = {
     ("catalog", "database-info"): ("database", "database-id"),
-    ("catalog", "table-info"): ("table", "table-id"),
+    ("catalog", "table-info"): ("table", None),
     ("catalog", "volume-info"): ("volume", "volume-id"),
     ("catalog", "file-info"): ("file", "file-id"),
     ("catalog", "file-data-asset"): ("file", "file-id"),
@@ -202,6 +202,24 @@ def flag_values(args, wanted):
     return values
 
 
+def reference_identity(object_type, value):
+    if object_type == "table":
+        fields = ("database_name", "table_name")
+        if not isinstance(value, dict) or not all(isinstance(value.get(k), str) and value[k] for k in fields):
+            raise ValueError("table reference requires a returned database_name and table_name")
+        return {k: value[k] for k in fields}
+    if type(value) not in {str, int} or value == "":
+        raise ValueError("reference must be a returned nonempty string or integer ID")
+    return {"id": value}
+
+
+def matches_reference(args, ref, identity_flag):
+    if ref["object_type"] == "table":
+        return (flag_values(args, "db-name") == [ref.get("database_name")]
+                and flag_values(args, "table-name") == [ref.get("table_name")])
+    return flag_values(args, identity_flag) == [str(ref["id"])]
+
+
 def invoke(directory, step_id, invocation_id, args, timeout, probe=False, expected_workspace=None, expected_endpoint=None, reference=None):
     from record_cli import capture
     valid_id(invocation_id)
@@ -222,12 +240,13 @@ def invoke(directory, step_id, invocation_id, args, timeout, probe=False, expect
             if reference is None:
                 raise ValueError("probe requires a saved typed reference")
             object_type, identity_flag = PROBES[tuple(args[:2])]
-            if ref["object_type"] != object_type or flag_values(args[2:], identity_flag) != [str(ref["id"])]:
+            if ref["object_type"] != object_type or not matches_reference(args[2:], ref, identity_flag):
                 raise ValueError("probe object type or identity differs from saved reference")
         elif reference is not None:
             # For an uncertain mutation of an existing object, freeze the object
             # before sending. No name guessing or post-hoc replacement.
-            if not any(flag_values(args[2:], f) == [str(ref["id"])] for f in {v[1] for v in PROBES.values() if v[0] == ref["object_type"]}):
+            if not any(matches_reference(args[2:], ref, flag) for kind, flag in PROBES.values()
+                       if kind == ref["object_type"]):
                 raise ValueError("primary command does not explicitly target saved reference")
         if expected_workspace and expected_workspace != scope["workspace_id"]:
             raise ValueError("workspace differs from saved task scope")
@@ -301,10 +320,9 @@ def record_reference(directory, name, invocation_id, object_type, path, version_
         raise ValueError("object_type required")
     with journal(directory) as (root, data):
         value = response_value(root, data, invocation_id, "stdout", path)
-        if type(value) not in {str, int} or value == "":
-            raise ValueError("reference must be a returned nonempty string or integer ID")
+        identity = reference_identity(object_type, value)
         version = response_value(root, data, invocation_id, "stdout", version_path) if version_path is not None else None
-        ref = {"workspace_id": data["scope"]["workspace_id"], "object_type": object_type, "id": value,
+        ref = {"workspace_id": data["scope"]["workspace_id"], "object_type": object_type, **identity,
                "version": version, "source": {"invocation_id": invocation_id, "pointer": path, "version_pointer": version_path}}
         if name in data["references"]:
             raise ValueError("reference name already exists; changed objects/versions require a new explicit name")
@@ -352,7 +370,9 @@ def validate_evidence(root, data):
     for ref in data["references"].values():
         source = ref["source"]
         value = response_value(root, data, source["invocation_id"], "stdout", source["pointer"])
-        if ref["workspace_id"] != data["scope"]["workspace_id"] or type(value) is not type(ref["id"]) or value != ref["id"]:
+        identity = reference_identity(ref["object_type"], value)
+        if ref["workspace_id"] != data["scope"]["workspace_id"] or any(
+                type(v) is not type(ref.get(k)) or v != ref[k] for k, v in identity.items()):
             raise ValueError("reference does not match recorded source or scope")
         if source["version_pointer"] is not None:
             version = response_value(root, data, source["invocation_id"], "stdout", source["version_pointer"])

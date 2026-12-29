@@ -48,7 +48,7 @@ func runAgentTeamCommand(ctx *Context, command string, args []string) error {
 	service := ctx.Client.Agents(workspaceID)
 	callCtx := context.Background()
 	decodeRequest := func(request any) error {
-		raw, err := loadJSONBytes(*bodyJSON, *bodyFile)
+		raw, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 		if err != nil {
 			return err
 		}

@@ -11,16 +11,11 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 - `--source-selections-file`: JSON file containing Catalog source selections
 - `--workspace-id`: Workspace ID (default: from config)
 
-## semantic-model backfill-legacy-sources
-
-- `--model-id`: modelID
-- `--workspace-id`: Workspace ID (default: from config)
-
 ## semantic-model check-source-existence
 
 - `--file-ids`: fileIDs (comma-separated)
 - `--model-id`: modelID
-- `--table-ids`: tableIDs (comma-separated)
+- `--tables`: JSON array of {db_name, table_name} objects
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## semantic-model cite
@@ -44,6 +39,8 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 ## semantic-model create-empty
 
 - `--description`: knowledge base description
+- `--embedding-dimension`: Text embedding dimension
+- `--image-embedding-dimension`: Image embedding dimension
 - `--image-index-enabled`: Enable image vector index
 - `--name`: knowledge base name and immutable Catalog database name
 - `--workspace-id`: Workspace ID (default: from config)
@@ -66,7 +63,9 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 ## semantic-model create-with-sources
 
 - `--description`: Knowledge base description
+- `--embedding-dimension`: Text embedding dimension
 - `--files-file`: JSON file containing semantic file configuration
+- `--image-embedding-dimension`: Image embedding dimension
 - `--image-index-enabled`: Enable image vector index
 - `--json`: JSON array of source objects; use --help or schema for source types and required fields
 - `--json-file`: File containing the same source array as --json
@@ -205,16 +204,26 @@ Use `moi-cli schema DOMAIN COMMAND` for typed JSON input and `--help` for defaul
 
 ## semantic-model list-sources
 
+- `--enabled`: Filter by effective enabled state: true or false
 - `--include-display-status`: Include source display status
 - `--model-id`: modelID
+- `--search`: Search source names or table names
+- `--sort`: Sort by updated_desc or updated_asc
+- `--source-type`: Filter by source type: file or table
+- `--status`: Filter by ingest status: completed, processing, or failed
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## semantic-model list-sources-page
 
+- `--enabled`: Filter by effective enabled state: true or false
 - `--include-display-status`: Include source display status
 - `--model-id`: modelID
 - `--page`: page
 - `--page-size`: pageSize
+- `--search`: Search source names or table names
+- `--sort`: Sort by updated_desc or updated_asc
+- `--source-type`: Filter by source type: file or table
+- `--status`: Filter by ingest status: completed, processing, or failed
 - `--workspace-id`: Workspace ID (default: from config)
 
 ## semantic-model list-tags

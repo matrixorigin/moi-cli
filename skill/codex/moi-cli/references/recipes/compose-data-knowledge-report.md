@@ -15,7 +15,7 @@
 
 ## 已验证的多节点输入合同
 
-- `moi:data.table.read` v3：传真实 `table_ref`（kind、catalog_id、database_id、table_id 及回读名称），save `.table_ref`。
+- `moi:data.table.read` v3：传真实 `table_ref`（`database_name` 和 `table_name`），save `.table_ref`。
 - `moi:data.sql.process` v1：`table_ref: "{{ .state.table_ref }}"`，SQL 用 `${source_table}` 指向该表；save `.rows`。先用本机 workitem schema 确认版本，不能搬旧节点字段。
 - jq 节点用 `$state` 计算，例如从区域 rows 的 order_count、total_amount 求和；不要把结果当模板文本再次解析。
 - `moi:catalog.sink.write` v3 使用 `target_ref: {"volume_id": 实际ID}`。写 JSON 用 `json`+`format: "json"`；写 Markdown 用 `text: "{{ .state.report }}"`+`format: "markdown"`。两种载荷互斥，JSON 不会自动渲染成 Markdown。

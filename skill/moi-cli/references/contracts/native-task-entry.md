@@ -7,14 +7,19 @@
 
 ## Workspace 与 ID
 
-列出账号可见 workspace：
+所有领域的列表、查询和写入都先确定目标工作区，再执行领域命令：
 
-```text
-moi-cli -o -no-interactive workspace list
-```
+1. 用户未指定工作区且当前会话没有已确认的默认工作区时，先列出账号可见 workspace，读取返回的 `workspaces`。用户按名称指定工作区时，也从这里取真实 ID，不猜名称对应的 ID。
 
-指定目标工作区时，全局选项 `-workspace-id ID` 放在 domain 前。同步只读查询可沿用当前会话已确认的默认 workspace。若 CLI 报告缺少 workspace，先列出可见列表并请求选择。不要选择第一项，
-不要创建 workaround workspace。
+   ```text
+   moi-cli -o -no-interactive workspace list
+   ```
+
+2. 没有 `ACTIVE` 且 `access_status=accepted` 的工作区时，报告没有可用工作区并停止；只有一个可用工作区时，直接使用其真实 `id`；有多个且用户未指定时，列出名称并请用户选择，或请用户明确回复“全部”。“我有哪些知识库/表/Workflow”这类问题在没有已确认默认工作区时先触发这个选择，不自动解释为查询所有工作区。不要选择第一项，不要创建 workaround workspace。
+3. 用所选工作区的真实 ID 做命令级绑定，同一任务的查询、分页和后续写入都携带同一个 `-workspace-id`。一次性查询不用 `config set-workspace` 改写默认工作区。
+4. 只有用户明确要求“全部”或“所有工作区”且身份获准时，才逐个查询各工作区；不同工作区的结果和分页 token 不能混用。
+
+prepared MOI 上下文已注入工作区，或当前会话已经通过上述步骤、用户明确配置确认了默认工作区时，才可省略 `-workspace-id`。Astra 登录下省略时使用的默认工作区可用 `moi-cli config show` 查看。若省略后 CLI 报告缺少 workspace（`workspace-id is required`），说明前置判断不成立，回到第 1 步；该错误不表示资源为空。
 
 全局选项放在 domain 前：
 

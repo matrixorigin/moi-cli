@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -55,6 +56,35 @@ func TestJSONCommandErrorsPreserveProductContract(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestMissingJSONCommandErrorStderr(t *testing.T) {
+	ctx := commands.NewContext(nil, "workspace-1", false, true, true)
+	for _, args := range [][]string{{"dashboard", "create"}, {"resource-tag", "groups"}} {
+		command := strings.Join(args, " ")
+		t.Run(command, func(t *testing.T) {
+			err := executeCommand(ctx, args[0], args[1:])
+			var output bytes.Buffer
+			writeCommandError(&output, err, true)
+			var failure struct {
+				Code    string `json:"code"`
+				Message string `json:"message"`
+			}
+			if decodeErr := json.Unmarshal(output.Bytes(), &failure); decodeErr != nil {
+				t.Errorf("JSON stderr = %q: %v", output.String(), decodeErr)
+			} else if failure.Code != "CLI_JSON_INPUT_REQUIRED" {
+				t.Errorf("JSON stderr code = %q, want CLI_JSON_INPUT_REQUIRED", failure.Code)
+			}
+			output.Reset()
+			writeCommandError(&output, err, false)
+			for mode, message := range map[string]string{"JSON": failure.Message, "text": output.String()} {
+				action, _, found := strings.Cut(message, "moi-cli schema "+command)
+				if !found || !strings.Contains(action, command+" ") || !strings.Contains(action, "--json") || !strings.Contains(action, "--json-file") {
+					t.Errorf("%s stderr missing command, flags or schema hint: %q", mode, message)
+				}
+			}
+		})
 	}
 }
 

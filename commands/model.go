@@ -250,7 +250,7 @@ func runModelServiceCreateWorkspaceLLMBackend(ctx *Context, args []string) error
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -325,7 +325,7 @@ func runModelServiceUpdateWorkspaceLLMBackend(ctx *Context, args []string) error
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -422,7 +422,7 @@ func runModelServiceUpdateWorkspaceLLMRouter(ctx *Context, args []string) error 
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -468,7 +468,7 @@ func runWorkspaceChatCompletion(ctx *Context, args []string, fs *flag.FlagSet, o
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -634,7 +634,7 @@ func runModelServiceCreateWorkspaceEmbeddingBackend(ctx *Context, args []string)
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -663,7 +663,7 @@ func runModelServiceUpdateWorkspaceEmbeddingBackend(ctx *Context, args []string)
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -691,7 +691,7 @@ func runModelServiceUpdateWorkspaceEmbeddingRouter(ctx *Context, args []string) 
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}

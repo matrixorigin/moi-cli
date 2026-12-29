@@ -189,6 +189,12 @@ func runWorkspaceFileList(ctx *Context, args []string) error {
 }
 
 func runFileUpload(ctx *Context, args []string, commandName string) error {
+	return uploadFile(ctx, args, commandName, func(wid, filename string, file *os.File) (*sdk.UploadFileResult, error) {
+		return ctx.Client.Catalog(wid).UploadPrivate(context.Background(), filename, file)
+	})
+}
+
+func uploadFile(ctx *Context, args []string, commandName string, upload func(string, string, *os.File) (*sdk.UploadFileResult, error)) error {
 	fs := flag.NewFlagSet(commandName, flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config or MOI_WORKSPACE_ID)")
@@ -225,7 +231,7 @@ func runFileUpload(ctx *Context, args []string, commandName string) error {
 	if filename == "" {
 		filename = filepath.Base(*filePath)
 	}
-	result, err := ctx.Client.Catalog(wid).UploadPrivate(context.Background(), filename, file)
+	result, err := upload(wid, filename, file)
 	if err != nil {
 		return err
 	}
@@ -236,6 +242,16 @@ func runFileUpload(ctx *Context, args []string, commandName string) error {
 }
 
 func runRuntimeWorkspaceFileDownload(ctx *Context, args []string, commandName string) error {
+	return downloadFile(ctx, args, commandName, func(workspace, id string) (io.ReadCloser, error) {
+		stream, err := ctx.Client.Catalog(workspace).DownloadWorkspaceFile(context.Background(), id)
+		if err != nil {
+			return nil, err
+		}
+		return stream.Body, nil
+	})
+}
+
+func downloadFile(ctx *Context, args []string, commandName string, open func(string, string) (io.ReadCloser, error)) error {
 	fs := flag.NewFlagSet(commandName, flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config or MOI_WORKSPACE_ID)")
@@ -259,12 +275,12 @@ func runRuntimeWorkspaceFileDownload(ctx *Context, args []string, commandName st
 	if err != nil {
 		return err
 	}
-	stream, err := ctx.Client.Catalog(wid).DownloadWorkspaceFile(context.Background(), *fileID)
+	stream, err := open(wid, *fileID)
 	if err != nil {
 		return err
 	}
-	defer stream.Body.Close()
-	return writeStream(stream.Body, *outPath)
+	defer stream.Close()
+	return writeStream(stream, *outPath)
 }
 
 func runRuntimeImageAnalysis(ctx *Context, args []string, commandName string) error {

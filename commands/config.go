@@ -4,14 +4,30 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"net/url"
 	"os"
 	"sort"
+	"strings"
 
 	sdk "github.com/matrixorigin/moi-go-sdk/v5"
 )
 
-// ExecuteConfigCommand runs the config command.
+// AstraLogin is the signed-in MOI binding that online commands use when -auth
+// is auto or moi. It never carries the access token.
+type AstraLogin struct {
+	Endpoint    string
+	WorkspaceID string
+}
+
+// ExecuteConfigCommand runs the config command for an explicit PAT selection.
 func ExecuteConfigCommand(_ *Context, args []string) error {
+	return ExecuteConfigCommandWithAstraLogin(args, nil)
+}
+
+// ExecuteConfigCommandWithAstraLogin runs the config command when online
+// commands authenticate with Astra login. config show resolves the login lazily
+// so that it reports the endpoint and default workspace commands actually use.
+func ExecuteConfigCommandWithAstraLogin(args []string, astraLogin func() (AstraLogin, error)) error {
 	if len(args) == 0 {
 		ShowConfigHelp(nil)
 		return nil
@@ -29,7 +45,7 @@ func ExecuteConfigCommand(_ *Context, args []string) error {
 	case "unset-role":
 		return runConfigUnsetRole(args[1:])
 	case "show":
-		return runConfigShow(args[1:])
+		return runConfigShow(args[1:], astraLogin)
 	default:
 		return fmt.Errorf("unknown config subcommand: %s (use set-workspace, set-endpoint, set-api-key, set-role, unset-role, or show)", sub)
 	}
@@ -57,6 +73,9 @@ Example:
 		return fmt.Errorf("endpoint URL is required")
 	}
 	endpoint := fs.Arg(0)
+	if err := ValidateEndpoint(endpoint); err != nil {
+		return err
+	}
 	cfg, err := LoadConfig()
 	if err != nil {
 		return err
@@ -215,12 +234,16 @@ func runConfigUnsetRole(args []string) error {
 	return nil
 }
 
-func runConfigShow(args []string) error {
+func runConfigShow(args []string, astraLogin func() (AstraLogin, error)) error {
 	fs := flag.NewFlagSet("config show", flag.ExitOnError)
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, `Usage: moi-cli config show
 
-Show the active connection settings and saved workspace roles.
+Show the connection that online commands use and the saved workspace roles.
+With Astra login (-auth auto or moi, the default), the endpoint and default
+workspace come from the signed-in Astra account; the access token is never
+printed. Saved endpoint, api_key and workspace_id apply only to -auth pat;
+saved workspace roles apply to every auth mode.
 `)
 	}
 	_ = fs.Parse(args)
@@ -234,14 +257,28 @@ Show the active connection settings and saved workspace roles.
 			cfg = &Config{}
 		}
 		cfg.Endpoint, cfg.APIKey, cfg.WorkspaceID = connection.Endpoint, connection.APIKey, connection.WorkspaceID
+		astraLogin = nil
+	}
+	var loginErr error
+	if astraLogin != nil {
+		loginErr = printAstraLogin(astraLogin)
 	}
 	if cfg == nil {
+		if astraLogin != nil {
+			fmt.Println("No config file (~/.moi-cli.json): no saved PAT settings or workspace roles.")
+			return loginErr
+		}
 		fmt.Println("No config file (~/.moi-cli.json). Use config set-endpoint / set-api-key / set-workspace.")
 		return nil
 	}
-	if sandbox {
+	switch {
+	case sandbox:
 		fmt.Println("Runtime configuration (environment):")
-	} else {
+	case astraLogin != nil:
+		path, _ := GetConfigPath()
+		fmt.Printf("Config file: %s\n", path)
+		fmt.Println("  (endpoint, api_key and workspace_id apply only with -auth pat; workspace roles apply to every auth mode)")
+	default:
 		path, _ := GetConfigPath()
 		fmt.Printf("Config file: %s\n", path)
 	}
@@ -286,6 +323,23 @@ Show the active connection settings and saved workspace roles.
 			fmt.Printf("    %s: %s\n", workspaceID, roleID)
 		}
 	}
+	return loginErr
+}
+
+func printAstraLogin(astraLogin func() (AstraLogin, error)) error {
+	login, err := astraLogin()
+	if err != nil {
+		fmt.Printf("Active connection (Astra login): unavailable: %v\n", err)
+		return err
+	}
+	fmt.Println("Active connection (Astra login):")
+	fmt.Printf("  endpoint:     %s\n", login.Endpoint)
+	if login.WorkspaceID != "" {
+		fmt.Printf("  workspace_id: %s (default when --workspace-id is omitted)\n", login.WorkspaceID)
+	} else {
+		fmt.Println("  workspace_id: (none, pass --workspace-id with an ID from: moi-cli workspace list)")
+	}
+	fmt.Println("  credential:   managed by Astra (see: astra auth status)")
 	return nil
 }
 
@@ -315,4 +369,17 @@ Examples:
   moi-cli config show
 
 `)
+}
+
+// ValidateEndpoint rejects product endpoints that can never be reached, such
+// as a host without a scheme. Without this check the request fails inside the
+// HTTP transport and is reported only as ErrTransportUnavailable.
+func ValidateEndpoint(endpoint string) error {
+	parsed, err := url.Parse(endpoint)
+	if err != nil || endpoint != strings.TrimSpace(endpoint) ||
+		(parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" ||
+		parsed.RawQuery != "" || parsed.ForceQuery || strings.Contains(endpoint, "#") {
+		return fmt.Errorf("invalid endpoint: must be an absolute http:// or https:// URL including the product base path, for example https://example.com/newmoi")
+	}
+	return nil
 }

@@ -167,14 +167,14 @@ func dataShareCLIArgs(scenario dataShareCLIContract) []string {
 		args = []string{"source-tables", "--source-database-id", input.SourceDatabaseID}
 		appendQuery()
 	case "create-publish":
-		args = []string{"create-publish", "--name", input.Name, "--source-database-id", input.SourceDatabaseID, "--table-scope-mode", input.TableScope.GetMode(), "--table-ids", strings.Join(input.TableScope.GetObjectIds(), ","), "--target-workspace-ids", strings.Join(input.TargetWorkspaceIDs, ",")}
+		args = []string{"create-publish", "--name", input.Name, "--source-database-id", input.SourceDatabaseID, "--table-scope-mode", input.TableScope.GetMode(), "--table-names", strings.Join(input.TableScope.GetTableNames(), ","), "--target-workspace-ids", strings.Join(input.TargetWorkspaceIDs, ",")}
 		if input.RemarkPresent {
 			args = append(args, "--remark", input.Remark)
 		}
 	case "update-publish":
 		args = []string{"update-publish", "--publish-id", input.PublishID}
 		if input.TableScopePresent {
-			args = append(args, "--table-scope-mode", input.TableScope.GetMode(), "--table-ids", strings.Join(input.TableScope.GetObjectIds(), ","))
+			args = append(args, "--table-scope-mode", input.TableScope.GetMode(), "--table-names", strings.Join(input.TableScope.GetTableNames(), ","))
 		}
 		if input.TargetWorkspaceIDsPresent {
 			args = append(args, "--target-workspace-ids", strings.Join(input.TargetWorkspaceIDs, ","))

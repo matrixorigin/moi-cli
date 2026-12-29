@@ -65,7 +65,7 @@ type knowledgeLifecycleInput struct {
 	IncludeDisplayStatus           bool                                 `json:"include_display_status"`
 	IncludeDisplayStatusPresent    bool                                 `json:"include_display_status_present"`
 	FileIDs                        []string                             `json:"file_ids"`
-	TableIDs                       []int64                              `json:"table_ids"`
+	Tables                         []*sdk.KnowledgeTableName            `json:"tables"`
 	Entry                          knowledgeLifecycleEntry              `json:"entry"`
 	Entries                        []knowledgeLifecycleEntry            `json:"entries"`
 	IfMatch                        string                               `json:"if_match"`
@@ -115,19 +115,21 @@ type knowledgeLifecycleSource struct {
 	TableConfig string `json:"table_config"`
 	FileID      string `json:"file_id"`
 	VolumeID    int64  `json:"volume_id"`
-	TableID     int64  `json:"table_id"`
+	DBName      string `json:"db_name"`
+	TableName   string `json:"table_name"`
 }
 
 type knowledgeLifecycleSelection struct {
-	Kind             string   `json:"kind"`
-	DatabaseID       int64    `json:"database_id"`
-	VolumeID         int64    `json:"volume_id"`
-	AllSelected      bool     `json:"all_selected"`
-	SelectedTableIDs []int64  `json:"selected_table_ids"`
-	ExcludedTableIDs []int64  `json:"excluded_table_ids"`
-	SelectedFileIDs  []string `json:"selected_file_ids"`
-	ExcludedFileIDs  []string `json:"excluded_file_ids"`
-	Filters          struct {
+	Kind               string   `json:"kind"`
+	DBName             string   `json:"db_name"`
+	DatabaseID         int64    `json:"database_id"`
+	VolumeID           int64    `json:"volume_id"`
+	AllSelected        bool     `json:"all_selected"`
+	SelectedTableNames []string `json:"selected_table_names"`
+	ExcludedTableNames []string `json:"excluded_table_names"`
+	SelectedFileIDs    []string `json:"selected_file_ids"`
+	ExcludedFileIDs    []string `json:"excluded_file_ids"`
+	Filters            struct {
 		TableName string   `json:"table_name"`
 		FileName  string   `json:"file_name"`
 		FileExt   []string `json:"file_ext"`
@@ -139,7 +141,7 @@ func knowledgeLifecycleSDKSources(values []knowledgeLifecycleSource) []sdk.Seman
 	for _, value := range values {
 		result = append(result, sdk.SemanticModelSourceInput{
 			SourceType: value.SourceType, FileName: value.FileName, UploadKind: value.UploadKind,
-			TableConfig: value.TableConfig, FileID: value.FileID, VolumeID: value.VolumeID, TableID: value.TableID,
+			TableConfig: value.TableConfig, FileID: value.FileID, VolumeID: value.VolumeID, DBName: value.DBName, TableName: value.TableName,
 		})
 	}
 	return result
@@ -149,8 +151,8 @@ func knowledgeLifecycleSDKSelections(values []knowledgeLifecycleSelection) []sdk
 	result := make([]sdk.SemanticModelSourceSelectionInput, 0, len(values))
 	for _, value := range values {
 		result = append(result, sdk.SemanticModelSourceSelectionInput{
-			Kind: value.Kind, DatabaseID: value.DatabaseID, VolumeID: value.VolumeID, AllSelected: value.AllSelected,
-			SelectedTableIDs: value.SelectedTableIDs, ExcludedTableIDs: value.ExcludedTableIDs,
+			Kind: value.Kind, DBName: value.DBName, DatabaseID: value.DatabaseID, VolumeID: value.VolumeID, AllSelected: value.AllSelected,
+			SelectedTableNames: value.SelectedTableNames, ExcludedTableNames: value.ExcludedTableNames,
 			SelectedFileIDs: value.SelectedFileIDs, ExcludedFileIDs: value.ExcludedFileIDs,
 			Filters: sdk.SemanticModelSourceSelectionFilters{TableName: value.Filters.TableName, FileName: value.Filters.FileName, FileExt: value.Filters.FileExt},
 		})
@@ -196,14 +198,6 @@ func knowledgeLifecycleJSON(raw json.RawMessage) any {
 		panic(err)
 	}
 	return value
-}
-
-func knowledgeLifecycleInt64CSV(values []int64) string {
-	items := make([]string, 0, len(values))
-	for _, value := range values {
-		items = append(items, strconv.FormatInt(value, 10))
-	}
-	return strings.Join(items, ",")
 }
 
 func knowledgeLifecycleUpload(t *testing.T, input knowledgeLifecycleInput) ([]byte, string) {
@@ -344,8 +338,12 @@ func callKnowledgeLifecycleGo(t *testing.T, client *sdk.Client, scenario knowled
 		}
 		result, err = service.ListSourcesPage(t.Context(), input.ModelID, input.Page, input.PageSize, options...)
 	case "check-source-existence":
-		args = append(args, "--model-id", input.ModelID, "--file-ids", strings.Join(input.FileIDs, ","), "--table-ids", knowledgeLifecycleInt64CSV(input.TableIDs))
-		result, err = service.CheckSourceExistence(t.Context(), input.ModelID, input.FileIDs, input.TableIDs)
+		encoded, marshalErr := json.Marshal(input.Tables)
+		if marshalErr != nil {
+			t.Fatal(marshalErr)
+		}
+		args = append(args, "--model-id", input.ModelID, "--file-ids", strings.Join(input.FileIDs, ","), "--tables", string(encoded))
+		result, err = service.CheckSourceExistence(t.Context(), input.ModelID, input.FileIDs, input.Tables)
 	case "append-sources":
 		sources := knowledgeLifecycleSDKSources(input.Sources)
 		encoded, marshalErr := json.Marshal(sources)
@@ -368,9 +366,6 @@ func callKnowledgeLifecycleGo(t *testing.T, client *sdk.Client, scenario knowled
 			args = append(args, "--source-selections-file", path)
 		}
 		result, err = service.AppendSources(t.Context(), input.ModelID, sources, options...)
-	case "backfill-legacy-sources":
-		args = append(args, "--model-id", input.ModelID)
-		result, err = service.BackfillLegacySources(t.Context(), input.ModelID)
 	case "list-entries":
 		args = append(args, "--model-id", input.ModelID)
 		args = knowledgeLifecycleQueryArgs(args, scenario.Query)

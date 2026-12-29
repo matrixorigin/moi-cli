@@ -12,7 +12,7 @@ moi-cli -o -no-interactive -workspace-id "$workspace_id" catalog files --volume-
 表、Volume、文件必须从返回对象取得真实 ID，再查询详情：
 
 ```sh
-moi-cli -o -no-interactive -workspace-id "$workspace_id" catalog table-info --table-id "$table_id"
+moi-cli -o -no-interactive -workspace-id "$workspace_id" catalog table-info --db-name "$db_name" --table-name "$table_name"
 moi-cli -o -no-interactive -workspace-id "$workspace_id" catalog volume-info --volume-id "$volume_id"
 ```
 
@@ -107,7 +107,7 @@ Volume ID 分页执行 `catalog files`。记录实际父子关系和目录位置
 
 数据库表发现可用 `database-table-leaves`；`table-overview` 与 `workspace-database-tables`
 可交叉核对表名和列。对已选表，比较 `table-info` 的结构、`table-data` 的字段/记录、
-`preview-table` 与 `download-table` 的实际 CSV。多表场景可用 `multi-table-info --table-ids`，
+`preview-table` 与 `download-table` 的实际 CSV。多表场景可用 `multi-table-info --tables`，
 按返回表身份匹配，不能依赖数组顺序。小表下载的逐行比对见[下载核验](../recipes/export-and-verify.md)。
 默认 table-data 窗口不代表任意大表已读全；有 total/page 信息时保留截断范围。
 

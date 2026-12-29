@@ -193,10 +193,11 @@ func runWorkspaceMemberServiceInvite(ctx *Context, args []string) error {
 	email := fs.String("email", "", "Invitee email address")
 	mobile := fs.String("mobile-number", "", "Invitee mainland China mobile number")
 	github := fs.String("github-login", "", "Invitee GitHub username")
+	account := fs.String("sso-account", "", "Exact enterprise SSO account (use only one contact)")
 	roleIDs := fs.String("role-ids", "", "Comma-separated assigned role IDs")
 	description := fs.String("description", "", "Member description")
 	defaultRoleID := fs.Int("default-role-id", 0, "defaultRoleID")
-	autoAccept := fs.Bool("auto-accept", false, "autoAccept")
+	autoAccept := fs.Bool("auto-accept", false, "Use --auto-accept or --auto-accept=false to override the server default (GitHub always seats existing users)")
 	var tags workspaceMemberTagFlags
 	fs.Var(&tags, "tag", "User tag id=value (repeatable)")
 	fs.Usage = func() {
@@ -206,6 +207,9 @@ func runWorkspaceMemberServiceInvite(ctx *Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	if fs.NArg() != 0 {
+		return fmt.Errorf("unexpected positional arguments, use --auto-accept=false to disable automatic acceptance")
+	}
 	wid, err := resolveWorkspaceID(ctx, *workspaceID)
 	if err != nil {
 		return err
@@ -214,7 +218,7 @@ func runWorkspaceMemberServiceInvite(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	options := []sdk.CreateUserOption{sdk.WithUserRoleIDs(assignedRoles...), sdk.WithUserAutoAccept(*autoAccept)}
+	options := []sdk.CreateUserOption{sdk.WithUserRoleIDs(assignedRoles...)}
 	if *email != "" {
 		options = append(options, sdk.WithUserEmail(*email))
 	}
@@ -225,7 +229,12 @@ func runWorkspaceMemberServiceInvite(ctx *Context, args []string) error {
 		options = append(options, sdk.WithUserGithubLogin(*github))
 	}
 	fs.Visit(func(current *flag.Flag) {
-		if current.Name == "description" {
+		switch current.Name {
+		case "sso-account":
+			options = append(options, sdk.WithUserSSOAccount(*account))
+		case "auto-accept":
+			options = append(options, sdk.WithUserAutoAccept(*autoAccept))
+		case "description":
 			options = append(options, sdk.WithUserDescription(*description))
 		}
 	})

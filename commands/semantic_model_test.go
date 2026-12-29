@@ -252,39 +252,30 @@ func TestCreateEmptySendsDataKnowledgeBaseOptions(t *testing.T) {
 	}
 }
 
-// #18283: invalid table IDs must fail before any source-existence request.
-func TestCheckSourceExistenceTableIDs(t *testing.T) {
+func TestCheckSourceExistenceTables(t *testing.T) {
 	for _, tt := range []struct {
-		name    string
-		input   string
-		want    []int64
-		invalid bool
+		name, input string
+		invalid     bool
 	}{
-		{name: "mixed", input: "1,not-an-id,2", invalid: true},
-		{name: "overflow", input: "9223372036854775808", invalid: true},
-		{name: "underflow", input: "-9223372036854775809", invalid: true},
-		{name: "invalid", input: "xyz", invalid: true},
-		{name: "fraction", input: "1,2.5", invalid: true},
-		{name: "whitespace and duplicates", input: " 2, 1,2 ", want: []int64{2, 1, 2}},
-		{name: "integer boundaries", input: "-9223372036854775808,9223372036854775807,0", want: []int64{-9223372036854775808, 9223372036854775807, 0}},
-		{name: "empty", input: ""},
+		{"qualified", `[{"db_name":"sales","table_name":"123"}]`, false},
+		{"obsolete", `[{"table_id":12}]`, true}, {"partial", `[{"db_name":"sales"}]`, true}, {"numbers", "[123]", true}, {"malformed", "[", true}, {"empty", "[]", false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var requests atomic.Int64
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				requests.Add(1)
 				var body struct {
-					TableIDs []int64  `json:"table_ids"`
-					FileIDs  []string `json:"file_ids"`
+					Tables  json.RawMessage `json:"tables"`
+					FileIDs []string        `json:"file_ids"`
 				}
 				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 					t.Error(err)
 				}
-				if !tt.invalid && (!slices.Equal(body.TableIDs, tt.want) || !slices.Equal(body.FileIDs, []string{"file-1"})) {
-					t.Errorf("request IDs = %v / %v, want %v / [file-1]", body.TableIDs, body.FileIDs, tt.want)
+				if !tt.invalid && (string(body.Tables) != tt.input || !slices.Equal(body.FileIDs, []string{"file-1"})) {
+					t.Errorf("request IDs = %v / %v, want %v / [file-1]", body.Tables, body.FileIDs, tt.input)
 				}
 				w.Header().Set("Content-Type", "application/json")
-				_, _ = io.WriteString(w, `{"code":"OK","msg":"OK","data":{"file_ids":[],"table_ids":[]}}`)
+				_, _ = io.WriteString(w, `{"code":"OK","msg":"OK","data":{"file_ids":[],"tables":[]}}`)
 			}))
 			t.Cleanup(server.Close)
 			client, err := sdk.New(server.URL+"/newmoi", sdk.WithAPIKey("synthetic-test-key"))
@@ -292,10 +283,10 @@ func TestCheckSourceExistenceTableIDs(t *testing.T) {
 				t.Fatal(err)
 			}
 			ctx := NewContext(client, "ws-1", false, true, true)
-			err = ExecuteSemanticModelCommand(ctx, []string{"check-source-existence", "--model-id", "101", "--file-ids", "file-1", "--table-ids", tt.input})
+			err = ExecuteSemanticModelCommand(ctx, []string{"check-source-existence", "--model-id", "101", "--file-ids", "file-1", "--tables", tt.input})
 			if tt.invalid {
-				if err == nil || !strings.Contains(err.Error(), "CLI_INVALID_INT64_CSV") {
-					t.Errorf("error = %v, want CLI_INVALID_INT64_CSV", err)
+				if err == nil || !strings.Contains(err.Error(), "--tables") {
+					t.Errorf("error = %v, want --tables", err)
 				}
 				if requests.Load() != 0 {
 					t.Errorf("invalid input sent %d requests", requests.Load())

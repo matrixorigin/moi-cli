@@ -53,7 +53,8 @@ type workspaceMemberContractInput struct {
 	EmailPresent       bool                            `json:"email_present"`
 	DefaultRoleID      int                             `json:"default_role_id"`
 	RoleIDs            []int                           `json:"role_ids"`
-	AutoAccept         bool                            `json:"auto_accept"`
+	GitHubLogin        string                          `json:"github_login"`
+	AutoAccept         *bool                           `json:"auto_accept"`
 	SsoAccount         string                          `json:"sso_account"`
 	TagID              int                             `json:"tag_id"`
 	Tags               []workspaceMemberContractTag    `json:"tags"`
@@ -73,6 +74,30 @@ func workspaceMemberCLIJSON(raw json.RawMessage) any {
 	decoder.UseNumber()
 	_ = decoder.Decode(&value)
 	return value
+}
+
+func TestWorkspaceMemberInviteInvalidFlagsDoNotSend(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Error("invalid invitation reached the server")
+	}))
+	defer server.Close()
+	client, err := sdk.New(server.URL+"/newmoi", sdk.WithAPIKey("user-key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := NewContext(client, "workspace-1", false, true, true)
+	for _, flags := range [][]string{
+		{"--sso-account", "0010086", "--email", "alice@example.test"},
+		{"--sso-account", "0010086", "--mobile-number", "13800138000"},
+		{"--sso-account", "0010086", "--github-login", "octocat"},
+		{"--sso-account", "0010086", "--auto-accept", "false"},
+		{"--sso-account", " "},
+	} {
+		args := append([]string{"invite", "--name", "Alice", "--role-ids", "10", "--default-role-id", "10"}, flags...)
+		if err := ExecuteWorkspaceMemberCommand(ctx, args); err == nil {
+			t.Errorf("invalid flags accepted: %v", flags)
+		}
+	}
 }
 
 func TestWorkspaceMemberCLISharedHTTPContracts(t *testing.T) {
@@ -156,8 +181,18 @@ func workspaceMemberCLIArgs(scenario workspaceMemberCLIContract) []string {
 			}
 			args = append(args, "--role-ids", strings.Join(values, ","))
 		}
-		if input.AutoAccept {
-			args = append(args, "--auto-accept")
+		if input.SsoAccount != "" {
+			args = append(args, "--sso-account", input.SsoAccount)
+		}
+		if input.GitHubLogin != "" {
+			args = append(args, "--github-login", input.GitHubLogin)
+		}
+		if input.AutoAccept != nil {
+			if *input.AutoAccept {
+				args = append(args, "--auto-accept")
+			} else {
+				args = append(args, "--auto-accept=false")
+			}
 		}
 		for _, tag := range input.Tags {
 			args = append(args, "--tag", fmt.Sprintf("%d=%s", tag.ID, tag.Value))

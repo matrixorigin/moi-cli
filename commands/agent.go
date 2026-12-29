@@ -255,7 +255,7 @@ Subcommands:
   resolve-artifacts               AgentService.ResolveArtifacts
   backfill-artifacts              AgentService.BackfillArtifacts
   list-resource-meta              Export selectable resource metadata to one JSON file
-  builder                         Read authoring context, prepare workspace MCP and propose candidates
+  builder                         Read authoring context and prepare workspace MCP
   init                            Create a local Agent package source tree
   build                           Build a deterministic local .moiagent package
   verify                          Verify a local source tree or .moiagent package
@@ -506,6 +506,8 @@ func runAgentServiceLoadAgentPackage(ctx *Context, args []string) error {
 func runAgentServiceUploadWorkspaceFile(ctx *Context, args []string) error {
 	fs := flag.NewFlagSet("agent upload-workspace-file", flag.ExitOnError)
 	upload := addUploadFlags(fs)
+	var queryParams queryParameters
+	fs.Var(&queryParams, "query-param", "Product query parameter name=value (repeatable; use conversation_id for Webapp uploads)")
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
 	filename := fs.String("filename", "", "filename")
 	bodyJSON := fs.String("json", "", "JSON for complex arguments")
@@ -526,7 +528,7 @@ func runAgentServiceUploadWorkspaceFile(ctx *Context, args []string) error {
 		return err
 	}
 	defer source.Close()
-	result, err := ctx.Client.Agents(wid).UploadWorkspaceFile(context.Background(), source.Name, source.Reader)
+	result, err := ctx.Client.Agents(wid).UploadWorkspaceFile(context.Background(), source.Name, source.Reader, queryParams...)
 	if err != nil {
 		return err
 	}
@@ -803,7 +805,7 @@ func runAgentServiceResourcePatch(ctx *Context, args []string) error {
 	}
 	var body any
 	if len(rawBody) > 0 {
-		if err := json.Unmarshal(rawBody, &body); err != nil {
+		if err := unmarshalJSONUseNumber(rawBody, &body); err != nil {
 			return fmt.Errorf("parse --json: %w", err)
 		}
 	}
@@ -916,7 +918,7 @@ func runAgentServiceListChannelInstances(ctx *Context, args []string) error {
 	var queryParams queryParameters
 	fs.Var(&queryParams, "query-param", "Product query parameter name=value (repeatable; pagination/filter names follow the product API)")
 	workspaceID := fs.String("workspace-id", "", "Workspace ID (default: from config)")
-	provider := fs.String("provider", "", "Channel provider ID (required; see agent list-connector-catalog)")
+	provider := fs.String("provider", "", "Channel provider ID (required). Example: moi-cli -o agent list-channel-instances --provider github")
 	fs.Usage = func() {
 		fmt.Fprint(os.Stderr, "Usage: moi-cli agent list-channel-instances --provider <provider> [options]\n\nLists channel instances in the current workspace. No Agent ID is needed.\n\nProduct SDK: AgentService.ListChannelInstances\n\nOptions:\n")
 		fs.PrintDefaults()
@@ -925,7 +927,7 @@ func runAgentServiceListChannelInstances(ctx *Context, args []string) error {
 		return err
 	}
 	if *provider == "" {
-		return fmt.Errorf("--provider is required; run moi-cli -o agent list-connector-catalog to find channel provider IDs")
+		return fmt.Errorf("--provider: %s", fs.Lookup("provider").Usage)
 	}
 	wid, err := resolveWorkspaceID(ctx, *workspaceID)
 	if err != nil {
@@ -990,6 +992,7 @@ func runAgentBindChannel(ctx *Context, args []string) error {
 	return printJSON(map[string]any{
 		"agent_id": agentID, "agent_workspace_id": agentWorkspaceID, "provider": instance.Provider,
 		"channel_type": instance.ChannelType, "instance_id": instance.ID, "bound": true,
+		"guidance": "Binding saved. The current turn's tool list is fixed. If a required tool is missing, ask the user to reply \"continue\" in the same conversation. On the next turn, check the updated tool list and resume the original request.",
 	})
 }
 
@@ -1318,6 +1321,14 @@ func runAgentServiceExportAgentPackage(ctx *Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	// The SDK reports every empty path segment as "id is required"; name the
+	// missing flag before any request is made.
+	if strings.TrimSpace(*agentID) == "" {
+		return fmt.Errorf("--agent-id is required")
+	}
+	if strings.TrimSpace(*version) == "" {
+		return fmt.Errorf("--version is required")
+	}
 	wid, err := resolveWorkspaceID(ctx, *workspaceID)
 	if err != nil {
 		return err
@@ -1346,7 +1357,7 @@ func runAgentServiceCreateFeedbackTicket(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -1418,7 +1429,7 @@ func runAgentServiceUpdateAdminFeedbackTicket(ctx *Context, args []string) error
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}
@@ -1447,7 +1458,7 @@ func runAgentServiceWorkspaceMCP(ctx *Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	rawBody, err := loadJSONBytes(*bodyJSON, *bodyFile)
+	rawBody, err := requireJSONBytes(fs.Name(), *bodyJSON, *bodyFile)
 	if err != nil {
 		return err
 	}

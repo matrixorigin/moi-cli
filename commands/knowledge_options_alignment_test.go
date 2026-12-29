@@ -18,7 +18,7 @@ func TestKnowledgeCLIOptionsAlignWithGoSDK(t *testing.T) {
 	tables := json.RawMessage(`[{"db_name":"sales","table_names":["orders"]}]`)
 	files := json.RawMessage(`{"file_ids":[],"parents":[],"vector_table":"kb_index","embedding_model":"bge-m3"}`)
 	selections := []sdk.SemanticModelSourceSelectionInput{
-		{Kind: "database_tables", DatabaseID: 17, AllSelected: true, ExcludedTableIDs: []int64{19}, Filters: sdk.SemanticModelSourceSelectionFilters{TableName: "orders"}},
+		{Kind: "database_tables", DatabaseID: 17, AllSelected: true, ExcludedTableNames: []string{"orders"}, Filters: sdk.SemanticModelSourceSelectionFilters{TableName: "orders"}},
 		{Kind: "volume_files", VolumeID: 23, SelectedFileIDs: []string{"file-1"}, Filters: sdk.SemanticModelSourceSelectionFilters{FileName: "政策", FileExt: []string{"pdf"}}},
 	}
 	selectionJSON, err := json.Marshal(selections)
@@ -80,7 +80,7 @@ func TestKnowledgeCLIOptionsAlignWithGoSDK(t *testing.T) {
 			name: "append database and volume selections", args: []string{"append-sources", "--model-id", "101"},
 			inputs: map[string][]byte{"source-selections-file": selectionJSON},
 			method: http.MethodPost, path: "/semantic-models/101/sources",
-			response: `{"sources":[],"jobs":[],"skipped_existing_file_ids":["file-1"],"skipped_existing_table_ids":[19]}`,
+			response: `{"sources":[],"jobs":[],"skipped_existing_file_ids":["file-1"],"skipped_existing_tables":[{"db_name":"sales","table_name":"orders"}]}`,
 			invokeGo: func(service *sdk.KnowledgeService) (any, error) {
 				return service.AppendSources(t.Context(), "101", nil, sdk.WithSemanticModelAppendSourceSelections(selections...))
 			},

@@ -98,8 +98,6 @@ source 数量、旧知识库记录或 `vector_reuse` 建立血缘。
 列表返回数量与 total 分开记录。需要完整分页观察时使用
 `list-sources-page --model-id ... --page ... --page-size ...`，但不能假定它与 `list-sources`
 统计同一集合：本轮一个库的正式来源为2个，分页返回3项，第三项是
-`governance_status=legacy_unbound`、`legacy_origin=lineage_register` 的历史候选，没有正式 source_id。
-保存 `legacy_backfill_required` 和治理状态，分别报告已管理来源与未绑定候选，不能把候选视为可检索资料。
 `check-source-existence --file-i-ds` 可核对指定 file ID 是否已是正式来源；本次只返回新版，未返回旧候选。
 按页合并时保留身份与分类；完整性同时检查 total、页大小和末页，不能靠缺少 items 单独推断总数为零。
 不要因发现历史候选就自动 backfill/reconcile，否则可能把用户已移除的旧资料再次纳入。
@@ -111,13 +109,15 @@ case 和完整节点终态。此时 `{}` 只能标记“source-job 观察入口�
 用户已要求准备明确的本次知识库时，按[准备流程](../recipes/create-and-prepare-knowledge-base.md)
 判断是否需要推进任务；检索和回答按[引用核验](../recipes/query-knowledge-and-check-citations.md)另验。
 
-## 任务内检索与正式引用
+## 检索与正式引用
 
-本地 CLI 使用 Product 登录态，智能体沙箱使用发起用户的 UC runtime PAT。新检索显式指定
-`--knowledge-base-id`，读取和引用基于保存的检索结果。MOI 在目标工作区检查用户的知识库权限。
-按[检索与引用 Recipe](../recipes/query-knowledge-and-check-citations.md#任务内检索证据与-cite)
-保存检索结果、完整读取证据并生成 `cite` 回执。MOI 智能体可用 `select_final_sources` 把
-回执用于当前回答，最终以 `knowledge.answer.metadata.source_refs` 核验引用。
+本地 CLI 和智能体沙箱均以当前 Product 身份访问目标工作区和知识库。新检索指定
+`--knowledge-base-id`，`read-evidence` 和 `cite` 使用已保存的检索或证据结果。
+用 `search-document` 查找解析后的 Markdown，用 `describe-tables` 读取知识库表结构并用
+`query` 查询表数据。各命令的输入以当前 CLI 的 `--help` 和 schema 为准。
+按[检索与引用 Recipe](../recipes/query-knowledge-and-check-citations.md#检索证据与引用)
+保存证据并生成 `cite` 回执。智能体用内置工具 `select_final_sources` 将回执加入本轮回答，
+最终引用可从 `knowledge.answer.metadata.source_refs` 核对。
 
 ## 图片知识库
 

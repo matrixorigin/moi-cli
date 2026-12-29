@@ -94,7 +94,7 @@ func runSandboxBody(ctx *Context, operation string, args []string) error {
 		return fmt.Errorf("unknown sandbox body command: %s", operation)
 	}
 	return runWorkspaceRequest(ctx, fs, args, workspaceID, func(wid string) (any, error) {
-		raw, err := loadJSONBytes(*inline, *input)
+		raw, err := requireJSONBytes(fs.Name(), *inline, *input)
 		if err != nil {
 			return nil, err
 		}
